@@ -164,7 +164,8 @@ Full rules: [splitting](references/splitting.md).
    `hr verify --adhoc "<build / lint / related test command>" --title "<what>"`. For UI, check in a
    browser when you can and note the screenshot path.
 4. `hr transition verifying_tasks`, then `hr transition completed`
-5. Write a 5-10 line `overview.md` in the format of `templates/l0-summary.md`. Give the same summary in chat.
+5. Write a 5-10 line `overview.md` in the format of `templates/l0-summary.md`, run `hr render` so the size
+   line is filled from the diff, and give the same summary in chat, with the size line as rendered.
 6. Commits and PRs follow the repository settings and the user's instructions.
 
 ### L1 Focused: short plan, targeted verification
@@ -172,7 +173,7 @@ Full rules: [splitting](references/splitting.md).
 Same as L0, except: before implementing, show a 3-6 line plan in chat (what, where, how it will be
 verified) and pick the targeted test up front. If `hr` requires no gate, proceed without approval. If the
 behaviour had no test, prefer adding a regression test. The completion report in `overview.md` is 15-40
-lines.
+lines, and its size line comes from `hr render`, as at L0.
 
 ### L2 Planned / L3 Governed: plan, approve, integrate
 
@@ -180,7 +181,7 @@ lines.
 |---|---|---|---|
 | Clarify intent | `clarifying` | 3-5 questions per round, then answers into `requirements.json` and `requirements.md` | [elicitation](references/elicitation.md) |
 | Investigate code | `investigating` | Evidence-backed findings, Verified/Inferred/Unknown, in `details/codebase.md` | [investigation](references/investigation.md) |
-| Alternatives & design | `planning` | Compare alternatives only when real ones exist; write `design.md` and `details/research.md` | [investigation](references/investigation.md) |
+| Alternatives & design | `planning` | Compare alternatives only when real ones exist; list in `design.md` what it introduces and the existing thing each new part replaces; write `design.md` and `details/research.md` | [investigation](references/investigation.md) |
 | Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |
 | Quality gate | `planning` | `hr plan-check` with zero hard fails, plus an independent review | [planning](references/planning.md) |
 | Design approval | `awaiting_design_approval` | `hr render`, then request approval | [approvals](references/approvals.md) |
@@ -217,6 +218,8 @@ lines.
   the human must make**. Raw logs and file lists go to `details/` with a link. The standard is in
   [documents](references/documents.md).
 - Never type result tables yourself. `hr render` fills the `<!-- hr:results -->` blocks from evidence.
+- Never type the size of the change. `hr render` fills the `<!-- hr:size -->` block from `git diff`, and
+  `hr change-size` prints the same text for chat.
 - When you ask for approval, show only what the decision needs and say how to answer in chat. See
   [approvals](references/approvals.md).
 - Start documents with `hr scaffold` (it uses the repo's `.human-rights/templates/` first, then the plugin's,
@@ -224,6 +227,11 @@ lines.
 - After writing documents, `hr doc-check` must pass.
 - When the feature completes, include `hr metrics` in the final report. If the host reports token usage
   or agent time, record it first with `hr metrics record --kind tokens --value <n>`.
+- When the human reports a defect found after final approval, or a result that differs from what they meant,
+  record it with `hr metrics record --kind escaped_defect` or `--kind intent_mismatch`. Both need
+  `--visible-at-approval yes|no`. Ask the human: "Was this visible in what you were shown when you approved?"
+  Record their answer. Never infer it from the code or the documents, and never pick a default. Without an
+  answer, do not record. Only `yes` counts as a review miss in `hr metrics`.
 
 ## 7. Sub-agents and parallel execution
 
@@ -232,7 +240,8 @@ conversation is always the single writer of workflow state.
 
 - `hr-investigator`: read-only code investigation, for evidence gathering in L2/L3 `investigating`.
 - `hr-plan-reviewer`: independent review of the plan and approval documents, once after `plan-check`
-  passes and before you request approval.
+  passes and before you request approval. It also asks whether each task and each new module, layer or
+  dependency has a requirement behind it.
 - `hr-code-reviewer`: at L2 and L3, reviews the written code once the tests pass and before you request
   final approval. It gets the work order from `hr review-brief` and nothing from you about what was built.
   It reports code nothing asks for, repeated code and unused code. It never edits code. You never accept

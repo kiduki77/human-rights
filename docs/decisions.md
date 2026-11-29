@@ -204,6 +204,17 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
   heartbeat. Before this, a test run longer than 120 s could have its lock taken over.
 - **Metrics the runtime can't observe are recorded explicitly** (`hr metrics record`): tokens, review
   minutes, escaped defects, intent mismatches, unnecessary questions. Everything else comes from the event log.
+- **An escaped defect or intent mismatch records whether it was visible at approval.** A bug that appears
+  only after a later feature is built on the approved one, or a need that changed after approval, could not
+  have been caught by looking at what the human was shown, so no drill can lower that count. With counts
+  this small, two or three such records can hide the effect of the drills. `metrics record` requires
+  `--visible-at-approval yes|no` for those two kinds and refuses it for the others. The answer is required
+  because an optional flag would be left off and every record would stay unknown. It comes from the human,
+  asked every time: the agent could only guess, and neither the code nor the documents show what the human
+  saw at approval. `hr metrics` reports yes, no and unknown separately, and only yes counts as a review miss.
+  Records entered before this change have no answer and show as unknown. They are not counted as yes or no,
+  because there is no way to tell which they were. The answer is stored on the `metric_recorded` event as
+  `visible_at_approval`, so later work can select the records that count.
 - **Template packs are hash-tracked.** Locally customized templates are never overwritten without `--force`.
 
 ## Rows to read closely (`hr:focus`)
@@ -226,6 +237,41 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
 - **Left out for now:** extra final-gate items (a result that passed in a weaker environment, an accepted
   review finding), and the exact effect of an `irreversible_external` flag (recipient, amount, record).
   Both need data the plan does not record yet.
+
+## Size of the change (`hr:size`)
+
+- **The runtime counts, the agent never types.** `hr render` fills the block from `git diff` between
+  `state.git.base_sha` and the commit under approval, and `hr change-size` prints the same text. A number the agent
+  typed could be rounded down. The block is optional in templates, so `check_docs` does not require it.
+- **Where it shows.** The `hr:size` block is in `overview.md` (the first thing the approver reads at final) and
+  in the L0 and L1 completion summary. `verification.md` renders it too if its template has the block, but the
+  shipped template does not, so the numbers appear once. The block is not one of the blocks a red pill plant
+  touches, and it is not read by `focus_block`.
+- **Test files and lock files get their own rows.** Test lines are shown beside code lines, as the issue asks.
+  A lock file can change thousands of lines for one new dependency, so it is a third row instead of code.
+- **New dependencies are names, not versions.** A name in a changed manifest at the approved commit and not at
+  the starting commit is new. Readers exist for the manifests of Python, JavaScript, Go, Rust, Java and Kotlin,
+  .NET, PHP and Ruby. A matching file with no reader is reported as changed and not read, never as no
+  dependency. Lock files add a count of newly locked packages.
+- **Patterns are config keys with defaults.** `size.test_patterns`, `size.manifests` and `size.lockfiles` hold the
+  defaults for those ecosystems. A key you set replaces its list, so a team that does not want Rust's `tests/`
+  directory counted as tests can say so. The matcher is a small glob (`**/` for any directories; a pattern with
+  no `/` matches the file name) so one list works on every platform.
+- **Per task, commits first, paths second.** Each task is recorded by `verified_evidence.commit_sha`, and a
+  worktree task also has the commit its branch started from. A worktree task is counted from that start to its
+  verified commit. A task on the integration branch is counted from the nearest earlier recorded commit (the
+  feature's start, another task's verified commit, or a worktree merge) to its own. If the task is not verified,
+  its commit is not in the current history, or the diff fails, the row uses the files of the whole diff that match
+  `scope.paths`, and the last column says which. The path fallback cannot see changes outside the paths, and
+  two tasks in one file are counted twice. The row "Not in any task" shows what the diff changed outside every task's files.
+- **Uncommitted work counts at L0 and L1.** The small-change flow may not commit, and a size of zero would be
+  wrong. The count then runs to the working tree and says so. At L2 and L3 the gates already require committed code.
+- **The plan states no expected size.** The issue asks whether a result several times larger than planned should be
+  marked. Left out for now: an estimate in the plan would be a number the agent types, and the one it would be
+  compared against. The count shows what was built, and the reviewer decides whether it is too much. It can be
+  revisited once a few features show how far the counts differ from what people expect.
+- **Left out:** renames (a rename is one file deleted and one added), the size of generated code that is
+  not a lock file (add it to `size.lockfiles`), and a size in `hr metrics`.
 
 ## Red pill mode (review-vigilance drills)
 
@@ -258,3 +304,26 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
   gate, and the PreToolUse hook denies the agent's writes to it. Changes go through `hr floor add|remove`,
   which needs the human's quote. Declared paths decide the grade at classification, before any file exists.
   The real diff is checked at every later transition, because a declaration is an estimate too.
+
+## Checking that each new part is needed
+
+- **The check runs on the plan, before any code exists.** The code review after the work is the counterpart.
+  The planning guide already says the default is the smallest safe change to the existing structure, and
+  nothing enforced it. A plan that adds a layer nobody asked for costs the human a review of the layer, and
+  the tasks and tests built on it.
+- **`design.md` lists what the design introduces.** Each new module, layer or dependency has the
+  requirement behind it, the existing thing in the repository that was considered, and why it was not
+  used. "Nothing new" is a valid answer, because most changes should introduce nothing.
+- **`hr doc-check` requires the section at L2 and L3, and finds it by a marker line.** The section is found
+  by the line `<!-- hr:introduces -->`, not by its heading, so it works in any language and with a
+  translated or renamed heading. It is not a generated `hr:*` block: those are left out of the approval
+  hash, and this text is what the approver is approving. It must be non-empty, and the placeholder check
+  rejects an unfilled template. The runtime does not judge whether the reasons are good. The reviewer does.
+- **Old workspaces fail with a fix hint.** A `design.md` without the marker gets one error that says what
+  to add and where the template is. Nothing is rewritten for the user. L0, L1 and groups are not checked.
+- **`hr-plan-reviewer` has a twelfth axis, Need.** The report has no fixed list of axes that the runtime
+  validates, so the change is the agent prompt and the docs. A task or new part that nothing requires, with
+  no reason the existing code falls short, is a hard fail in the reviewer's verdict.
+- **A task with no requirement is refused at L2 and L3.** `plan-check` turns the warning into a hard fail
+  there, because those levels have a design gate and a human reads each task. At L0 and L1 it stays a
+  warning: small changes often have one task and one sentence of intent.

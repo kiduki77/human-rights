@@ -40,8 +40,15 @@ and how often the reviewer has to ask again, not by how thorough they look.
   [approvals](approvals.md#red-pill-mode-review-vigilance-drills)). A template that has no focus block still
   renders. Don't write the list yourself; in the "Decision needed" section, say in words the 2-3 things you
   think matter most.
+- **The size of the change is counted, never typed.** The `<!-- hr:size -->` block of `overview.md` (and of
+  `verification.md`, if the template has it) comes from `git diff` between the commit the feature started from
+  and the current commit: files added, changed and deleted; lines added and removed, with test files on their
+  own row; new dependencies read from manifest and lock files. At L2 and L3 it also has one row per task next
+  to the task's purpose. At L0 and L1 it is one line in the completion summary. A number is a pointer to where
+  to look, not a verdict. A template without the block still renders, and `hr doc-check` does not require it.
+  Details: [config](config.md#size-of-the-change-size).
 - Never type result, step, or decision tables by hand. Keep the `<!-- hr:status -->`, `<!-- hr:focus -->`,
-  `<!-- hr:tasks -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
+  `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
   templates and run `hr render`. The results table shows, per test, who runs it, its pass criteria, and its estimated time.
 - Write in `docs.language` (config), or in the user's language if they ask. Keep IDs, commands and markers as is.
 
@@ -60,7 +67,7 @@ behind the pack. `hr templates update` refreshes only files that weren't customi
 | `overview.md` | the approver | goal, state, decisions, next action |
 | `overview.md` of a group | the approver | the feature list and order, shared decisions, what is left out, group checks |
 | `requirements.md` | the approver | intent, scope, acceptance criteria, decisions, open items |
-| `design.md` | the approver / reviewer | key design, alternatives, task DAG, uncertainty |
+| `design.md` | the approver / reviewer | key design, alternatives, what the design introduces, task DAG, uncertainty |
 | `verification.md` | the approver / QA | test plan, results, the findings of the code review and the tester (each under its test, and all in one table) with what was decided, residual risk |
 | `tasks/TASK-NNN.md` | the reviewer | task purpose, boundary, verification, result |
 | `details/*.md` | anyone who needs to dig | code evidence, research, diagrams |
@@ -68,8 +75,8 @@ behind the pack. `hr templates update` refreshes only files that weren't customi
 ## Document quality gate
 
 1. `hr doc-check` (structural): required `hr:*` blocks present, minimum number of sections, no `[FILL: ...]`
-   placeholders, no broken relative links, valid Mermaid openings and balanced brackets, a diagram where one is required, no raw-log dumps,
+   placeholders, no broken relative links, valid Mermaid openings and balanced brackets, a diagram where one is required, at L2 and L3 a non-empty list of what the design introduces in `design.md` (marked by the line `<!-- hr:introduces -->` under its heading), no raw-log dumps,
    and length budgets for L0/L1/overview. These checks are language-agnostic. It also scans documents and
    plan text for filler wording ([writing](writing.md)); a hit is an error.
 2. Independent review (`hr-plan-reviewer`) for approval documents: clarity, duplication, actionability,
-   wording, and whether the text matches the evidence.
+   wording, whether the text matches the evidence, and whether each new part has a requirement behind it.

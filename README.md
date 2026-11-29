@@ -219,7 +219,7 @@ flowchart LR
 <td valign="top"><b>5 · 👤 Design approval</b><br>By a human, bound to the plan's hashes.</td>
 <td valign="top"><b>6 · Implement + verify</b><br>In DAG order, one verifiable commit per task, in parallel worktrees when the tasks are independent.</td>
 <td valign="top"><b>7 · Integration testing</b><br>Everything on one commit. Failures are classified and routed back, then the full plan re-runs. Then an agent that did not write the code reads the diff for code nothing asked for. Each defect the tester reports needs a fix or your decision.</td>
-<td valign="top"><b>8 · 👤 Final approval</b><br>By a human, bound to the verified commit. Then merging follows your repo's rules. Auto-merge is off.</td>
+<td valign="top"><b>8 · 👤 Final approval</b><br>By a human, bound to the verified commit, with the size of the change counted from the diff (files, lines in code and tests, new dependencies, per task). Then merging follows your repo's rules. Auto-merge is off.</td>
 </tr>
 </table>
 
@@ -471,6 +471,13 @@ Locally customized templates are never overwritten without `--force`. The runtim
 values itself (agent tokens, human review minutes, escaped defects). Record those with
 `hr metrics record --kind <kind> --value <n>`.
 
+An escaped defect or an intent mismatch is only a review miss if the problem was visible in what the human was
+shown when they approved. A bug that appears after a later feature is built on top, or a need that changed after
+the approval, could not have been seen, and no drill can lower that count. So both kinds take
+`--visible-at-approval yes|no`, and the agent asks the human for the answer every time. `hr metrics` reports
+yes, no and unknown separately. Only yes counts as a review miss, and records entered before this option
+existed show as unknown.
+
 ## Reference
 
 <details>
@@ -587,6 +594,7 @@ scenarios end to end against temporary git repositories:
 - plan gaps block approval, and design edits invalidate it;
 - code changes invalidate final approval, while docs-only commits don't;
 - final approval waits for a review of the written code, and for a decision on each finding of that review and of the tester;
+- the size of the change is counted from the diff, per task from its commits, and a missing task commit falls back to its paths;
 - repeated failures escalate, and the agent can't approve or release an escalation;
 - resume detects unrecorded commits, and tampering is detected;
 - independent tasks run in real worktrees, while conflicting ones are serialized;

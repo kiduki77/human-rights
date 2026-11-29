@@ -37,8 +37,8 @@ refuses a decision that does not run at a terminal (exit `3`).
 | `redpill status` | anyone | Red pill settings, adaptive level, catch rate per difficulty, most-missed kinds, drills not counted for naming too many rows, approvals and rows named that were not the plant, time drills were off with reasons (never whether a drill is active) |
 | `redpill brief --gate design\|final [--json]` | agent | prompt and model for `hr-redpill-author` |
 | `redpill seed --gate design\|final --from <file\|->` | `hr-redpill-author` only | submit drill candidates for the current plan; the coordinating conversation never runs or reads this |
-| `metrics [--all] [--json]` | anyone | lead time, approval wait, rework, failures, coverage, test time, tokens, parallel speedup, red pill results (`--all` adds the time drills were off) |
-| `metrics record --kind <kind> --value N [--note] [--by]` | agent / human | host-reported values: `tokens`, `agent_seconds`, `review_minutes`, `escaped_defect`, `intent_mismatch`, `unnecessary_question`, `question_asked` |
+| `metrics [--all] [--json]` | anyone | lead time, approval wait, rework, failures, coverage, test time, tokens, parallel speedup, red pill results, escaped defects and intent mismatches split by visibility at approval, review misses (`--all` adds the time drills were off) |
+| `metrics record --kind <kind> --value N [--note] [--by] [--visible-at-approval yes\|no]` | agent / human | host-reported values: `tokens`, `agent_seconds`, `review_minutes`, `escaped_defect`, `intent_mismatch`, `unnecessary_question`, `question_asked`. `escaped_defect` and `intent_mismatch` refuse to record without `--visible-at-approval`, and the other kinds refuse it. The value is the human's answer to "was the problem visible in what you were shown when you approved?". Ask them; never guess |
 | `templates install\|update\|status [--from DIR] [--force]` | human / agent | install the plugin's (or an org's) template pack into `.human-rights/templates/`; customized files are kept unless `--force` |
 | `scaffold [overview requirements design verification codebase research tasks l0-summary review-report group] [--overwrite]` | agent | create feature docs from templates (repo first); `tasks` pre-fills from `task-graph.json`; a group gets `group` by default |
 | `test-brief <TEST-ID> [--json]` | agent | work order for `hr-tester`: the approved steps and pass criteria, the evidence directory, the report shape, and the model to spawn with |
@@ -59,6 +59,7 @@ refuses a decision that does not run at a terminal (exit `3`).
 | `impact` | anyone | print the impact table: other places that use what this change touches |
 | `impact --recheck --searched a,b [--note]` | agent | record the second search, made from the written code, for the current commit; required before `awaiting_final_approval` at L2/L3 |
 | `render` | agent | refresh the `hr:*` blocks from evidence |
+| `change-size [--json]` | anyone | the size of the change counted from `git diff` (files added, changed and deleted; lines in code and in tests; new dependencies; at L2/L3 the same per task). The text is what the `hr:size` block shows |
 | `doc-check` | agent | document quality gate: structure, links, diagrams, and filler wording in documents and plan text |
 | `check` | anyone | integrity: event chain, schemas, approvals, plan, docs |
 | `log [-n 20]` | anyone | recent events |
