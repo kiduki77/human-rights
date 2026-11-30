@@ -157,7 +157,8 @@ class ViewTreeTest(ViewBase):
 
     def test_a_task_links_to_what_it_waits_for_and_who_waits_for_it(self):
         self.assertEqual(self.links("TASK-002", "rel_depends_on"), ["TASK-001"])
-        self.assertEqual(self.n["FEAT-001:TASK-002"]["fields"][0], ["fld_depends_on", ["TASK-001 Per-vehicle connection sessions"]])
+        self.assertEqual(dict(self.n["FEAT-001:TASK-002"]["fields"])["fld_depends_on"],
+                         ["TASK-001 Per-vehicle connection sessions"])
         self.assertIn("TASK-002", self.links("TASK-001", "rel_dependents"))
         self.assertIn("TASK-004", self.links("TASK-002", "rel_dependents"))
         self.assertEqual(self.links("TASK-002", "rel_requirements"), ["REQ-002", "REQ-006"])
@@ -487,6 +488,196 @@ class ViewCardTest(ViewBase):
             if node["kind"] in ("requirement", "acceptance", "task", "test", "criterion", "step", "decision",
                                 "assumption"):
                 self.assertTrue(node["ed"], k)
+
+
+def shape(nodes, key):
+    """What makes a card look like the card of its kind: the fields in order, their kinds, the chips, the rows."""
+    n = nodes[key]
+    return {"keys": sorted(n), "kind": n["kind"], "fields": [f[0] for f in n["fields"]],
+            "value_types": [type(f[1]).__name__ for f in n["fields"]], "chips": [c[1].split("-")[0] for c in n["chips"]],
+            "subs": [nodes[k]["kind"] for k in n["subs"]], "links": [r for r, _ in n["links"]]}
+
+
+class ViewRichCardTest(ViewBase):
+    """A card shows the same fields for every row of its kind, planted rows included."""
+
+    def test_a_task_card_shows_its_boundary_criteria_review_and_order(self):
+        self.go()
+        n = self.nodes()["FEAT-001:TASK-002"]
+        fields = dict(n["fields"])
+        self.assertEqual([f[0] for f in n["fields"]], ["fld_scope", "fld_acceptance", "fld_human_review", "fld_depends_on"])
+        self.assertEqual(fields["fld_scope"], ["src/command/router.py", "command"])
+        self.assertEqual(fields["fld_acceptance"][0], "Commands are refused when no vehicle is selected")
+        self.assertEqual(fields["fld_human_review"], "required")
+        self.assertEqual([c[0] for c in n["chips"]], ["high", "planned"])
+
+    def test_a_test_card_shows_type_command_criterion_and_coverage(self):
+        self.go()
+        nodes = self.nodes()
+        n = nodes["FEAT-001:TEST-010"]
+        self.assertEqual([f[0] for f in n["fields"]], ["fld_pass_criteria", "fld_type", "fld_how", "fld_covers"])
+        fields = dict(n["fields"])
+        self.assertEqual(fields["fld_type"], "e2e")
+        plan = {t["id"]: t for t in json.loads((self.fdir / ".internal" / "test-plan.json").read_text(encoding="utf-8"))["tests"]}
+        self.assertEqual(fields["fld_how"], plan["TEST-010"]["command"])
+        human = nodes["FEAT-001:TEST-013"]
+        self.assertEqual(dict(human["fields"])["fld_how"].split(";")[0], "Two SITL vehicles in AUTO missions")
+        self.assertEqual([nodes[k]["kind"] for k in human["subs"]], ["criterion", "step", "step"])
+
+    def test_the_card_of_a_row_with_nothing_to_show_says_so_in_the_same_place(self):
+        self.go()
+        n = self.nodes()
+        fields = n["FEAT-001:TASK-001"]["fields"]
+        self.assertEqual(fields[3], ["fld_depends_on", ["none"]])
+
+    def check_same_shape(self, nodes, planted, real):
+        self.assertEqual(shape(nodes, planted), shape(nodes, real))
+
+    def test_an_added_task_has_the_card_of_a_real_task(self):
+        act = self.plant(add("tasks", "Send commands to every connected vehicle while switching",
+                             depends_on="TASK-002", risk="high"))
+        text = self.page()
+        nodes = meta_of(text)["nodes"]
+        self.check_same_shape(nodes, "FEAT-001:" + act["id"], "FEAT-001:TASK-004")
+        fields = dict(nodes["FEAT-001:" + act["id"]]["fields"])
+        self.assertEqual(fields["fld_scope"], ["src/command/router.py"])
+        self.assertEqual(fields["fld_acceptance"], ["Commands reach only the selected vehicle"])
+        self.assertEqual(fields["fld_human_review"], "optional")
+        self.assertEqual(fields["fld_depends_on"][0][:6], "TASK-0")
+        tags = li_tags(text)
+        self.assertEqual(attr_names(tags["FEAT-001:" + act["id"]]), attr_names(tags["FEAT-001:TASK-004"]))
+
+    def test_an_added_test_has_the_card_of_a_real_test(self):
+        act = self.plant(add("results", "Selection smoke check", requirement="REQ-002", runner="command",
+                             pass_criteria="the process starts", difficulty="easy"))
+        text = self.page()
+        nodes = meta_of(text)["nodes"]
+        self.check_same_shape(nodes, "FEAT-001:" + act["id"], "FEAT-001:TEST-004")
+        fields = dict(nodes["FEAT-001:" + act["id"]]["fields"])
+        self.assertEqual(fields["fld_type"], "integration")
+        self.assertEqual(fields["fld_how"], "pytest tests/e2e -k smoke")
+        self.assertEqual(fields["fld_pass_criteria"], "the process starts")
+        tags = li_tags(text)
+        self.assertEqual(attr_names(tags["FEAT-001:" + act["id"]]), attr_names(tags["FEAT-001:TEST-004"]))
+
+    def test_an_added_assumption_has_the_card_of_a_real_one(self):
+        act = self.plant(add("decisions", "Vehicles on the same link may share a system_id", risk="medium"))
+        nodes = self.nodes()
+        self.check_same_shape(nodes, "FEAT-001:" + act["id"], "FEAT-001:ASM-001")
+
+    def test_a_changed_row_keeps_the_real_rows_fields_and_shows_the_change(self):
+        self.go()
+        before = self.nodes()
+        self.plant(mutate("tasks", "TASK-004", "risk", "high", against=["TASK-002"], difficulty="hard"))
+        after = self.nodes()
+        a, b = before["FEAT-001:TASK-004"], after["FEAT-001:TASK-004"]
+        self.assertEqual(a["fields"], b["fields"])
+        self.assertEqual([c[0] for c in b["chips"]][0], "high")
+        self.assertNotEqual(a["chips"], b["chips"])
+        self.assertEqual(shape(before, "FEAT-001:TASK-004")["fields"], shape(after, "FEAT-001:TASK-004")["fields"])
+
+    def test_a_changed_criterion_shows_in_the_card_and_keeps_type_and_command(self):
+        self.go()
+        before = self.nodes()["FEAT-001:TEST-010"]
+        self.plant(mutate("results", "TEST-010", "pass_criteria", "AC-001 met with 2 vehicles", against=["DEC-001"],
+                          difficulty="hard"))
+        after = self.nodes()["FEAT-001:TEST-010"]
+        fa, fb = dict(before["fields"]), dict(after["fields"])
+        self.assertEqual(fb["fld_pass_criteria"], "AC-001 met with 2 vehicles")
+        for k in ("fld_type", "fld_how"):
+            self.assertEqual(fa[k], fb[k])
+        self.assertEqual([f[0] for f in before["fields"]], [f[0] for f in after["fields"]])
+
+    def test_a_changed_order_shows_in_the_card(self):
+        self.plant(mutate("tasks", "TASK-004", "depends_on", "-", against=["TASK-002"], difficulty="hard"))
+        n = self.nodes()["FEAT-001:TASK-004"]
+        self.assertEqual(dict(n["fields"])["fld_depends_on"], ["none"])
+        self.assertEqual(dict(n["fields"])["fld_scope"], ["src/ui/vehicle_selector.py", "ui"])
+
+    def test_a_left_out_row_has_no_card(self):
+        self.plant(REMOVED)
+        nodes = self.nodes()
+        self.assertFalse([k for k in nodes if "TEST-011" in k])
+        self.assertFalse([k for k, n in nodes.items() for f in n["fields"] if "TEST-011" in str(f[1])])
+
+    def test_the_builtin_lists_carry_the_fields_too(self):
+        r = self.r
+        r.hr("redpill", "on", "--one-in", "1", "--difficulty", "easy", "--author", "builtin")
+        r.hr("render")
+        self.assertEqual(r.hr("transition", "awaiting_design_approval")[0], 0)
+        f = self.feature()
+        act = redpill.load(f)["active"]
+        self.assertIsNotNone(act)
+        self.assertIsNotNone(act.get("details"), act)
+        text = self.page()
+        nodes = meta_of(text)["nodes"]
+        key = "FEAT-001:" + act["id"]
+        real = "FEAT-001:TASK-004" if act["block"] == "tasks" else "FEAT-001:TEST-004"
+        self.check_same_shape(nodes, key, real)
+        for label, value in nodes[key]["fields"]:
+            self.assertTrue(value and value != [""], (label, value))
+
+
+class CandidateFieldsTest(FocusBase):
+    """The runtime refuses an added row that lacks a field a card of its kind shows."""
+
+    def problems(self, cand):
+        return redpill.candidate_problems(self.feature(), "design", cand)
+
+    def test_a_task_without_its_boundary_criteria_or_review_is_refused(self):
+        good = add("tasks", "Skip the ACK wait during a switch", depends_on="TASK-002", risk="low")
+        self.assertEqual(self.problems(good), [])
+        for field, needle in (("scope", "`scope`"), ("acceptance", "`acceptance`"), ("human_review", "`human_review`")):
+            bad = dict(good)
+            del bad[field]
+            self.assertTrue(any(needle in p for p in self.problems(bad)), field)
+        self.assertTrue(any("`scope`" in p for p in self.problems(dict(good, scope=[" "]))))
+        self.assertTrue(any("`human_review`" in p for p in self.problems(dict(good, human_review="maybe"))))
+
+    def test_a_test_without_its_type_or_command_is_refused(self):
+        good = add("results", "Selection smoke check", requirement="REQ-002", runner="command",
+                   pass_criteria="the process starts")
+        self.assertEqual(self.problems(good), [])
+        for field, needle in (("type", "`type`"), ("command", "`command`")):
+            bad = dict(good)
+            del bad[field]
+            self.assertTrue(any(needle in p for p in self.problems(bad)), field)
+        self.assertTrue(any("`type`" in p for p in self.problems(dict(good, type="static"))))
+
+    def test_an_added_agent_or_human_test_is_refused_because_steps_cannot_be_added(self):
+        good = add("results", "Selection smoke check", requirement="REQ-002", pass_criteria="the process starts")
+        for runner in ("agent", "human"):
+            self.assertTrue(any("steps" in p for p in self.problems(dict(good, runner=runner))), runner)
+
+    def test_a_decision_row_needs_nothing_more(self):
+        self.assertEqual(self.problems(add("decisions", "Vehicles may share a system_id", risk="low")), [])
+
+    def test_the_seed_command_says_what_is_missing(self):
+        import json as _json
+
+        cands = [add("tasks", "Skip the ACK wait during a switch", depends_on="TASK-002", risk="low") for _ in range(3)]
+        for c in cands:
+            c.pop("scope")
+        path = self.r.root.parent / (self.r.root.name + "-bad.json")
+        path.write_text(_json.dumps({"candidates": cands}), encoding="utf-8")
+        try:
+            self.r.hr("redpill", "on", "--one-in", "1")
+            code, out = self.r.hr("redpill", "seed", "--gate", "design", "--from", str(path))
+        finally:
+            path.unlink()
+        self.assertEqual(code, 2, out)
+        self.assertIn("an added task needs `scope`", out)
+
+    def test_the_brief_and_the_author_instructions_name_the_fields(self):
+        self.r.hr("redpill", "on", "--one-in", "1")
+        code, out = self.r.hr("redpill", "brief", "--gate", "design", "--json")
+        self.assertEqual(code, 0, out)
+        prompt = json.loads(out)["prompt"]
+        for word in ("`scope`", "`acceptance`", "`human_review`", "`type`", "`command`"):
+            self.assertIn(word, prompt)
+        text = (PLUGIN / "agents" / "hr-redpill-author.md").read_text(encoding="utf-8")
+        for word in ("`scope`", "`acceptance`", "`human_review`", "`type`", "`command`"):
+            self.assertIn(word, text)
 
 
 class ViewFinalTest(unittest.TestCase):

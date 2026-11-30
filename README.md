@@ -380,6 +380,10 @@ A drill is only worth doing if it looks like a real miss, so the runtime refuses
   what you have to compare it with. You are told that after the drill. Work nobody asked for comes as a
   real task that does more than its requirement, with no new ID to give it away.
 - **No repeats.** The kind of flaw and the way it is wrong are recorded, and the next drills differ.
+- **An added row is complete.** The review page shows a card for each task and test: a task with its change
+  boundary, acceptance criteria and human review, a test with its type and command. An added row carries all of
+  these, so its card has the same fields as a real one. The runtime refuses a candidate that lacks one. A
+  changed row keeps the real row's fields, with the changed one shown changed.
 
 On a host without sub-agents, set `redpill.author: builtin` to use the runtime's own lists and row changes.
 

@@ -145,7 +145,7 @@ fieldset.verdict{border:1px solid var(--line);border-radius:8px;margin:12px 0;pa
 fieldset.verdict label{display:block;padding:3px 0}
 #preview{width:100%;font-size:.8rem;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
 #toast{min-height:1.5em;font-weight:600;color:var(--ok)}
-dialog#node-modal{width:min(1100px,90vw);height:88vh;max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);overflow:hidden}
+dialog#node-modal{width:min(2000px,85vw);height:90vh;max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);overflow:hidden}
 dialog#node-modal[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .m-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);flex:none}
@@ -154,7 +154,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #m-crumbs button{border:none;background:none;padding:0;color:var(--accent);text-decoration:underline;max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #m-crumbs button:disabled{color:var(--muted);text-decoration:none;cursor:default}
 #m-body{overflow:auto;padding:20px 28px 32px;flex:1 1 auto}
-#m-body>*{max-width:75ch}
+#m-body>h2,#m-body>.kindlabel,#m-body>.chips{max-width:none}
+.m-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:10px}
+.m-grid.single{grid-template-columns:minmax(0,1fr)}
+.col{min-width:0}
+.col>*{max-width:75ch}
 #m-body h2{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .kindlabel{font-size:.85rem;color:var(--muted);margin:0}
 dl{margin:10px 0}
@@ -177,6 +181,7 @@ dd{margin:2px 0 0}
 .stage{height:60vh}
 .mini{display:none}
 dialog#node-modal{width:96vw;height:92vh}
+.m-grid{grid-template-columns:minmax(0,1fr)}
 #m-body{padding:14px 16px 24px}
 .progress{margin-left:0;width:100%}
 }
@@ -195,6 +200,7 @@ dialog#node-modal{width:96vw;height:92vh}
 .card2 dl{margin:6px 0}
 .full{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .subrow{border-top:1px solid var(--line);padding:6px 0;margin-top:6px}
+.subhead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .subtext{overflow-wrap:anywhere}
 .subtext .arrow{color:var(--muted)}
 .strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
@@ -325,19 +331,29 @@ function fieldsEl(n) {
   });
   return dl.childNodes.length ? dl : null;
 }
+function commentName(s) {
+  if (s.kind === 'criterion') return fmt(S.js_comment_criterion, { id: s.id });
+  if (s.kind === 'step') return fmt(S.js_comment_step, { n: s.part.split(':')[1], id: s.id });
+  return fmt(S.js_comment_ac, { id: s.id });
+}
+// a row inside a card: its comment control sits next to its own label. The card has the one control row.
 function subRow(sk) {
-  var s = N[sk], row = el('div', 'subrow k-' + s.kind);
+  var s = N[sk], row = el('div', 'subrow k-' + s.kind), head = el('div', 'subhead'), body = el('div', 'subtext');
   row.setAttribute('data-row', sk);
-  var body = el('div', 'subtext');
-  if (s.kind === 'acceptance') {
-    body.appendChild(el('code', 'rid', s.id)); body.appendChild(document.createTextNode(' ')); body.appendChild(el('span', 'full', s.title));
-  } else if (s.kind === 'criterion') {
-    body.appendChild(el('strong', '', S.pass_criteria + ': ')); body.appendChild(el('span', 'full', s.fields[0][1]));
-  } else {
-    body.appendChild(el('strong', '', S.step.replace('{n}', s.part.split(':')[1]) + ': '));
-    body.appendChild(el('span', 'full', s.fields[0][1])); body.appendChild(el('span', 'arrow', ' → ')); body.appendChild(el('span', 'full', s.fields[1][1]));
+  var cb = s.ed ? commentBlock(sk) : null;
+  if (s.kind === 'acceptance') { head.appendChild(el('code', 'rid', s.id)); body.appendChild(el('span', 'full', s.title)); }
+  else if (s.kind === 'criterion') { head.appendChild(el('strong', '', S.pass_criteria)); body.appendChild(el('span', 'full', s.fields[0][1])); }
+  else {
+    head.appendChild(el('strong', '', S.step.replace('{n}', s.part.split(':')[1])));
+    body.appendChild(el('span', 'full', s.fields[0][1])); body.appendChild(el('span', 'arrow', ' \u2192 ')); body.appendChild(el('span', 'full', s.fields[1][1]));
   }
-  row.appendChild(body); row.appendChild(strip(sk, { open: false }));
+  if (cb) {
+    var b = el('button', 'small', S.js_comment_short); b.type = 'button'; b.setAttribute('aria-label', commentName(s));
+    b.addEventListener('click', function () { cb.toggle(); });
+    head.appendChild(b);
+  }
+  row.appendChild(head); row.appendChild(body);
+  if (cb) row.appendChild(cb);
   return row;
 }
 function cardEl(k, o) {
@@ -355,28 +371,36 @@ function cardEl(k, o) {
   if (n.closely) chips.appendChild(chipEl('◆ ' + S.mark_closely, 'closely'));
   if (chips.childNodes.length) c.appendChild(chips);
   var dl = fieldsEl(n); if (dl) c.appendChild(dl);
-  n.subs.forEach(function (sk) { if (N[sk]) c.appendChild(subRow(sk)); });
+  if (n.kind !== 'requirement') n.subs.forEach(function (sk) { if (N[sk]) c.appendChild(subRow(sk)); });
+  else n.subs.forEach(function (sk) { if (N[sk]) c.appendChild(subRow(sk)); });
   c.appendChild(strip(k, { open: o.open }));
   return c;
 }
 // a requirement: each acceptance criterion with the tests that name it, then the other tests, then the tasks
-function traceEl(k) {
-  var n = N[k], root = el('div', 'trace');
+// returns [left, right]: the criteria with their tests on the left, the tasks on the right
+function traceParts(k) {
+  var n = N[k], left = el('div', 'trace'), right = el('div', 'trace');
   (n.trace || []).forEach(function (t) {
     if (t[0] === 'ac') {
       var g = el('section', 'tgroup');
       g.appendChild(cardEl(t[1]));
       var inner = el('div', 'tindent');
-      if (!t[2].length) inner.appendChild(el('p', 'gapnote', '⚠ ' + S.js_ac_no_test));
+      if (!t[2].length) inner.appendChild(el('p', 'gapnote', '\u26A0 ' + S.js_ac_no_test));
       t[2].forEach(function (tk) { inner.appendChild(cardEl(tk)); });
-      g.appendChild(inner); root.appendChild(g);
+      g.appendChild(inner); left.appendChild(g);
     } else if (t[2].length) {
       var g2 = el('section', 'tgroup');
       g2.appendChild(el('h4', '', S[t[0] === 'tests' ? 'rel_tests_other' : 'rel_tasks']));
       t[2].forEach(function (ck) { g2.appendChild(cardEl(ck)); });
-      root.appendChild(g2);
+      (t[0] === 'tests' ? left : right).appendChild(g2);
     }
   });
+  return [left, right];
+}
+function traceEl(k) {
+  var parts = traceParts(k), root = el('div', 'trace');
+  while (parts[0].firstChild) root.appendChild(parts[0].firstChild);
+  while (parts[1].firstChild) root.appendChild(parts[1].firstChild);
   return root;
 }
 
@@ -675,11 +699,12 @@ function refreshMarks(k) {
   $$('[data-ck="' + k + '"]').forEach(function (w) { if (w.refresh) w.refresh(); });
 }
 function toggleSeen(k, on) { if (on) state.seen[k] = true; else delete state.seen[k]; save(); refreshMarks(k); progress(); applyFilter(); }
+function trackable(k) { return N[k].kind !== 'criterion' && N[k].kind !== 'step'; }
 function progress() {
-  var keys = Object.keys(N), a = 0, cb = 0, cc = 0;
+  var keys = Object.keys(N).filter(trackable), a = 0, cb = 0, cc = 0;
   keys.forEach(function (k) { var s = !!state.seen[k]; if (s) a++; if (N[k].closely) { cb++; if (s) cc++; } });
   var t = fmt(S.js_progress, { a: a, b: keys.length });
-  if (cb) t += ' · ' + fmt(S.js_progress_closely, { a: cc, b: cb });
+  if (cb) t += ' \u00B7 ' + fmt(S.js_progress_closely, { a: cc, b: cb });
   $('#progress').textContent = t;
 }
 
@@ -700,9 +725,11 @@ function matchOne(k) {
   return true;
 }
 function matches(k) {
-  var n = N[k];
-  if (!n) return false;
-  return matchOne(k) || (n.subs || []).some(function (s) { return N[s] && matchOne(s); });
+  if (matchOne(k)) return true;
+  var n = N[k]; if (!n) return false;
+  var f = filter.value;
+  if (f === 'mine' || f === 'unseen') return (n.subs || []).some(function (s) { return N[s] && matchOne(s); }) && f === 'mine';
+  return false;
 }
 function applyFilter() {
   var active = !!(search.value.trim() || filter.value !== 'all'), shownN = 0;
@@ -783,6 +810,12 @@ function linkButton(lk) {
   b.addEventListener('click', function () { goNode(lk); });
   it.appendChild(b); return it;
 }
+var LEFT_LINKS = { depends_on: 1, dependents: 1 };
+function sideOf(n, rel) {
+  if (n.kind === 'task') return LEFT_LINKS[rel.replace('rel_', '')] ? 'left' : 'right';
+  if (n.kind === 'acceptance') return rel === 'rel_requirement' ? 'left' : 'right';
+  return 'right';
+}
 function renderModal(k, focusComment) {
   var n = N[k];
   mbody.textContent = '';
@@ -792,29 +825,32 @@ function renderModal(k, focusComment) {
   mbody.appendChild(h);
   var chips = el('div', 'chips');
   n.chips.forEach(function (c) { if (c[0]) chips.appendChild(chipEl(c[0], c[1])); });
-  n.gaps.forEach(function (g) { chips.appendChild(chipEl('⚠ ' + S[g], 'gap')); });
-  if (n.closely) chips.appendChild(chipEl('◆ ' + S.mark_closely, 'closely'));
+  n.gaps.forEach(function (g) { chips.appendChild(chipEl('\u26A0 ' + S[g], 'gap')); });
+  if (n.closely) chips.appendChild(chipEl('\u25C6 ' + S.mark_closely, 'closely'));
   if (chips.childNodes.length) mbody.appendChild(chips);
-  var dl = fieldsEl(n); if (dl) mbody.appendChild(dl);
-  if (n.kind === 'test') n.subs.forEach(function (sk) { if (N[sk]) mbody.appendChild(subRow(sk)); });
+  var grid = el('div', 'm-grid'), left = el('div', 'col'), right = el('div', 'col');
+  grid.appendChild(left); grid.appendChild(right); mbody.appendChild(grid);
+  var dl = fieldsEl(n); if (dl) left.appendChild(dl);
+  if (n.kind === 'test') n.subs.forEach(function (sk) { if (N[sk]) left.appendChild(subRow(sk)); });
   var own = strip(k, { open: false });
-  mbody.appendChild(own);
-  if (!n.ed && n.scope !== meta.scope) mbody.appendChild(el('p', 'muted', S.js_read_only));
+  left.appendChild(own);
+  if (!n.ed && n.scope !== meta.scope) left.appendChild(el('p', 'muted', S.js_read_only));
   if (n.kind === 'requirement') {
-    mbody.appendChild(traceEl(k));
+    var parts = traceParts(k); left.appendChild(parts[0]); right.appendChild(parts[1]);
   } else if (n.kind === 'feature' || n.kind === 'group') {
     n.links.forEach(function (l) {
       var g = el('div', 'linkgroup'); g.appendChild(el('h4', '', S[l[0]]));
       var ul = el('ul'); l[1].forEach(function (lk) { if (N[lk]) ul.appendChild(linkButton(lk)); });
-      g.appendChild(ul); mbody.appendChild(g);
+      g.appendChild(ul); left.appendChild(g);
     });
-  } else if (n.links.length) {
+  } else {
     n.links.forEach(function (l) {
       var g = el('section', 'tgroup'); g.appendChild(el('h4', '', S[l[0]]));
       l[1].forEach(function (lk) { if (N[lk]) g.appendChild(cardEl(lk)); });
-      mbody.appendChild(g);
+      (sideOf(n, l[0]) === 'left' ? left : right).appendChild(g);
     });
-  } else { mbody.appendChild(el('p', 'muted', S.js_no_links)); }
+  }
+  if (!right.childNodes.length) grid.classList.add('single');
   mbody.scrollTop = 0;
   armClamps(mbody);
   if (focusComment && own.commentBlock) own.commentBlock.toggle(true); else h.focus({ preventScroll: true });
@@ -912,5 +948,6 @@ Object.keys(N).forEach(function (k) { if (state.seen[k] || cmOf(k)) refreshMarks
 progress(); renderPanel();
 window.addEventListener('resize', function () { updateMiniView(); });
 fitted = true; fit(0.55);
+fillVisible();
 })();
 """

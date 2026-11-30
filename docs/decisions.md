@@ -359,10 +359,18 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
   graph. A plant cannot create one or hide one. Decisions not made by the user and assumptions at medium or high
   risk come from the rendered decision table, as in the `hr:focus` block, so a planted row is marked like a real
   one. The top of the page parses the output of `focus_block`.
-- **Task scope, task acceptance criteria, human review and a test's command are not on the cards.** They exist only
-  in the plan files, and a planted row has none of them. A card with those sections for every real row and
-  without them for one row would mark that row. The cards show what the rendered tables show, plus the
-  requirement text and acceptance criteria, which a plant does not touch. The task documents hold the rest.
+- **An added row carries the fields a card shows, and the cards show them for every row.** A task card shows the
+  change boundary, the acceptance criteria, the human review setting, the risk and what it waits for. A test card
+  shows its type, its command or procedure, its pass criterion, what it covers and, for agent and human tests,
+  its steps. These come from the plan files for a real row and from the plant for an added one, so the page
+  has one rule and no row is the exception. The runtime refuses an added task without `scope`, `acceptance` and
+  `human_review`, and an added test without `type` and `command`. The builtin lists supply them, and the
+  author's instructions require them. A changed row keeps the real row's fields, and the card shows the
+  changed one. A row that was left out has no card.
+- **An added test is a script test.** The steps of an agent or human test live in the steps table, and the plant
+  injects one row into one table. An added agent test would need steps in the card that the rendered steps
+  table does not have, and the page would then disagree with the table. A candidate that adds an agent or
+  human test is refused for that reason.
 - **No "changed since the last review" diff.** A diff built from the real plan or from the rendered view would
   show an added or altered row as different from its neighbours. That is the one thing a red pill drill hides.
   It is deferred for that reason. The looked-at marks, the filters and the progress count treat every node

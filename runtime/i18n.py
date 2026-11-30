@@ -403,6 +403,21 @@ VIEW["ko"].update({
     "js_comment_exists": "의견 있음",
 })
 
+VIEW["en"].update({
+    "fld_scope": "Change boundary", "fld_acceptance": "Acceptance criteria", "fld_human_review": "Human review",
+    "fld_type": "Type", "fld_how": "Command or procedure", "hr_required": "required", "hr_optional": "optional",
+    "hr_none": "not set", "none": "none",
+    "js_comment_criterion": "Comment on the pass criterion of {id}", "js_comment_step": "Comment on step {n} of {id}",
+    "js_comment_ac": "Comment on acceptance criterion {id}",
+})
+VIEW["ko"].update({
+    "fld_scope": "변경 범위", "fld_acceptance": "인수 기준", "fld_human_review": "사람 검토",
+    "fld_type": "종류", "fld_how": "명령 또는 절차", "hr_required": "필수", "hr_optional": "선택",
+    "hr_none": "지정 없음", "none": "없음",
+    "js_comment_criterion": "{id} 의 통과 기준에 의견 쓰기", "js_comment_step": "{id} 의 {n}단계에 의견 쓰기",
+    "js_comment_ac": "인수 기준 {id} 에 의견 쓰기",
+})
+
 
 def page_strings(lang: str) -> Dict[str, str]:
     return dict(VIEW.get(lang, VIEW["en"]))

@@ -212,6 +212,12 @@ decision and assumption tables. The runtime holds each candidate to its label:
 
 A plant that is a missing row is caught by naming the ID that should be there ("TEST-011 is gone").
 
+An added row has to be as complete as a real one, because the review page (`hr view`) shows a card for each task
+and test. An added task carries `scope`, `acceptance` and `human_review`. An added test is run by a command and
+carries `type` and `command`: the steps of agent and human tests cannot be added. The runtime refuses a candidate
+without them, and the builtin lists supply them. A changed row keeps the real row's other fields, so its card
+differs from the real one only in the changed field.
+
 `redpill.difficulty: adaptive` (the default) starts at easy, moves up after 2 clean catches in a row and down
 after 2 misses in a row, counted across all features. A clean catch is one made before any approval was
 refused, naming at most `redpill.max_flags` rows. A catch after a refusal, and a catch made by naming more

@@ -208,6 +208,31 @@ def _mermaid(feature: Any, task_ids: List[str]) -> List[Dict[str, str]]:
     return found
 
 
+def _task_details(real: Optional[Dict[str, Any]], planted: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What the card of a task shows beyond its table row: from the plan, or for an added row from the plant."""
+    if real:
+        sc = real.get("scope") or {}
+        scope = list(dict.fromkeys([str(x) for x in (sc.get("paths") or [])] + [str(x) for x in (sc.get("modules") or [])]))
+        crit = [str(a.get("text") if isinstance(a, dict) else a) for a in real.get("acceptance_criteria") or []]
+        return {"scope": scope, "acceptance": crit, "human_review": real.get("human_review")}
+    return dict(planted or {})
+
+
+def _test_details(real: Optional[Dict[str, Any]], planted: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    if real:
+        return {"type": real.get("type"), "how": real.get("command") or real.get("procedure") or ""}
+    return dict(planted or {})
+
+
+def _plan_details(feature: Any, m: Dict[str, Any]) -> None:
+    tasks = {x["id"]: x for x in feature.task_graph().get("tasks", [])}
+    tests = {x["id"]: x for x in feature.test_plan().get("tests", [])}
+    m["task_details"] = {x["id"]: _task_details(tasks.get(x["id"]), redpill.planted_details(feature, x["id"]))
+                         for x in m.get("tasks", [])}
+    m["test_details"] = {x["id"]: _test_details(tests.get(x["id"]), redpill.planted_details(feature, x["id"]))
+                         for x in m["tests"]}
+
+
 def _gaps_real(feature: Any, st: Dict[str, Any]) -> Tuple[Dict[str, bool], Dict[str, bool]]:
     """From the plan files: must requirements no test covers, tasks no requirement explains."""
     from runtime.verification.plan_check import check_plan
@@ -285,6 +310,7 @@ def build(feature: Any, root: bool = True) -> Dict[str, Any]:
     steps_text, decisions_text = shown(feature, "steps"), shown(feature, "decisions")
     m["tasks"] = _task_rows(lang, tasks_text)
     m["tests"] = _result_rows(lang, results_text)
+    _plan_details(feature, m)
     m["steps"] = _step_rows(steps_text)
     m["decisions"], m["assumptions"] = _decision_rows(lang, decisions_text)
     m["focus"] = _focus(feature, {"tasks": tasks_text, "decisions": decisions_text})
@@ -324,6 +350,7 @@ def _group_part(feature: Any, st: Dict[str, Any], lang: str, m: Dict[str, Any]) 
     m["focus"] = _focus(feature, {"decisions": shared_text})
     results_text = shown(feature, "results")
     m["tests"] = _result_rows(lang, results_text)
+    _plan_details(feature, m)
     m["steps"] = _step_rows(shown(feature, "steps"))
     m["excluded"] = [{"item": str(e.get("item")), "reason": str(e.get("reason"))} for e in split.get("excluded") or []]
     m["unread"] = [{"part": str(u.get("ref")), "reason": str(u.get("reason"))}
@@ -532,10 +559,13 @@ def _scope_tree(ob: Outline, m: Dict[str, Any], editable: bool, level: int, spec
     for x in m.get("tasks", []):
         rs = [r for r in x["reqs"] if r in known]
         found = m["_findings_by_task"].get(x["id"], [])
-        fields: List[List[Any]] = []
-        waits = [f"{d} {by_task[d]['purpose']}" for d in x["deps"] if d in by_task and d != x["id"]]
-        if waits:
-            fields.append(["fld_depends_on", waits])
+        d = m.get("task_details", {}).get(x["id"], {})
+        waits = [f"{dep} {by_task[dep]['purpose']}" for dep in x["deps"] if dep in by_task and dep != x["id"]]
+        hr = str(d.get("human_review") or "none")
+        fields: List[List[Any]] = [["fld_scope", d.get("scope") or [S["none"]]],
+                                   ["fld_acceptance", d.get("acceptance") or [S["none"]]],
+                                   ["fld_human_review", S.get("hr_" + hr, hr)],
+                                   ["fld_depends_on", waits or [S["none"]]]]
         if found:
             fields.append(["fld_findings", [f"{f['id']} {f['place']}: {f['what']} ({f['decided']})" for f in found]])
         ob.node(scope, "task", x["id"], x["purpose"], editable=editable,
@@ -550,10 +580,10 @@ def _scope_tree(ob: Outline, m: Dict[str, Any], editable: bool, level: int, spec
         rs = [r for r in x["reqs"] if r in known]
         steps = m["steps"].get(x["id"], [])
         crit = _plain(x["criteria"])
-        fields = [["fld_pass_criteria", crit]]
+        d = m.get("test_details", {}).get(x["id"], {})
         covers = [f"{r} {req_text[r]}" for r in rs] + [f"{a} {ac_text[a]}" for a in naming[x["id"]]]
-        if covers:
-            fields.append(["fld_covers", covers])
+        fields = [["fld_pass_criteria", crit], ["fld_type", str(d.get("type") or S["none"])],
+                  ["fld_how", str(d.get("how") or S["none"])], ["fld_covers", covers or [S["none"]]]]
         ev = _plain(x["evidence"])
         if ev and ev != "-":
             fields.append(["fld_evidence", ev])
