@@ -918,9 +918,10 @@ def check_before_approval(feature: Feature, gate: str) -> None:
 
 
 def flag_all(feature: Feature, items: List[str], by: str, note: str,
-             proof: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+             proof: Optional[Dict[str, Any]] = None,
+             notes: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
     ids = list(dict.fromkeys(i.strip().upper() for i in items))
-    return [dict(flag(feature, i, by, note, proof, len(ids)), item=i) for i in ids]
+    return [dict(flag(feature, i, by, (notes or {}).get(i, note), proof, len(ids)), item=i) for i in ids]
 
 
 def flag(feature: Feature, item: str, by: str, note: str, proof: Optional[Dict[str, Any]] = None,

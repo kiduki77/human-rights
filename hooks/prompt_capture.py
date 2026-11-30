@@ -53,7 +53,8 @@ def main() -> None:
     if pending:
         print(f"[human-rights] {st['feature_id']} is waiting for {pending}. If this message approves, points out "
               "items, or requests changes, act on it through `hr ... --quote \"<their exact words>\"` "
-              "(see the human-rights skill, approvals reference).")
+              "(see the human-rights skill, approvals reference). If it holds a pasted `[hrs review ...]` block, "
+              "run `hr review-submit --quote \"<that first line>\"` and do not retype the comments.")
 
 
 if __name__ == "__main__":
