@@ -7,6 +7,10 @@
    Tests marked `parallel_safe` run concurrently (up to `verification.max_parallel_tests`, or `--parallel N`).
    Tests sharing a resource, and exclusive tests, run alone. If the code changes mid-run, the result is `error`.
    Results recorded in task worktrees are for other code versions and never count here.
+   At L2 and L3 a script test of new behaviour first runs against the commit the feature started from
+   (`[BASE]` in the output) and only then on the current code. Its pass is accepted only after a failing
+   run. Output says `[PASS, NOT ACCEPTED]` when it is not. See
+   [Before the change](#fail-first-and-test-files).
 3. Agent tests (`[AGENT]` in the output): for each, `hr test-brief TEST-020 --json`, spawn `hr-tester` with
    the `prompt` verbatim and the `agent` fields as the Agent tool's `model` and `effort`, then
    `hr record-agent TEST-020`. The runtime rejects a report that lacks a result or an evidence file for any
@@ -50,6 +54,47 @@
    current code, and refuses the final approval while a finding has no outcome.
 7. `hr render` refreshes the result tables in `verification.md` and `overview.md`, the impact table, and
    the findings in `verification.md`: code review findings and tester findings in one table.
+
+## Fail first and test files
+
+Two checks make a script test's pass worth something. Both apply at L2 and L3 to `command` tests, and
+both are decided in the plan ([planning](planning.md#fail-first-and-test-files-fail_first-test_files)).
+
+**The test failed before the change.** `hr verify` makes a temporary git worktree of
+`state.git.base_sha`, copies in the files `test_files` names from the current tree, runs the command there
+and removes the worktree. Your working tree is not touched. The run is stored in `test-results.json` under
+`base_runs` with the commit, the hashes of the test files and a log. A pass counts only when a base run for
+the same command and files failed, at a different code state. A base run happens again when the test files
+changed since the last one (`--rerun-base` forces it).
+
+- It failed with an assertion, or an error such as a missing module: go on. The two are shown apart.
+- It **passed**: the output prints `[BASE-PASS]` and the pass is not accepted. Do not fix it yourself. Show
+  the human the test and the log, and ask which it is. A regression test: re-type it in `test-plan.json`.
+  That is a plan change, so the design approval is invalidated and the human sees the change. The test
+  does not test the change: fix the test, commit, run `hr verify` again. Record what they decided:
+  `hr base-pass TEST-004 regression|fix-test --quote "<their words>"`. The record does not make the test
+  count. Only a failing base run does.
+- It could not run (`[BASE] ... not run before the change`): no starting commit is recorded, or git could
+  not check it out. The test stays unaccepted.
+
+**The test files were not weakened.** The first failing base run locks the test: the runtime keeps the hash
+and a copy of each file `test_files` names. A test that need not fail first (regression, static, or
+`fail_first: false`) is locked at its first clean pass. A later edit to a locked file, or a new file under
+a named path, does not invalidate the design approval, so an unattended agent can fix its tests and go on.
+The result goes stale as for any code change, and the test is listed at final approval under "Tests
+changed after they were locked", in `verification.md` and `overview.md`, with the diff of each file since
+the lock. Final approval is refused until each one has an outcome:
+
+- the file is put back to the locked content, and the change disappears;
+- the human accepts the change: `hr test-change accept TEST-004 --quote "<their words>"`. The test is
+  locked again at the new content. The hook denies the command without a quote.
+
+Show the human the diff, and say what changed and why. Do not describe a weaker assertion as a cleanup.
+
+What this does not cover: only the files `test_files` names are bound. A helper, fixture, `conftest.py`,
+test data or a mocked module that the test imports can change without a trace, and a test run by an agent
+or a human has no file to bind. Name the helper files that hold assertions. The locked copy proves a file is
+unchanged, not that the test is good.
 
 ## Tester findings
 
@@ -121,6 +166,8 @@ observed and expected results, evidence, and retry count. You investigate the ro
 - [ ] Every required task passed its own verification (`verified` + evidence)
 - [ ] Integration, regression, and required safety tests pass **for the current commit** (run on it, or
       carried over because nothing they cover changed)
+- [ ] Every script test of new behaviour failed before the change, and every change to a locked test file
+      was accepted by the human or put back (L2/L3)
 - [ ] Every agent test has per-step evidence, and every human test was recorded after the machine tests
 - [ ] The last verification and the approved code version match (the runtime compares code tree fingerprints)
 - [ ] At L2 and L3, the written code was reviewed on the current commit, and every finding was removed or

@@ -109,7 +109,8 @@ are unresolved, and at L2 and L3 the written code was reviewed on that commit (s
    the change from the size block, as rendered (files added, changed and deleted; lines in code and in tests;
    new dependencies; at L2 and L3 a row per task next to its purpose); what actually
    changed; the requirement → test → result → evidence table
-   (the rendered block); the findings table from `verification.md`, pasted as rendered, with a question for
+   (the rendered block, with its fail-first and test-files column at L2 and L3); the tests changed after
+   they were locked, with their diffs, from the `hr:test-changes` block; the findings table from `verification.md`, pasted as rendered, with a question for
    each row that has no outcome yet (a code review finding: remove it, or keep it and why; a tester finding:
    fix it, accept it as a risk, or is it not a defect); deviations from the plan;
    remaining risks and anything not run; and the verified commit SHA. Commands:
@@ -134,12 +135,19 @@ Size: 6 files added, 2 changed; code +310 / -12, tests +190 / -0; 1 new dependen
    and the agent later records `hr finding fix` once the tester has re-checked it
    ([integration](integration.md#tester-findings)). The runtime refuses the approval while a finding of
    either source has no outcome.
+   On "that change to the test is fine" for a test changed after it was locked:
+   `hr test-change accept TEST-004 --quote "<words>"`. Otherwise restore the file to its locked content.
+   The runtime refuses the approval while a changed test has neither outcome.
    On approval it moves to `ready_to_merge`.
 
 The size numbers come from `git diff` between `state.git.base_sha`, the commit the feature started from, and
 the commit under approval. You do not type them, and they change only when the code does. They say where to
 look: six new files behind a request for one number on a map pin is a reason to ask why. They do not say
 whether the change is right. The rules for counting are in [config](config.md#size-of-the-change-size).
+
+A test edited after it passed does not invalidate the design approval, and that is on purpose. The owner
+leaves agents running without watching, and asking for a design approval after every test fix would stop
+them. The change waits for the final approval, where the human sees the diff of each file.
 
 Final approval is bound to the code tree fingerprint. If the code changes after approval, the runtime
 invalidates the approval and moves the feature back to `integrating`. Re-run every required test, then
