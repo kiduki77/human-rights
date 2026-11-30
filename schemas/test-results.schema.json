@@ -21,7 +21,9 @@
               "failed",
               "error",
               "manual_passed",
-              "manual_failed"
+              "manual_failed",
+              "agent_passed",
+              "agent_failed"
             ]
           },
           "commit_sha": {
@@ -91,6 +93,126 @@
           },
           "duration_s": {
             "type": "number"
+          },
+          "command": {
+            "type": "string"
+          },
+          "output_tail": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "prompt_sha256": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "do": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expect": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "passed",
+                    "failed"
+                  ]
+                },
+                "observed": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "evidence_sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "n",
+                "status",
+                "observed"
+              ]
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "finding_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rechecked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "finding": {
+                  "type": "string"
+                },
+                "present": {
+                  "type": "boolean"
+                },
+                "observed": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "evidence_sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "finding",
+                "present",
+                "observed"
+              ]
+            }
           }
         },
         "additionalProperties": true,
