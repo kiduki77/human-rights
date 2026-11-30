@@ -32,6 +32,10 @@
 
 Not verified: [FILL: tests or environments that could not be run; 'none' if none]
 
+## Tests changed after they were locked
+<!-- hr:test-changes:start -->
+<!-- hr:test-changes:end -->
+
 ## Decisions and assumptions
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

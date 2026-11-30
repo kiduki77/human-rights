@@ -8,6 +8,12 @@ Every row is fixed at design approval: who runs it, what counts as a pass, and w
 <!-- hr:results:start -->
 <!-- hr:results:end -->
 
+## Tests changed after they were locked
+A script test names the files that decide its result. The runtime keeps their content from the run that failed before the change, or from the first pass for a test that need not fail first. A later change is listed here with its diff, and final approval waits for your decision on each. Only the files a test names are bound: a helper or fixture it imports is not.
+
+<!-- hr:test-changes:start -->
+<!-- hr:test-changes:end -->
+
 ## Steps for agent and human tests
 Each step passes only if the stated result is observed. An agent attaches evidence per step.
 

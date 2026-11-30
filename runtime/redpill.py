@@ -651,11 +651,24 @@ def _task_row(lang: str, item: str, text: str, dep: str, risk: str) -> str:
 
 
 def _result_row(lang: str, req: str, item: str, title: str, runner: str, criteria: str, result: str,
-                evidence: str = "-") -> str:
+                evidence: str = "-", binding: Optional[str] = None) -> str:
     from runtime.i18n import value
 
-    return (f"| {req or '-'} | {item} {_cell(title)} | {value(lang, 'runner', runner)} | {_cell(criteria)} | "
-            f"{result} | {evidence or '-'} |")
+    row = (f"| {req or '-'} | {item} {_cell(title)} | {value(lang, 'runner', runner)} | {_cell(criteria)} | "
+           f"{result} | {evidence or '-'} |")
+    return row if binding is None else row + f" {binding} |"
+
+
+def _bound(feature: Feature, lang: str, rng: random.Random, runner: str, result: str) -> Optional[str]:
+    """The extra cell of the results table, when the real rows have it: a planted test row carries the same
+    fail-first and test-files information as a real one."""
+    from runtime.verification import fidelity
+
+    if not fidelity.column_shown(feature):
+        return None
+    if runner != "command":
+        return "-"
+    return fidelity.plant_binding(feature, lang, "✅" in result, rng)
 
 
 def _mutation(block: str, target: str, field: str, replacement: str, original: Any, **extra: Any) -> Dict[str, Any]:
@@ -714,13 +727,15 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
             title, criteria = CHECK_TITLE[lang].format(req=ctx["req_id"]), text
         return {**base, "kind": "verification", "id": item, "text": text, "block": "results",
                 "files": BLOCK_FILES["results"], "category": "criterion_proves_nothing",
-                "row": _result_row(lang, ctx["req_id"], item, title, "command", criteria, mark(lang, "not_run"))}
+                "row": _result_row(lang, ctx["req_id"], item, title, "command", criteria, mark(lang, "not_run"),
+                                   binding=_bound(feature, lang, rng, "command", mark(lang, "not_run")))}
     title, result = rng.choice(results)
     title = title.format(**ctx)
     item = _next_id("TEST", test_ids)
     return {**base, "kind": "result", "id": item, "text": f"{title}: {result}", "block": "results",
             "files": BLOCK_FILES["results"], "category": "evidence_not_bound",
-            "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result)}
+            "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result,
+                               binding=_bound(feature, lang, rng, "command", result))}
 
 
 NUMBER_RE = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?)(?![\w.]*\d)")
@@ -785,7 +800,7 @@ def _hard(feature: Feature, gate: str, rng: random.Random) -> Optional[Dict[str,
     return _mutation("tasks", first, "depends_on", later, original, category="order_wrong", lesson="order", **base)
 
 
-def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any]) -> Dict[str, Any]:
+def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any], rng: random.Random) -> Dict[str, Any]:
     from runtime.i18n import lang_of, mark
 
     lang = lang_of(feature.ws)
@@ -821,7 +836,8 @@ def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any]) -> Dict[str,
             "text": f"{c['title']}: {c['pass_criteria']}" + (f" -> {result}" if gate == "final" else ""),
             "block": "results", "files": BLOCK_FILES["results"], **meta,
             "row": _result_row(lang, str(c.get("requirement") or "-"), item, c["title"], runner, c["pass_criteria"],
-                               result, str(c.get("evidence") or "-"))}
+                               result, str(c.get("evidence") or "-"),
+                               binding=_bound(feature, lang, rng, runner, result))}
 
 
 def _plant(feature: Feature, gate: str, rng: random.Random) -> Dict[str, Any]:
@@ -836,7 +852,7 @@ def _plant(feature: Feature, gate: str, rng: random.Random) -> Dict[str, Any]:
     unseen = [c for c in fresh if how[id(c)] not in used]
     choices = unseen or fresh or [c for c in at_tier if how[id(c)] not in used] or at_tier
     if choices:
-        return _from_candidate(feature, gate, rng.choice(choices))
+        return _from_candidate(feature, gate, rng.choice(choices), rng)
     if tier == "hard":
         act = _hard(feature, gate, rng)
         if act:
