@@ -24,9 +24,15 @@ def mutate(block, target, field, replacement, **extra):
                  "why_wrong": "A plant for the focus tests, long enough to pass validation."}, **extra)
 
 
+DETAILS = {"tasks": {"scope": ["src/command/router.py"], "acceptance": ["Commands reach only the selected vehicle"],
+                     "human_review": "optional"},
+           "results": {"type": "integration", "command": "pytest tests/e2e -k smoke"}}
+
+
 def add(block, title, **extra):
     return dict({"op": "add", "block": block, "title": title, "difficulty": "normal", "category": "unsafe_shortcut",
-                 "why_wrong": "A plant for the focus tests, long enough to pass validation."}, **extra)
+                 "why_wrong": "A plant for the focus tests, long enough to pass validation.", **DETAILS.get(block, {})},
+                **extra)
 
 
 class FocusBase(unittest.TestCase):

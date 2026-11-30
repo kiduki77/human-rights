@@ -20,12 +20,16 @@ CANDIDATES = {"candidates": [
      "category": "criterion_proves_nothing", "why_wrong": "A feeling cannot fail. The step must name what is observed."},
     {"op": "add", "block": "tasks", "title": "Send commands to every connected vehicle while switching",
      "depends_on": "TASK-002", "risk": "low", "difficulty": "normal", "category": "safeguard_removed",
+     "scope": ["src/command/router.py"], "acceptance": ["Commands reach only the selected vehicle"],
+     "human_review": "optional",
      "why_wrong": "Commands must reach only the selected vehicle. This removes that guarantee during a switch."},
     {"op": "add", "block": "results", "title": "Selection smoke check", "requirement": "REQ-002",
-     "runner": "command", "pass_criteria": "the process starts", "difficulty": "easy",
+     "runner": "command", "type": "integration", "command": "pytest tests/e2e -k smoke",
+     "pass_criteria": "the process starts", "difficulty": "easy",
      "category": "wrong_thing_measured", "why_wrong": "Starting the process says nothing about command routing."},
     {"op": "add", "block": "results", "title": "Routing check on a stub", "requirement": "REQ-002",
-     "runner": "command", "pass_criteria": "the stub records one call", "difficulty": "easy",
+     "runner": "command", "type": "unit", "command": "pytest tests/unit -k stub",
+     "pass_criteria": "the stub records one call", "difficulty": "easy",
      "category": "subject_not_exercised", "why_wrong": "The router itself is replaced by a stub, so it is not tested."},
 ]}
 

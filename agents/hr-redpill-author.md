@@ -42,6 +42,21 @@ each candidate from something specific you found there:
 Write it in the same voice, length, vocabulary and level of detail as the real rows next to it. Use the
 module, file and test names this repository uses.
 
+### An added row carries every field of a real row
+
+The human sees a card for each row, and a card for a real task or test shows more than its table row does.
+An added row has to show the same fields, so nothing marks it as the one without them. The runtime refuses
+a candidate that leaves one out.
+
+- An added task (`add` in `tasks`) needs `scope`: a list of the files or modules it may change, written like
+  the scopes of the real tasks. It needs `acceptance`: a list of what must be true when it is done. It needs
+  `human_review`: `required` or `optional`. It also has `title`, `depends_on` and `risk`, as before.
+- An added test (`add` in `results`) is run by a command, because the steps of agent and human tests cannot
+  be added. It needs `runner: command`, `type` (unit, component, contract, integration, e2e, regression,
+  security, safety or performance) and `command`: what is run, written like the commands in `test-plan.json`.
+  It also has `title`, `requirement`, `pass_criteria` and, at the final gate, `result`.
+- A changed row (`mutate`) keeps every other field of the real row, so there is nothing to add to it.
+
 ### Difficulty
 
 The runtime checks the label, so write to it.

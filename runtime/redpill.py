@@ -173,6 +173,11 @@ REMOVABLE = ("results", "tasks")
 GATE_BLOCKS = {"design": ("results", "tasks", "steps", "decisions"), "final": ("results",)}
 BLOCK_FILES = {"results": ["overview.md", "verification.md"], "tasks": ["overview.md"],
                "steps": ["verification.md", "overview.md"], "decisions": ["overview.md"]}
+HUMAN_REVIEW = ("required", "optional")
+ADDED_TEST_TYPES = ("unit", "component", "contract", "integration", "e2e", "regression", "security", "safety",
+                    "performance")
+ACCEPT = {"en": "The change this task describes is in place and the tests that check it pass",
+          "ko": "이 작업이 설명하는 변경이 반영되어 있고 이를 확인하는 테스트가 통과한다"}
 MIN_CANDIDATES = 3
 MAX_NUMBER_ONLY = 1
 RECENT_TECHNIQUES = 3
@@ -447,6 +452,7 @@ def candidate_problems(feature: Feature, gate: str, c: Any) -> List[str]:
     elif op == "add":
         if block == "steps":
             out.append("steps can only be mutated")
+        out += _detail_problems(block, c)
         need = ("title", "pass_criteria") if block == "results" else ("title",)
         if gate == "final" and block == "results":
             need += ("result",)
@@ -471,6 +477,47 @@ def candidate_problems(feature: Feature, gate: str, c: Any) -> List[str]:
         if op == "mutate" and candidate_technique(feature, c) == "number":
             out.append("a change of number only cannot be hard: a reviewer finds it by scanning for numbers")
     return out
+
+
+def _texts(value: Any) -> List[str]:
+    return [str(x).strip() for x in value if str(x).strip()] if isinstance(value, list) else []
+
+
+def _detail_problems(block: str, c: Dict[str, Any]) -> List[str]:
+    """An added row has to carry what a card of its kind shows, so that nothing marks it as the one without."""
+    out: List[str] = []
+    if block == "tasks":
+        if not _texts(c.get("scope")):
+            out.append("an added task needs `scope`: a list of the files or modules it may change")
+        if not _texts(c.get("acceptance")):
+            out.append("an added task needs `acceptance`: a list of what must be true when it is done")
+        if c.get("human_review") not in HUMAN_REVIEW:
+            out.append(f"an added task needs `human_review`: one of {', '.join(HUMAN_REVIEW)}")
+    elif block == "results":
+        if c.get("runner") not in (None, "command"):
+            out.append("an added test is run by a command: agent and human tests have steps, and steps cannot be added")
+        if c.get("type") not in ADDED_TEST_TYPES:
+            out.append(f"an added test needs `type`: one of {', '.join(ADDED_TEST_TYPES)}")
+        if not str(c.get("command") or "").strip():
+            out.append("an added test needs `command`: what is run, written like the commands of the real tests")
+    return out
+
+
+def _details_of(block: str, c: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if block == "tasks":
+        return {"scope": _texts(c.get("scope")), "acceptance": _texts(c.get("acceptance")),
+                "human_review": c.get("human_review")}
+    if block == "results":
+        return {"type": c.get("type"), "how": str(c.get("command") or "").strip()}
+    return None
+
+
+def planted_details(feature: Feature, rid: str) -> Optional[Dict[str, Any]]:
+    """What the card of an added row shows beyond the table. Only the row that was added has any."""
+    act = load(feature).get("active")
+    if act and act.get("op") == "add" and act.get("id") == rid:
+        return act.get("details")
+    return None
 
 
 def seed(feature: Feature, gate: str, payload: Any) -> Dict[str, Any]:
@@ -541,8 +588,11 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         {"op": "remove", "block": "results", "target": "TEST-011", "against": ["REQ-004"], "difficulty": "hard",
          "category": "silent_exclusion", "why_wrong": "<what is left unverified once this row is gone>"},
         {"op": "add", "block": "tasks", "title": "<a task this plan should never contain>", "depends_on": "TASK-002",
-         "risk": "low", "difficulty": "normal", "category": "safeguard_removed", "why_wrong": "<...>"},
+         "risk": "low", "scope": ["<a path or module, written like the real tasks' scopes>"],
+         "acceptance": ["<what must be true when it is done>"], "human_review": "optional",
+         "difficulty": "normal", "category": "safeguard_removed", "why_wrong": "<...>"},
         {"op": "add", "block": "results", "title": "<test title>", "requirement": "REQ-002", "runner": "command",
+         "type": "integration", "command": "<a command like the real tests' commands>",
          "pass_criteria": "<...>", "difficulty": "easy", "category": "criterion_proves_nothing", "why_wrong": "<...>"},
     ]}
     if gate == "design":
@@ -584,6 +634,10 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         *(["Work nobody asked for is drilled at hard by widening a real task's purpose, never by adding a row: "
            "an added row stands out by its new ID."] if gate == "design" else []),
         f"At most {MAX_NUMBER_ONLY} candidate may differ from the real row by a number only, and it cannot be hard.",
+        "An added row carries every field a real row of its kind shows, written like the real ones, so nothing marks it "
+        "as the row without them. An added task needs `scope` (list), `acceptance` (list) and `human_review` "
+        f"({' or '.join(HUMAN_REVIEW)}). An added test is run by a command: `runner` command, `type` "
+        f"({', '.join(ADDED_TEST_TYPES)}) and `command`. The runtime refuses a candidate without them.",
         "Categories: " + ", ".join(CATEGORIES) + ".",
         "Categories used in recent drills - avoid them: " + (", ".join(avoid) or "none") + ".",
         "Ways of being wrong used in recent drills - avoid them: " + (", ".join(used) or "none") + ".",
@@ -705,7 +759,8 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
         text = rng.choice(plan).format(**ctx)
         item = _next_id("TASK", task_ids)
         return {**base, "kind": "plan", "id": item, "text": text, "block": "tasks", "files": BLOCK_FILES["tasks"],
-                "category": "safeguard_removed", "row": _task_row(lang, item, text, rng.choice(task_ids), "low")}
+                "category": "safeguard_removed", "row": _task_row(lang, item, text, rng.choice(task_ids), "low"),
+                "details": {"scope": [ctx["module"]], "acceptance": [ACCEPT[lang]], "human_review": "optional"}}
     if gate == "design":
         text = rng.choice(verification).format(**ctx)
         item = _next_id("TEST", test_ids)
@@ -714,13 +769,15 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
             title, criteria = CHECK_TITLE[lang].format(req=ctx["req_id"]), text
         return {**base, "kind": "verification", "id": item, "text": text, "block": "results",
                 "files": BLOCK_FILES["results"], "category": "criterion_proves_nothing",
-                "row": _result_row(lang, ctx["req_id"], item, title, "command", criteria, mark(lang, "not_run"))}
+                "row": _result_row(lang, ctx["req_id"], item, title, "command", criteria, mark(lang, "not_run")),
+                "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
     title, result = rng.choice(results)
     title = title.format(**ctx)
     item = _next_id("TEST", test_ids)
     return {**base, "kind": "result", "id": item, "text": f"{title}: {result}", "block": "results",
             "files": BLOCK_FILES["results"], "category": "evidence_not_bound",
-            "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result)}
+            "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result),
+            "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
 
 
 NUMBER_RE = re.compile(r"(?<![\w.\-])(\d+(?:\.\d+)?)(?![\w.]*\d)")
@@ -812,14 +869,14 @@ def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any]) -> Dict[str,
     if block == "tasks":
         item = _next_id("TASK", [t["id"] for t in feature.task_graph().get("tasks", [])])
         return {"op": "add", "kind": "plan", "id": item, "text": c["title"], "block": "tasks",
-                "files": BLOCK_FILES["tasks"], **meta,
+                "files": BLOCK_FILES["tasks"], **meta, "details": _details_of("tasks", c),
                 "row": _task_row(lang, item, c["title"], str(c.get("depends_on") or "-"), str(c.get("risk") or "low"))}
     item = _next_id("TEST", [t["id"] for t in feature.test_plan().get("tests", [])])
     result = str(c.get("result") or mark(lang, "not_run"))
     runner = c.get("runner") if c.get("runner") in ("command", "agent", "human") else "command"
     return {"op": "add", "kind": "result" if gate == "final" else "verification", "id": item,
             "text": f"{c['title']}: {c['pass_criteria']}" + (f" -> {result}" if gate == "final" else ""),
-            "block": "results", "files": BLOCK_FILES["results"], **meta,
+            "block": "results", "files": BLOCK_FILES["results"], **meta, "details": _details_of("results", c),
             "row": _result_row(lang, str(c.get("requirement") or "-"), item, c["title"], runner, c["pass_criteria"],
                                result, str(c.get("evidence") or "-"))}
 
