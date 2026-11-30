@@ -19,6 +19,7 @@ Read the human's latest message and map it:
 |---|---|
 | approves, without pointing at anything ("좋아, 진행해", "LGTM") | `hr approve <gate> --quote "<words>" [--risks "<risk they accept>"]` |
 | points at items ("TEST-014 검증이 이상해", "the 60 s check proves nothing") | `hr approve <gate> --quote "<words>" --flag <ID> [<ID> ...]`, one ID per item they criticised |
+| pastes a review block from the browser page (first line `[hrs review FEAT-001 plan:<hash>]`) | `hr review-submit --quote "<that first line>"`. Do not run `--flag` or `approve` for its comments yourself |
 | asks for changes to the plan or the result | apply them: `hr reject <gate> --reason "<summary>" --quote "<words>"`, then re-plan or rework |
 | reports a manual test ("TEST-013 해봤는데 통과, 영상 링크 …") | `hr record-manual TEST-013 passed --quote "<words>" [--evidence <url>]` |
 | releases a block ("이미지 고쳤어, 다시 해봐") | `hr unblock --quote "<words>" --note "<their decision>"` |
@@ -42,6 +43,37 @@ Rules:
   Without `--quote` the runtime refuses the decision unless it runs at a terminal, so a tool call or a script
   cannot carry `--by`. This includes the `!` prefix, which has no terminal either. Hosts without a prompt hook
   need the terminal path. See [host-adapters](host-adapters.md).
+
+## A review pasted from the browser page
+
+`hr view --open` writes a page where the human clicks the rows they object to and writes what is wrong and how
+it should change. The page cannot approve anything. It builds a block of text, the human pastes it into
+chat, and the decision is recorded from that message:
+
+```text
+[hrs review FEAT-001 plan:3fa9c21b]
+- TEST-010 (pass criteria): checks nothing about vehicle B => name the vehicle that must get no command
+- REQ-002: wording is vague
+verdict: changes
+```
+
+The first line holds the feature and the hash of the plan the page showed. Each line after it is one comment: the
+ID, an optional part in brackets, what is wrong, and after `=>` the change asked for. The last line is the
+verdict, `approve` or `changes` (in Korean `판정: 승인` or `판정: 변경 요청`). The runtime reads both languages.
+
+Run `hr review-submit --quote "<the first line>"` and relay what it prints. The runtime takes the block from the
+human's latest message and from nowhere else, and refuses it when:
+
+- no gate is open, or the message is older than the moment the gate opened;
+- the block is not in the latest message, or the message holds more than one block, or a line does not parse;
+- the plan hash is not the current one (the plan changed after the page was made: ask for a fresh page);
+- the block names another feature.
+
+What it records is what `hr flag`, `hr approve --flag` and `hr reject` record, in that order. Each distinct ID
+goes through the same function as `--flag`, so the planted row of a red pill drill is a catch, more than
+`redpill.max_flags` distinct IDs in one review is not a clean catch, and every other ID is a review concern.
+`approve` then runs `hr approve` and is refused while a real row was named. `changes` records a change request
+and moves the feature back (`--to` picks where, as for `hr reject`). Never run `--flag` for these comments as well.
 
 ## Requesting split approval (`awaiting_split_approval`)
 

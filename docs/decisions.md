@@ -327,3 +327,60 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
 - **A task with no requirement is refused at L2 and L3.** `plan-check` turns the warning into a hard fail
   there, because those levels have a design gate and a human reads each task. At L0 and L1 it stays a
   warning: small changes often have one task and one sentence of intent.
+
+## The review page (`hr view`)
+
+- **The review goes back through chat, not through a server.** The page builds a block of text. The human pastes
+  it into chat, and `hr review-submit` reads it from their latest captured message. A local server (`hr serve`)
+  would receive comments without the paste, but then something else has to show that a human sent them, and a
+  button that approves lets anything that can reach the button approve. The paste costs one action and keeps the
+  one trust path the runtime already has: words in the human's latest message, sent after the gate opened.
+- **The block has a language-neutral frame.** The first line (`[hrs review FEAT-001 plan:3fa9c21b]`), the IDs and the
+  hash never change. The verdict line and the part names follow `docs.language`, and `hr review-submit` reads
+  every language, so a page opened before the language was changed still works. A line that does not parse is an
+  error, so no comment is dropped without the human hearing of it.
+- **Comments go through the functions chat already uses.** Each distinct ID is recorded by `redpill.flag`, the
+  function behind `hr flag` and `hr approve --flag`. So naming the planted row is a catch, `redpill.max_flags`
+  counts the IDs of one review, and any other ID is a review concern. The verdict then goes through `hr approve`
+  or `hr reject`. The only change to shared code is that a flag can carry its own note.
+- **The plan hash covers the plan files and, at final approval, the code tree.** It never reads the plant. A
+  review for another plan is refused with the current hash, and nothing is recorded.
+- **The graph and the outline are built from one view that already holds the plant.** Every table block is produced
+  by the function `hr render` uses and passed through `redpill.inject`. The page parses those tables back into
+  rows. A planted row is therefore a node like any other, in the graph and in the outline, and a row that was left
+  out is in neither. No page field, ID pattern, class, ordering or coordinate comes from drill data.
+- **A row with no links in the plan files gets no links the others lack.** A planted task has no `requirement_ids`,
+  and a planted test has no `task_ids`. So tests hang under the requirements named in the rendered table, and not
+  under tasks. A task takes the requirements from the plan files, or, when the row exists only in the table, the
+  requirements of the tasks it depends on. Where the page shows what a test covers or what a task waits for, it
+  says so from the table cells.
+- **Gaps are counted from the plan files, and the rows to read closely from the rendered tables.** A must
+  requirement no test covers comes from `plan_check`'s coverage, and a task with no requirement from the task
+  graph. A plant cannot create one or hide one. Decisions not made by the user and assumptions at medium or high
+  risk come from the rendered decision table, as in the `hr:focus` block, so a planted row is marked like a real
+  one. The top of the page parses the output of `focus_block`.
+- **Task scope, task acceptance criteria, human review and a test's command are not on the cards.** They exist only
+  in the plan files, and a planted row has none of them. A card with those sections for every real row and
+  without them for one row would mark that row. The cards show what the rendered tables show, plus the
+  requirement text and acceptance criteria, which a plant does not touch. The task documents hold the rest.
+- **No "changed since the last review" diff.** A diff built from the real plan or from the rendered view would
+  show an added or altered row as different from its neighbours. That is the one thing a red pill drill hides.
+  It is deferred for that reason. The looked-at marks, the filters and the progress count treat every node
+  alike, so a planted row has the same defaults, counts and node type as a real one.
+- **The graph is drawn as SVG by the runtime, not by React Flow or Mermaid.** There is no build step, no vendored
+  bundle, the plugin stays stdlib-only, and the file works offline from `file://`. The layout is computed in Python
+  (columns for feature, requirement, task and test, a barycenter pass to order each column) and the page only pans,
+  zooms and highlights. Mermaid blocks in `design.md` and task documents are shown as source.
+- **Two tabs, Graph and Outline.** The graph shows structure: what traces to what, and which task waits for which.
+  The outline reads every row, and holds the looked-at marks, filters and keyboard moves. Both open the same window
+  for a node.
+- **The window shows a node and what it links to as content, one level deep.** A requirement shows each acceptance
+  criterion followed by the tests whose pass criterion names it, then the other tests, then its tasks. A criterion no
+  test names is marked as a gap at that place. A card shows its own content, with its own comment box and an
+  "open" control that moves the window to that node. A back control and Alt+Left return to the node before. Pass
+  criteria, acceptance criteria and decisions are never clamped or put behind a disclosure.
+- **A group gets one lane per feature.** The lanes close, and only the feature at a gate starts open, so a group of ten
+  features stays quick. The features of a group are read-only on the group's page. Their comments belong to the
+  feature's own page, because a pasted block names one feature and one gate.
+- **The page is git-ignored.** `hr init` writes `**/review.html` into `.human-rights/.gitignore`, and every `hr`
+  run adds the rule to an older workspace, as it does for the other ignored paths.

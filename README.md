@@ -154,7 +154,7 @@ commits, test evidence, and failure escalation.
 /hrs:new docs/spec.pptx                   a specification: features traced to its pages
 /hrs:status                               where are we, what do you need from me
 /hrs:resume FEAT-001                      pick up in a new session
-/hrs:review FEAT-001                      the human-facing summary
+/hrs:review FEAT-001                      the summary, and the plan to review in your browser
 /hrs:approve                              approve the gate the feature is waiting on
 /hrs:verify FEAT-001                      run the approved test plan
 /hrs:redpill on 5 hard                    review drills: frequency and difficulty (off / status)
@@ -315,6 +315,39 @@ A `UserPromptSubmit` hook captures what you type. The agent records your decisio
 sent after the gate opened. The agent can't approve on its own: without a quote from you, a plugin hook
 denies those commands. If you prefer, you can still run them yourself in your own terminal
 (`.human-rights/hr approve design --by alice`). Without a quote the runtime accepts a decision only at a terminal.
+
+### Review in the browser
+
+`hr view --open` (or `/hrs:review`) writes `review.html` next to `overview.md` and opens it. It is one file with
+no network and no libraries, in the language of `docs.language`, and it is git-ignored.
+
+- **Graph** shows the plan as nodes: feature, requirements with their acceptance criteria, tasks, tests, and the
+  decisions and assumptions under the feature. Task order (`depends_on`) is drawn with dashed arrows. Drag to
+  pan, scroll to zoom, select a node to light up the path through it. A group gets one lane per feature, which
+  you can close.
+- **Outline** is the same plan as a list, for reading every row.
+- A click on a node in either tab opens a large window. It shows the node and what it links to as full cards, with
+  nothing to click through to read them. A requirement shows each acceptance criterion followed by the tests
+  that name it and their pass criteria, then its tasks. A criterion no test names is marked. Every card has its
+  own box for what is wrong and how it should change, and a back control returns to the node before.
+- Gaps are marked on the nodes: a must requirement no test covers, a task no requirement explains, a decision
+  you did not make, an assumption at medium or high risk. The rows to read closely and the decision needed are
+  at the top. Each node has a "looked at" toggle, and the page counts them. At final approval the same page
+  shows results, the size of the change and the review findings.
+- Comments collect in the review panel. Choose approve or changes requested, press **Copy review**, and paste
+  the text into chat:
+
+```text
+[hrs review FEAT-001 plan:3fa9c21b]
+- TEST-010 (pass criteria): checks nothing about vehicle B => name the vehicle that must get no command
+- REQ-002: wording is vague
+verdict: changes
+```
+
+The agent runs `hr review-submit --quote "<the first line>"`. The runtime reads the block from your latest
+message, refuses it if the plan has changed or no gate is open, and records each comment as it would a flag
+and the verdict as it would an approval or a change request. A comment on the planted row of a red pill drill
+is a catch, as in chat. The page has no button that approves: a decision still needs your words in chat.
 
 ## Red pill mode
 
@@ -496,6 +529,7 @@ existed show as unknown.
 ├── features/FEAT-001-multi-drone/          a feature on its own
 │   ├── overview.md             for humans: conclusion, state, rows to read closely, decision needed
 │   ├── requirements.md  design.md  verification.md
+│   ├── review.html             (git-ignored) the plan to review in a browser, from `hr view`
 │   ├── tasks/TASK-001.md ...
 │   ├── details/                evidence you read only when you need it
 │   └── .internal/              machine data
