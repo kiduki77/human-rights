@@ -101,6 +101,226 @@
           "recorded_by"
         ]
       }
+    },
+    "base_runs": {
+      "type": "array",
+      "description": "runs of fail-first tests against the commit the feature started from, with the test files of the current tree",
+      "items": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^BASE-\\d+"
+          },
+          "test_id": {
+            "type": "string"
+          },
+          "spec": {
+            "type": "string",
+            "description": "hash of the command and test_files the run belongs to"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "error"
+            ]
+          },
+          "before": {
+            "enum": [
+              "failure",
+              "error",
+              "exit",
+              null
+            ],
+            "description": "how it failed: a failed test, an error (collection, usage, timeout), or an exit code the runner cannot classify"
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "base_sha": {
+            "type": "string"
+          },
+          "code_tree": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "sha256 of each test file used; null for a named path that does not exist"
+          },
+          "log_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_by": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "run_id",
+          "test_id",
+          "spec",
+          "status",
+          "base_sha",
+          "files"
+        ]
+      }
+    },
+    "locks": {
+      "type": "object",
+      "description": "per test id: the test files locked at the failing run before the change, or at the first pass",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "type": "string"
+          },
+          "patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "locked_at": {
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "failed_before",
+              "first_pass"
+            ]
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "array",
+            "description": "changes the human accepted, each locking the test again at the new content",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "via": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "changes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "modified",
+                          "added",
+                          "deleted"
+                        ]
+                      },
+                      "locked": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "current": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "spec",
+          "files"
+        ]
+      }
+    },
+    "base_decisions": {
+      "type": "array",
+      "description": "what the human decided for a fail-first test that passed before the change",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test_id": {
+            "type": "string"
+          },
+          "choice": {
+            "enum": [
+              "regression",
+              "fix-test"
+            ]
+          },
+          "base_run": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "test_id",
+          "choice",
+          "base_run"
+        ]
+      }
     }
   },
   "additionalProperties": true,

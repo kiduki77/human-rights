@@ -109,7 +109,7 @@ def feature_metrics(feature: Feature) -> Dict[str, Any]:
     covered = 0
     for r in must:
         tids = pc["coverage"].get(r["id"], {}).get("tests", [])
-        if tids and all(evidence.is_pass(evidence.status_at(results, tid, fp, tests_by_id.get(tid))["status"], lenient) for tid in tids):
+        if tids and all(evidence.is_pass(evidence.status_at(results, tid, fp, tests_by_id.get(tid), st.get("mode"))["status"], lenient) for tid in tids):
             covered += 1
 
     par = []

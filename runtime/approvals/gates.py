@@ -16,7 +16,7 @@ def _plan_view(graph: Dict[str, Any]) -> Dict[str, Any]:
     return {"tasks": sorted(tasks, key=lambda t: t.get("id", ""))}
 
 
-GENERATED_BLOCK_RE = re.compile(r"<!-- hr:([a-z]+):start -->.*?<!-- hr:\1:end -->", re.S)
+GENERATED_BLOCK_RE = re.compile(r"<!-- hr:([a-z-]+):start -->.*?<!-- hr:\1:end -->", re.S)
 
 
 def _authored_text_hash(path) -> Optional[str]:
@@ -167,10 +167,19 @@ def approve_final(feature: Feature, st: Dict[str, Any], by: str, risks: str, not
         raise GateError("uncommitted code changes: " + ", ".join(fp["dirty_paths"]))
     if st["required_gates"].get("design") and not design_status(feature, st)["valid"]:
         raise GateError("no valid design approval")
-    summ = evidence.summarize(feature.test_plan(), feature.test_results(), fp)
+    summ = evidence.summarize(feature.test_plan(), feature.test_results(), fp, mode=st.get("mode"))
     if not summ["all_passed"]:
         bad = [f"{r['test']['id']}={r['status']}" for r in summ["rows"] if r["status"] != "passed"]
         raise GateError("not all required tests pass on the current code: " + ", ".join(bad))
+    from runtime.verification import fidelity
+
+    moved = fidelity.pending(feature)
+    if moved:
+        raise GateError(
+            "tests changed after they were locked: "
+            + "; ".join(f"{m['test']['id']} ({', '.join(c['path'] for c in m['changes'])})" for m in moved)
+            + ". The human accepts each change in chat (`hr test-change accept <id> --quote \"<their words>\"`), "
+              "or the file goes back to its locked content. `hr render` puts the diffs in verification.md")
     from runtime import redpill, review
 
     unreviewed = review.problems(feature, st, dispositions=True)
