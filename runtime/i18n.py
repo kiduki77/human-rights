@@ -418,6 +418,9 @@ VIEW["ko"].update({
     "js_comment_ac": "인수 기준 {id} 에 의견 쓰기",
 })
 
+VIEW["en"].update({"gap_tester_open": "A tester finding has no disposition yet", "fld_tester_findings": "Tester findings"})
+VIEW["ko"].update({"gap_tester_open": "테스터 발견에 아직 결정이 없음", "fld_tester_findings": "테스터 발견"})
+
 
 def page_strings(lang: str) -> Dict[str, str]:
     return dict(VIEW.get(lang, VIEW["en"]))

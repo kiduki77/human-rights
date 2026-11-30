@@ -245,34 +245,39 @@ def _gaps_real(feature: Any, st: Dict[str, Any]) -> Tuple[Dict[str, bool], Dict[
     return reqs, tasks
 
 
-def _findings(feature: Any, lang: str, st: Dict[str, Any]) -> Dict[str, Any]:
+def _findings(feature: Any, lang: str, st: Dict[str, Any], test_ids: set) -> Dict[str, Any]:
+    """Review findings on the written code, and what the tester reported. The tester's findings of a test that is
+    not in the shown table are left out, so a row the table lacks is not named anywhere on the page."""
     from runtime import review
 
-    if st.get("mode") not in ("L2", "L3") or st.get("state") not in FINAL_STATES:
-        return {}
     data = review.load(feature)
-    if not data["reviews"]:
+    rows: List[Dict[str, Any]] = []
+    summary = None
+    none = None
+    if st.get("mode") in ("L2", "L3") and st.get("state") in FINAL_STATES and data["reviews"]:
+        last = data["reviews"][-1]
+        current = last.get("code_tree") == fingerprint(feature.ws.root).get("code_tree")
+        summary = t(lang, "review_done" if current else "review_stale", id=last["id"], who=str(last.get("by")),
+                    sha=str(last.get("commit_sha") or "-")[:10], files=len(last.get("files_read") or []),
+                    n=len(last.get("findings") or []))
+        code = review._code(data["findings"])
+        for x in code:
+            what = f"{value(lang, 'finding_kind', x['kind'])}. {x.get('what', '')}"
+            if x.get("existing"):
+                what += " (" + t(lang, "review_existing", place=x["existing"]) + ")"
+            rows.append({"id": x["id"], "file": x["file"], "place": review._place(x), "what": what,
+                         "decided": _plain(docs._decided(lang, x)), "test": None, "open": not x.get("disposition")})
+        if current and not code:
+            none = t(lang, "review_none")
+    for x in review._tester(data["findings"]):
+        if x["test"] not in test_ids:
+            continue
+        rows.append({"id": x["id"], "file": None, "place": f"{x['test']} ({x['run']})",
+                     "what": f"{t(lang, 'tester_found')}. {x['what']}", "decided": _plain(docs._decided(lang, x)),
+                     "test": x["test"], "run": x["run"], "text": x["what"], "open": not x.get("disposition")})
+    if not rows and summary is None:
         return {}
-    last = data["reviews"][-1]
-    current = last.get("code_tree") == fingerprint(feature.ws.root).get("code_tree")
-    summary = t(lang, "review_done" if current else "review_stale", id=last["id"], who=str(last.get("by")),
-                sha=str(last.get("commit_sha") or "-")[:10], files=len(last.get("files_read") or []),
-                n=len(last.get("findings") or []))
-    rows = []
-    for x in data["findings"]:
-        d = x.get("disposition") or {}
-        if not d:
-            decided = t(lang, "disposition_none")
-        elif d["kind"] == "accepted":
-            decided = t(lang, "disposition_accepted", who=str(d.get("by")), reason=str(d.get("reason")))
-        else:
-            decided = t(lang, "disposition_" + d["kind"], review=d.get("review") or "-")
-        what = f"{value(lang, 'finding_kind', x['kind'])}. {x.get('what', '')}"
-        if x.get("existing"):
-            what += " (" + t(lang, "review_existing", place=x["existing"]) + ")"
-        rows.append({"id": x["id"], "file": x["file"], "place": review._place(x), "what": what,
-                     "decided": _plain(decided)})
-    return {"summary": summary, "rows": rows, "none": t(lang, "review_none") if current and not rows else None}
+    return {"summary": summary, "rows": rows, "none": none}
 
 
 def _owner_task(file: str, graph: Dict[str, Any], shown_ids: set) -> Optional[str]:
@@ -333,11 +338,11 @@ def build(feature: Any, root: bool = True) -> Dict[str, Any]:
             task["reqs"] = inherited
     m["diagrams"] = _mermaid(feature, [x["id"] for x in m["tasks"]])
     m["size"] = docs.size_block(feature) if m["final"] else None
-    m["findings"] = _findings(feature, lang, st)
+    m["findings"] = _findings(feature, lang, st, {x["id"] for x in m["tests"]})
     if m["findings"]:
         shown_ids = {x["id"] for x in m["tasks"]}
         for row in m["findings"]["rows"]:
-            row["task"] = _owner_task(row["file"], graph, shown_ids)
+            row["task"] = _owner_task(row["file"], graph, shown_ids) if row["file"] else None
     return m
 
 
@@ -435,10 +440,16 @@ def _risk_cls(risk: str) -> str:
 def _prepare(m: Dict[str, Any]) -> None:
     m["_closely"] = {x["id"] for x in m["focus"]["items"] if x["id"]}
     by_task: Dict[str, List[Dict[str, Any]]] = {}
+    by_test: Dict[str, List[Dict[str, Any]]] = {}
     loose: List[Dict[str, Any]] = []
     for f in (m.get("findings") or {}).get("rows", []):
-        (by_task.setdefault(f["task"], []) if f.get("task") else loose).append(f)
-    m["_findings_by_task"], m["_findings_loose"] = by_task, loose
+        if f.get("test"):
+            by_test.setdefault(f["test"], []).append(f)
+        elif f.get("task"):
+            by_task.setdefault(f["task"], []).append(f)
+        else:
+            loose.append(f)
+    m["_findings_by_task"], m["_findings_loose"], m["_tester_by_test"] = by_task, loose, by_test
 
 
 class Outline:
@@ -584,13 +595,18 @@ def _scope_tree(ob: Outline, m: Dict[str, Any], editable: bool, level: int, spec
         covers = [f"{r} {req_text[r]}" for r in rs] + [f"{a} {ac_text[a]}" for a in naming[x["id"]]]
         fields = [["fld_pass_criteria", crit], ["fld_type", str(d.get("type") or S["none"])],
                   ["fld_how", str(d.get("how") or S["none"])], ["fld_covers", covers or [S["none"]]]]
+        tester = m["_tester_by_test"].get(x["id"], [])
         ev = _plain(x["evidence"])
         if ev and ev != "-":
             fields.append(["fld_evidence", ev])
         if m["group"] and _plain(x["link"]) not in ("", "-"):
             fields.append(["fld_features", _plain(x["link"])])
+        if tester:
+            fields.append(["fld_tester_findings", [f"{f['id']} ({f['run']}): {f['text']} - {f['decided']}"
+                                                   for f in tester]])
         ob.node(scope, "test", x["id"], x["title"], editable=editable,
                 chips=[_chip(x["runner"], "runner"), _chip(x["result"], "res-" + (x["result_class"] or "none"))],
+                gaps=["gap_tester_open"] if any(f["open"] for f in tester) else [],
                 closely=x["id"] in closely, fields=fields,
                 links=[["rel_requirements", ob.keys(scope, rs)],
                        ["rel_tasks_same", ob.keys(scope, [t for r in rs for t in tasks_of[r]])]],
@@ -745,8 +761,9 @@ def _later(m: Dict[str, Any], S: Dict[str, str], ob: Outline) -> str:
                  f"<th>{esc(S['what'])}</th><th>{esc(S['decided'])}</th></tr></thead><tbody>{rows}</tbody></table></div>"
                  if rows else "")
         none = f"<p>{esc(fnd['none'])}</p>" if fnd.get("none") else ""
+        head = f"<p>{esc(fnd['summary'])}</p>" if fnd.get("summary") else ""
         out += (f"<section aria-labelledby=\"h-find\"><h2 id=\"h-find\">{esc(S['findings_h'])}</h2>"
-                f"<p>{esc(fnd['summary'])}</p>{none}{table}</section>")
+                f"{head}{none}{table}</section>")
     return out
 
 

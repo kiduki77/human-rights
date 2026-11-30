@@ -8,6 +8,7 @@ from runtime import i18n, redpill, view
 from runtime.state.store import Workspace
 from test_focus import FocusBase, add, mutate
 from test_groups import GroupBase
+from test_tester_findings import HINT, Base as TesterBase
 
 META_RE = re.compile(r'<script type="application/json" id="hrs-meta">(.*?)</script>', re.S)
 LI_RE = re.compile(r'<li role="treeitem"([^>]*)>')
@@ -678,6 +679,61 @@ class CandidateFieldsTest(FocusBase):
         text = (PLUGIN / "agents" / "hr-redpill-author.md").read_text(encoding="utf-8")
         for word in ("`scope`", "`acceptance`", "`human_review`", "`type`", "`command`"):
             self.assertIn(word, text)
+
+
+class ViewTesterFindingsTest(TesterBase):
+    """What the tester reported shows on the test it was found by, with what was decided about it."""
+
+    def page(self):
+        code, out = self.r.hr("view")
+        self.assertEqual(code, 0, out)
+        return (self.fdir / "review.html").read_text(encoding="utf-8")
+
+    def test_a_finding_is_on_its_test_and_marks_a_gap_until_it_is_decided(self):
+        self.report([HINT])
+        self.assertEqual(self.r.hr("record-agent", "TEST-020")[0], 0)
+        text = self.page()
+        node = meta_of(text)["nodes"]["FEAT-001:TEST-020"]
+        self.assertEqual(node["gaps"], ["gap_tester_open"])
+        fields = dict(node["fields"])
+        self.assertEqual(fields["fld_tester_findings"],
+                         [f"FND-001 (RUN-0006): {HINT} - nothing yet: decide before final approval"])
+        self.assertIn("reported by the tester", text)
+        self.assertIn("TEST-020 (RUN-0006)", text)
+        self.assertIn("nothing yet: decide before final approval", text)
+
+    def test_a_decision_shows_and_clears_the_gap(self):
+        self.report([HINT])
+        self.r.hr("record-agent", "TEST-020")
+        self.r.hr("finding", "dismiss", "FND-001", "--by", "alice", "--reason", "the hint wraps by design")
+        node = meta_of(self.page())["nodes"]["FEAT-001:TEST-020"]
+        self.assertEqual(node["gaps"], [])
+        self.assertEqual(dict(node["fields"])["fld_tester_findings"],
+                         [f"FND-001 (RUN-0006): {HINT} - not a defect, by alice: the hint wraps by design"])
+
+    def test_a_test_with_no_findings_has_no_such_field(self):
+        self.report([])
+        self.r.hr("record-agent", "TEST-020")
+        node = meta_of(self.page())["nodes"]["FEAT-001:TEST-020"]
+        self.assertNotIn("fld_tester_findings", [f[0] for f in node["fields"]])
+        self.assertEqual(node["gaps"], [])
+
+    def test_a_finding_of_a_test_that_was_left_out_is_not_named_anywhere(self):
+        from runtime import redpill
+
+        self.report([HINT])
+        self.r.hr("record-agent", "TEST-020")
+        f = Workspace(self.r.root).resolve(None)
+        act = redpill._removal("en", "results", {"id": "TEST-020", "title": "agent test"}, difficulty="hard",
+                               category="silent_exclusion", why="x", against=["REQ-001"], source="agent")
+        act.update(gate="design", planted_at="2026-01-01T00:00:00Z", attempts=0, position=0.5, technique="removed")
+        data = redpill.load(f)
+        data["active"] = act
+        redpill.save(f, data)
+        text = self.page()
+        self.assertNotIn("TEST-020", text)
+        self.assertNotIn("FND-001", text)
+        self.assertNotIn(HINT, text)
 
 
 class ViewFinalTest(unittest.TestCase):

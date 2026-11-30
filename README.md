@@ -333,7 +333,8 @@ no network and no libraries, in the language of `docs.language`, and it is git-i
 - Gaps are marked on the nodes: a must requirement no test covers, a task no requirement explains, a decision
   you did not make, an assumption at medium or high risk. The rows to read closely and the decision needed are
   at the top. Each node has a "looked at" toggle, and the page counts them. At final approval the same page
-  shows results, the size of the change and the review findings.
+  shows results, the size of the change, the review findings, and what the tester reported on the test it
+  was found by, with what was decided about it. A tester finding with no decision marks its test as a gap.
 - Comments collect in the review panel. Choose approve or changes requested, press **Copy review**, and paste
   the text into chat:
 

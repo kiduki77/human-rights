@@ -371,6 +371,10 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
   injects one row into one table. An added agent test would need steps in the card that the rendered steps
   table does not have, and the page would then disagree with the table. A candidate that adds an agent or
   human test is refused for that reason.
+- **Tester findings sit on their test, and only on a test the table shows.** They come from `findings.json`, which
+  no plant touches, and appear as a field of the test's card and as rows of the findings table. A finding with
+  no disposition marks its test as a gap. The findings of a test that was left out of the table are left out of
+  the page too, so they cannot name the row the table lacks.
 - **No "changed since the last review" diff.** A diff built from the real plan or from the rendered view would
   show an added or altered row as different from its neighbours. That is the one thing a red pill drill hides.
   It is deferred for that reason. The looked-at marks, the filters and the progress count treat every node
