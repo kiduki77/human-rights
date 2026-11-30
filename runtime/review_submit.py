@@ -98,7 +98,7 @@ def _note(c: Dict[str, str]) -> str:
 
 
 def cmd_review_submit(ws: Any, args: Any) -> int:
-    from runtime import cli, redpill, view
+    from runtime import cli, redpill, review_rounds, view
     from runtime.cli import GATE_STATES
 
     f = ws.resolve(getattr(args, "feature", None))
@@ -134,6 +134,9 @@ def cmd_review_submit(ws: Any, args: Any) -> int:
                                 note=args.note, scope=None, risks=args.risks, flag_notes=notes)
         return cli.cmd_approve(ws, ns)
     concerns, named = cli._apply_flags(f, ids, by, args.note or "", proof, notes)
+    kept = [c for c in review["comments"] if c["id"] in concerns]
+    if kept:
+        review_rounds.record_round(f, gate, kept, current)
     if named and gate in ("design", "final"):
         redpill.record_decision(f, gate, by, named, False)
     reason = "changes requested in the browser review" + (": " + summary if summary else "")

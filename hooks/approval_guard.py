@@ -8,7 +8,7 @@ HUMAN_ONLY = re.compile(
 )
 PROTECTED = re.compile(
     r"\.(?:human-rights|workflow)[/\\]+(?:(?:features|groups)[/\\]+(?:[^/\\\s\"']+[/\\]+)+?\.internal[/\\]+"
-    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|redpill(?:-pool)?\.json|logs[/\\])"
+    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|review-rounds\.json|redpill(?:-pool)?\.json|logs[/\\])"
     r"|\.local[/\\]+prompts\.jsonl|redpill-log\.jsonl)"
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")
