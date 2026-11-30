@@ -865,6 +865,21 @@ def cmd_approve(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_view(ws: Workspace, args) -> int:
+    from runtime import view
+
+    f = _feature(ws, args)
+    _revalidate(f)
+    path = view.write(f, args.out)
+    print(f"review page: {path}")
+    if args.open:
+        import webbrowser
+
+        if not webbrowser.open(path.resolve().as_uri()):
+            print("could not open a browser; open the file yourself")
+    return 0
+
+
 def cmd_reject(ws: Workspace, args) -> int:
     from runtime.state import machine
 
@@ -1613,6 +1628,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--scope")
     sp.add_argument("--note")
     sp.add_argument("--risks", help="residual risks accepted with the final approval")
+    sp = add("view", cmd_view, "write the plan as one HTML review page (tree, task graph, gaps, comments) and optionally open it")
+    sp.add_argument("--open", action="store_true", help="open the page in the default browser")
+    sp.add_argument("--out", help="where to write it (default: review.html next to overview.md)")
     sp = add("reject", cmd_reject, "record a human change request on an approval item")
     sp.add_argument("gate", choices=("design", "final", "split"))
     sp.add_argument("--reason", required=True)
@@ -1714,7 +1732,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-READ_ONLY = {"init", "list", "doc-check", "log", "agents"}
+READ_ONLY = {"init", "list", "doc-check", "log", "agents", "view"}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
