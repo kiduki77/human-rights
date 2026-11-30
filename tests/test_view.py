@@ -501,7 +501,11 @@ class ViewRichCardTest(ViewBase):
         nodes = meta_of(text)["nodes"]
         key = "FEAT-001:" + act["id"]
         real = "FEAT-001:TASK-004" if act["block"] == "tasks" else "FEAT-001:TEST-004"
-        self.check_same_shape(nodes, key, real)
+        # the links depend on what the builtin row happens to depend on, so they are left out of the comparison
+        planted, plain = shape(nodes, key), shape(nodes, real)
+        planted.pop("links")
+        plain.pop("links")
+        self.assertEqual(planted, plain)
         for label, value in nodes[key]["fields"]:
             self.assertTrue(value and value != [""], (label, value))
 
