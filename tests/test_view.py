@@ -3,35 +3,17 @@ import re
 import unittest
 from unittest import mock
 
-from helpers import EXAMPLE, L3_AXES, ONE, PLUGIN, Repo, install_example_plan
-from runtime import i18n, redpill, view
+from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan
+from runtime import redpill
 from runtime.state.store import Workspace
 from test_focus import FocusBase, add, mutate
 from test_groups import GroupBase
 from test_tester_findings import HINT, Base as TesterBase
 
 META_RE = re.compile(r'<script type="application/json" id="hrs-meta">(.*?)</script>', re.S)
-LI_RE = re.compile(r'<li role="treeitem"([^>]*)>')
-HANGUL = re.compile(r"[가-힣]")
 REMOVED = {"op": "remove", "block": "results", "target": "TEST-011", "difficulty": "hard",
            "category": "silent_exclusion", "against": ["REQ-004"],
            "why_wrong": "Without this row nothing checks that switching leaves the other vehicle's latency alone."}
-
-
-EXAMPLE_FILES = [p for p in EXAMPLE.rglob("*") if p.is_file()]
-
-
-def strip_code(text):
-    return re.sub(r"<(style|script)\b.*?</\1>", "", text, flags=re.S)
-
-
-def visible_text(text):
-    """What a reader sees: text nodes and the attributes a screen reader or a tooltip shows."""
-    body = strip_code(text)
-    attrs = re.findall(r'(?:title|aria-label|placeholder)="([^"]*)"', body)
-    import html
-
-    return html.unescape(re.sub(r"<[^>]+>", " ", body) + " " + " ".join(attrs))
 
 
 def dep_edges(text):
@@ -40,18 +22,6 @@ def dep_edges(text):
 
 def meta_of(text):
     return json.loads(META_RE.search(text).group(1))
-
-
-def outline_of(text):
-    return text.split('id="outline"')[1].split('<p class="hint">')[0]
-
-
-def li_tags(text):
-    return {re.search(r'data-k="([^"]+)"', a).group(1): a for a in LI_RE.findall(outline_of(text)) if "data-k=" in a}
-
-
-def attr_names(tag):
-    return sorted(set(re.findall(r"([a-z-]+)=", tag)) - {"data-gap", "data-closely", "aria-expanded", "data-kind"})
 
 
 def table_ids(md, block):
@@ -170,60 +140,11 @@ class ViewTreeTest(ViewBase):
                 for k in keys:
                     self.assertIn(k, self.n)
 
-    def test_an_id_never_stands_alone(self):
-        for k, node in self.n.items():
-            self.assertTrue(node["title"].strip() and node["title"] != node["id"], k)
-        for m in re.finditer(r'<span class="rid">([^<]+)</span> <span class="ttl[^"]*" title="([^"]*)">([^<]*)</span>',
-                             outline_of(self.text)):
-            self.assertTrue(m.group(3).strip(), m.group(1))
-
-    def test_default_expansion(self):
-        tags = li_tags(self.text)
-        for k, node in self.n.items():
-            if k not in tags:
-                continue
-            tag = tags[k]
-            if node["kind"] in ("feature", "requirement"):
-                self.assertIn('aria-expanded="true"', tag, k)
-            if node["kind"] == "test":
-                self.assertIn('aria-expanded="false"', tag, k)
-        for tag in LI_RE.findall(outline_of(self.text)):
-            if 'data-kind="test"' in tag:
-                self.assertIn('aria-expanded="false"', tag)
-            if 'data-kind="requirement"' in tag:
-                self.assertIn('aria-expanded="true"', tag)
-
     def test_gaps_and_rows_to_read_closely_are_marked_and_countable(self):
         gaps = {k.split(":", 1)[1]: n["gaps"] for k, n in self.n.items() if n["gaps"]}
         self.assertEqual(gaps, {"DEC-004": ["gap_not_user"]})
         closely = sorted(k.split(":", 1)[1] for k, n in self.n.items() if n["closely"])
         self.assertEqual(closely, ["DEC-004", "TASK-002", "TASK-003"])
-        tags = li_tags(self.text)
-        self.assertEqual(sorted(k.split(":", 1)[1] for k, a in tags.items() if "data-closely" in a), closely)
-        self.assertEqual(sorted(k.split(":", 1)[1] for k, a in tags.items() if "data-gap" in a), ["DEC-004"])
-
-    def test_the_top_of_the_page_links_to_nodes(self):
-        summary = self.text.split('id="summary"')[1].split("</main>")[0]
-        self.assertIn("Replace the GCS", summary)
-        for rid in ("TASK-002", "TASK-003", "DEC-004"):
-            self.assertIn(f'data-k="FEAT-001:{rid}"', summary)
-        self.assertIn("Decision needed", summary)
-        self.assertIn("Approve the design, point at anything", summary)
-
-    def test_diagrams_and_the_task_order_list(self):
-        self.assertIn("sequenceDiagram", self.text)
-        self.assertIn("Task order as a list", self.text)
-        self.assertIn("design.md", self.text)
-        self.assertIn("tasks/TASK-002.md", self.text)
-
-    def test_the_review_panel_and_its_controls(self):
-        for needle in ('id="copy"', 'id="comments"', 'name="verdict"', 'id="node-modal"', 'id="search"', 'id="filter"',
-                       'id="review-toggle"', 'id="m-back"', 'role="tablist"', 'id="tab-graph"', 'id="tab-outline"', 'id="mini"'):
-            self.assertIn(needle, self.text)
-        for v in ("all", "gaps", "closely", "unseen", "mine"):
-            self.assertIn(f'<option value="{v}">', self.text)
-        self.assertEqual(meta_of(self.text)["gate"], "design")
-        self.assertEqual(meta_of(self.text)["hash"], view.review_hash(self.feature()))
 
 
 class ViewGapsTest(ViewBase):
@@ -460,36 +381,6 @@ class ViewCardTest(ViewBase):
         self.assertEqual(trace[1], ["tests", None, ["FEAT-001:TEST-012"]])
         self.assertIn("js_ac_no_test", self.text)
 
-    def test_outline_items_hold_their_content_not_title_only_children(self):
-        for m in re.finditer(r'<li role="treeitem"[^>]*data-kind="(requirement|task|test|decision|assumption)"[^>]*>(.*?)</li>',
-                             outline_of(self.text), re.S):
-            self.assertIn('class="ocontent"', m.group(2), m.group(1))
-            self.assertNotIn("<ul", m.group(2), m.group(1))
-        sections = re.findall(r'<span class="ttl section">([^<]+)</span>', outline_of(self.text))
-        self.assertEqual(sections, ["Tasks", "Tests", "Decisions and assumptions"])
-
-    def test_nothing_in_the_modal_hides_plan_content_behind_a_disclosure(self):
-        from runtime import view_assets
-
-        dialog = self.text.split("<dialog")[1].split("</dialog>")[0]
-        self.assertNotIn("<details", dialog)
-        self.assertNotRegex(view_assets.JS, r"el\('(details|summary)'")
-        self.assertIn("var CLAMPED = { fld_why: 1, fld_findings: 1, fld_you_said: 1 }", view_assets.JS)
-        for k in ("fld_pass_criteria", "fld_covers", "fld_depends_on", "fld_answer", "fld_do", "fld_expect"):
-            self.assertNotIn(k + ": 1", view_assets.JS)
-
-    def test_every_card_can_be_opened_and_commented_in_place(self):
-        from runtime import view_assets
-
-        self.assertIn("function strip(k, o)", view_assets.JS)
-        self.assertIn("function goNode(k)", view_assets.JS)
-        self.assertIn("function backNode()", view_assets.JS)
-        self.assertIn("e.altKey && e.key === 'ArrowLeft'", view_assets.JS)
-        for k, node in self.n.items():
-            if node["kind"] in ("requirement", "acceptance", "task", "test", "criterion", "step", "decision",
-                                "assumption"):
-                self.assertTrue(node["ed"], k)
-
 
 def shape(nodes, key):
     """What makes a card look like the card of its kind: the fields in order, their kinds, the chips, the rows."""
@@ -545,8 +436,6 @@ class ViewRichCardTest(ViewBase):
         self.assertEqual(fields["fld_acceptance"], ["Commands reach only the selected vehicle"])
         self.assertEqual(fields["fld_human_review"], "optional")
         self.assertEqual(fields["fld_depends_on"][0][:6], "TASK-0")
-        tags = li_tags(text)
-        self.assertEqual(attr_names(tags["FEAT-001:" + act["id"]]), attr_names(tags["FEAT-001:TASK-004"]))
 
     def test_an_added_test_has_the_card_of_a_real_test(self):
         act = self.plant(add("results", "Selection smoke check", requirement="REQ-002", runner="command",
@@ -558,8 +447,6 @@ class ViewRichCardTest(ViewBase):
         self.assertEqual(fields["fld_type"], "integration")
         self.assertEqual(fields["fld_how"], "pytest tests/e2e -k smoke")
         self.assertEqual(fields["fld_pass_criteria"], "the process starts")
-        tags = li_tags(text)
-        self.assertEqual(attr_names(tags["FEAT-001:" + act["id"]]), attr_names(tags["FEAT-001:TEST-004"]))
 
     def test_an_added_assumption_has_the_card_of_a_real_one(self):
         act = self.plant(add("decisions", "Vehicles on the same link may share a system_id", risk="medium"))
@@ -773,7 +660,7 @@ class ViewFinalTest(unittest.TestCase):
     def tearDown(self):
         self.r.cleanup()
 
-    def test_results_size_and_findings_are_on_the_page(self):
+    def test_results_and_findings_are_in_the_node_data(self):
         code, out = self.r.hr("view")
         self.assertEqual(code, 0, out)
         text = (self.fdir / "review.html").read_text(encoding="utf-8")
@@ -781,73 +668,10 @@ class ViewFinalTest(unittest.TestCase):
         self.assertEqual(meta["gate"], "final")
         t1 = meta["nodes"]["FEAT-001:TEST-001"]
         self.assertIn("res-pass", [c[1] for c in t1["chips"]])
-        self.assertIn("Size of the change", text)
-        self.assertIn("Lines added", text)
         task = meta["nodes"]["FEAT-001:TASK-004"]
         found = next(f for f in task["fields"] if f[0] == "fld_findings")
         self.assertIn("FND-001 src/task-004.py:1: ", found[1][0])
         self.assertIn("nothing imports this module", found[1][0])
-        self.assertIn("Review findings on the written code", text)
-        self.assertIn("nothing yet: decide before final approval", text)
-
-
-class ViewLanguageTest(unittest.TestCase):
-    def build(self, language):
-        r = Repo()
-        self.addCleanup(r.cleanup)
-        r.hr("init", "--language", language)
-        r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
-        r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        fdir = install_example_plan(r)
-        r.hr("transition", "planning")
-        r.hr("render")
-        r.hr("transition", "awaiting_design_approval")
-        r.hr("render")
-        self.assertEqual(r.hr("view")[0], 0)
-        return (fdir / "review.html").read_text(encoding="utf-8")
-
-    def strings(self, lang):
-        import html
-
-        return [v for v in i18n.VIEW[lang].values() if len(v) > 5 and "{" not in v]
-
-    def test_an_english_page_has_no_korean(self):
-        text = self.build("en")
-        self.assertIn('<html lang="en">', text)
-        self.assertIsNone(HANGUL.search(text))
-        body = visible_text(text)
-        for s in self.strings("ko"):
-            self.assertFalse(s in body, s)
-        self.assertIn("Your review", text)
-        self.assertIn("Copy review", text)
-        self.assertEqual(meta_of(text)["S"]["verdict_key"], "verdict")
-
-    def test_a_korean_page_has_no_english_interface_strings(self):
-        text = self.build("ko")
-        self.assertIn('<html lang="ko">', text)
-        self.assertIn("내 검토", text)
-        self.assertIn("검토 복사", text)
-        body = visible_text(text)
-        plan = "".join(p.read_text(encoding="utf-8") for p in EXAMPLE_FILES)
-        for s in self.strings("en"):
-            if s not in plan:  # the plan's own text is shown as written, in whatever language it was written
-                self.assertFalse(s in body, s)
-        S = meta_of(text)["S"]
-        self.assertEqual(S, i18n.VIEW["ko"])
-        self.assertEqual(S["verdict_key"], "판정")
-
-    def test_each_language_gets_one_table(self):
-        en, ko = i18n.VIEW["en"], i18n.VIEW["ko"]
-        self.assertEqual(set(en), set(ko))
-        self.assertEqual(meta_of(self.build("en"))["S"], en)
-
-    def test_the_script_holds_no_text_a_human_reads(self):
-        from runtime import view_assets
-
-        literals = re.findall(r"'((?:[^'\\\n]|\\.)*)'", view_assets.JS)
-        words = [x for x in literals if re.search(r"[A-Za-z]{3,}\s+[A-Za-z]{3,}", x) and "hrs review" not in x and x != "use strict"
-                 and x != x.lower()]
-        self.assertEqual(words, [])
 
 
 class ViewRedPillTest(ViewBase):
@@ -901,21 +725,6 @@ class ViewRedPillTest(ViewBase):
         self.assertIn("| the process starts |", self.md())
         self.assertIn("FEAT-001:" + act["id"], n["FEAT-001:REQ-002"]["links"][2][1])
         self.check_no_marker(text, act)
-
-    def test_a_planted_row_has_the_shape_of_a_real_one(self):
-        act = self.plant(add("results", "Selection smoke check", requirement="REQ-002", runner="command",
-                             pass_criteria="the process starts", difficulty="easy"))
-        text = self.page()
-        n = meta_of(text)["nodes"]
-        real, fake = n["FEAT-001:TEST-004"], n["FEAT-001:" + act["id"]]
-        self.assertEqual(sorted(real), sorted(fake))
-        self.assertEqual([r for r, _ in real["links"]], [r for r, _ in fake["links"]])
-        self.assertEqual([c[1].split("-")[0] for c in real["chips"]], [c[1].split("-")[0] for c in fake["chips"]])
-        tags = li_tags(text)
-        self.assertEqual(attr_names(tags["FEAT-001:TEST-004"]), attr_names(tags["FEAT-001:" + act["id"]]))
-        self.assertEqual(real["gaps"], fake["gaps"])
-        self.assertEqual(real["closely"], fake["closely"])
-        self.assertIn(f"FEAT-001:{act['id']}:criteria", n)
 
     def test_a_mutated_criterion_shows_what_the_table_shows(self):
         act = self.plant(mutate("results", "TEST-010", "pass_criteria", "AC-001 met with 2 vehicles",

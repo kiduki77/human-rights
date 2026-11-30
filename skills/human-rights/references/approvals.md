@@ -69,6 +69,12 @@ human's latest message and from nowhere else, and refuses it when:
 - the plan hash is not the current one (the plan changed after the page was made: ask for a fresh page);
 - the block names another feature.
 
+After a `changes` verdict the runtime keeps a round: each comment and the text of its row as it was in the plan
+files. Revise the plan, then answer each comment with `hr review-respond <ID> --changed "<what you changed>"`
+(`--part criteria` or `--part "step 2"` for a comment on a pass criterion or a step). When the feature is back at the
+gate, the human's page opens on each comment, your answer, and the text before and after. Answer every comment before
+you ask again. The page picks the rows to look at again itself: do not tell the human which rows to re-read.
+
 What it records is what `hr flag`, `hr approve --flag` and `hr reject` record, in that order. Each distinct ID
 goes through the same function as `--flag`, so the planted row of a red pill drill is a catch, more than
 `redpill.max_flags` distinct IDs in one review is not a clean catch, and every other ID is a review concern.

@@ -359,10 +359,10 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
   graph. A plant cannot create one or hide one. Decisions not made by the user and assumptions at medium or high
   risk come from the rendered decision table, as in the `hr:focus` block, so a planted row is marked like a real
   one. The top of the page parses the output of `focus_block`.
-- **An added row carries the fields a card shows, and the cards show them for every row.** A task card shows the
-  change boundary, the acceptance criteria, the human review setting, the risk and what it waits for. A test card
-  shows its type, its command or procedure, its pass criterion, what it covers and, for agent and human tests,
-  its steps. These come from the plan files for a real row and from the plant for an added one, so the page
+- **An added row carries the fields a task or test has, and the page shows them for every row.** A task shows the
+  change boundary, the acceptance criteria, the human review setting, the risk and what it waits for. A test
+  has its type, its command or procedure, its pass criterion, what it covers and, for agent and human tests,
+  its steps. The node data of the page holds all of them, and the sheet shows the ones a reader judges. They come from the plan files for a real row and from the plant for an added one, so the page
   has one rule and no row is the exception. The runtime refuses an added task without `scope`, `acceptance` and
   `human_review`, and an added test without `type` and `command`. The builtin lists supply them, and the
   author's instructions require them. A changed row keeps the real row's fields, and the card shows the
@@ -383,14 +383,31 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
   bundle, the plugin stays stdlib-only, and the file works offline from `file://`. The layout is computed in Python
   (columns for feature, requirement, task and test, a barycenter pass to order each column) and the page only pans,
   zooms and highlights. Mermaid blocks in `design.md` and task documents are shown as source.
-- **Two tabs, Graph and Outline.** The graph shows structure: what traces to what, and which task waits for which.
-  The outline reads every row, and holds the looked-at marks, filters and keyboard moves. Both open the same window
-  for a node.
-- **The window shows a node and what it links to as content, one level deep.** A requirement shows each acceptance
-  criterion followed by the tests whose pass criterion names it, then the other tests, then its tasks. A criterion no
-  test names is marked as a gap at that place. A card shows its own content, with its own comment box and an
-  "open" control that moves the window to that node. A back control and Alt+Left return to the node before. Pass
-  criteria, acceptance criteria and decisions are never clamped or put behind a disclosure.
+- **The page is one reading sheet, and the graph is its second view.** The reader leaves an agent running and comes
+  back with a few minutes. A tree with a window per node asks them to hunt, and a modal hides the rest of the plan
+  while they read one row. The sheet is ordered by the questions they ask (what is built, what was decided for them,
+  how we know it is done, where it is risky, what is new), shows only the rows that need a judgment, and puts the
+  evidence under each row. The graph stays for structure, one link away, and a click on a node returns to its row.
+  There is no modal and no outline.
+- **Which rows open and which fold is a rule on the rendered rows.** A decision is open unless the user made it. A
+  requirement is open when no test covers it, or when a task in the rows to read closely serves it. A task is open
+  when its rendered risk is high. Everything else folds into one line with its IDs. The counts are the open rows
+  and the folded requirements, as in the design. The rules read nothing but the rows that were rendered, so a planted
+  row is open or folded exactly as a real one would be.
+- **A second review shows what changed in the plan files, plus three rows drawn at random.** Carrying the first
+  review's "looks fine" marks over would leave a planted row as the only unmarked row. So the rows to look at again
+  are the rows whose record in the plan files changed since the previous request, and `RECHECK` (3) others drawn with
+  a seed from the plan hash. A planted row takes one of the three places when a drill is on, so the number of rows
+  never depends on the drill. A plant is in no plan file, so it is never in the changed rows, and it never appears in
+  the before and after of a comment either. The text before is recorded when the review is submitted, from the plan
+  files, and the text after is read from them now.
+- **What the agent changed is recorded by the agent, shown by the runtime.** `hr review-submit` writes a round with
+  each comment and the text of its row at that moment. The agent answers a comment with `hr review-respond <ID>
+  --changed "..."`. The file is protected from direct writes by the guard hook, so a comment shown as the human's is
+  one the human made. A comment on the planted row is a catch and is not kept in the round.
+- **Finding decisions go to chat, in the human's words.** The actions on a finding (keep, remove, accept as a risk,
+  not a defect, fix) are marks on the page. They are listed under the verdict line of the copied text, after the block
+  the parser reads, so the agent sees them in the human's message and records them with `hr finding ...` and a quote.
 - **A group gets one lane per feature.** The lanes close, and only the feature at a gate starts open, so a group of ten
   features stays quick. The features of a group are read-only on the group's page. Their comments belong to the
   feature's own page, because a pasted block names one feature and one gate.

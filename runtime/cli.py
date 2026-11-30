@@ -881,6 +881,15 @@ def cmd_view(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_review_respond(ws: Workspace, args) -> int:
+    from runtime import review_rounds
+
+    f = _feature(ws, args)
+    rnd = review_rounds.respond(f, args.item, args.changed, args.part or "")
+    print(f"recorded for round {rnd['n']}: {args.item.upper()}")
+    return 0
+
+
 def cmd_review_submit(ws: Workspace, args) -> int:
     from runtime import review_submit
 
@@ -1645,6 +1654,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--risks", help="residual risks accepted with a final approval")
     sp.add_argument("--to", choices=("clarifying", "planning", "investigating", "rework_required", "splitting"),
                     help="where a change request sends the feature (default as for `hr reject`)")
+    sp = add("review-respond", cmd_review_respond, "record what you changed in the plan because of one comment of the human's last review")
+    sp.add_argument("item", metavar="ID", help="the ID the comment was about")
+    sp.add_argument("--changed", required=True, help="what you changed, in a sentence the human can check")
+    sp.add_argument("--part", help="criteria, or step N, when the comment was on a pass criterion or a step")
     sp = add("reject", cmd_reject, "record a human change request on an approval item")
     sp.add_argument("gate", choices=("design", "final", "split"))
     sp.add_argument("--reason", required=True)

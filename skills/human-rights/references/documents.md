@@ -54,8 +54,9 @@ and how often the reviewer has to ask again, not by how thorough they look.
 
 ## The review page
 
-`hr view` draws the same rendered tables as a graph and an outline in `review.html`, so it shows what the reader of
-`overview.md` sees, a planted red pill row included. It adds no row and hides none. Gaps are counted from the
+`hr view` shows the same rendered tables as a reading sheet and a graph in `review.html`, so it shows what the reader of
+`overview.md` sees, a planted red pill row included. It adds no row and hides none. Which rows are open and which fold
+is decided by rules that read the rendered rows only. Gaps are counted from the
 plan files: a must requirement no test covers, a task no requirement explains. Decisions not made by the user and
 assumptions at medium or high risk come from the rendered decision table, as in the focus block. The page is
 git-ignored and rebuilt on demand, so nothing in it is a record.

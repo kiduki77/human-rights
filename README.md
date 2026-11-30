@@ -319,24 +319,28 @@ denies those commands. If you prefer, you can still run them yourself in your ow
 ### Review in the browser
 
 `hr view --open` (or `/hrs:review`) writes `review.html` next to `overview.md` and opens it. It is one file with
-no network and no libraries, in the language of `docs.language`, and it is git-ignored.
+no network and no libraries, in the language of `docs.language`, and it is git-ignored. It is made for coming back
+to an agent that kept working and reading for a few minutes.
 
-- **Graph** shows the plan as nodes: feature, requirements with their acceptance criteria, tasks, tests, and the
-  decisions and assumptions under the feature. Task order (`depends_on`) is drawn with dashed arrows. Drag to
-  pan, scroll to zoom, select a node to light up the path through it. A group gets one lane per feature, which
-  you can close.
-- **Outline** is the same plan as a list, for reading every row.
-- A click on a node in either tab opens a large window. It shows the node and what it links to as full cards, with
-  nothing to click through to read them. A requirement shows each acceptance criterion followed by the tests
-  that name it and their pass criteria, then its tasks. A criterion no test names is marked. Every card has its
-  own box for what is wrong and how it should change, and a back control returns to the node before.
-- Gaps are marked on the nodes: a must requirement no test covers, a task no requirement explains, a decision
-  you did not make, an assumption at medium or high risk. The rows to read closely and the decision needed are
-  at the top. Each node has a "looked at" toggle, and the page counts them. At final approval the same page
-  shows results, the size of the change, the review findings, and what the tester reported on the test it
-  was found by, with what was decided about it. A tester finding with no decision marks its test as a gap.
-- Comments collect in the review panel. Choose approve or changes requested, press **Copy review**, and paste
-  the text into chat:
+- **One sheet, in the order of the questions you ask.** What is built and what is not. What the agent decided.
+  How we will know it is done. Where it is risky. What is new. Each section shows only the rows that need a
+  judgment, with the evidence under each row: the decision and where it came from, a requirement with its tests
+  and their full pass criteria, a high-risk task with its change boundary and whether a human reviews the code.
+  Rows that need no judgment fold into one line you can open in place. A requirement no test covers says so.
+- **Two words on each row.** "Looks fine" marks it. "Comment" opens a box under the row for what is wrong and how
+  it should change. The left rail shows how far you are, and `j`/`k`, `o`, `c` and `g` move, mark, comment and
+  switch to the structure view.
+- **Structure** (the link at the top) is the plan drawn as a graph: feature, requirements, tasks, tests, with task
+  order as dashed arrows. Drag to pan, scroll to zoom, select a node to light up the path through it, and press
+  Enter to jump to its row. A group gets one lane per feature.
+- **A second review opens on what you asked for.** For each comment, what the agent changed, with the old text
+  struck through and the new one under it (the agent records it with `hr review-respond`). Under it are the rows
+  that changed since your last review and three more picked at random to look at again. The rest fold.
+- **At final approval** the sheet asks: did it come out as approved (each requirement, each test's result on the
+  final commit), what was not confirmed, which findings to settle (code review and tester), and the size of the
+  change. "Copy as final approval" stays off until every decision is made.
+- The bar at the bottom copies what to paste into chat. The filled button is "Copy as change request" when you
+  wrote comments, otherwise "Copy as approval":
 
 ```text
 [hrs review FEAT-001 plan:3fa9c21b]

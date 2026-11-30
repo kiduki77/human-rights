@@ -310,7 +310,14 @@ def build(feature: Any, root: bool = True) -> Dict[str, Any]:
 
     m["decision"] = next_human_decision(feature, st, lang)
     if group:
-        return _group_part(feature, st, lang, m)
+        m = _group_part(feature, st, lang, m)
+        m["_feature"] = feature
+        if root:
+            from runtime import view_sheet
+
+            view_sheet.extend_model(feature, m, st, lang)
+            m["sha"] = ""
+        return m
     tasks_text, results_text = shown(feature, "tasks"), shown(feature, "results")
     steps_text, decisions_text = shown(feature, "steps"), shown(feature, "decisions")
     m["tasks"] = _task_rows(lang, tasks_text)
@@ -339,6 +346,12 @@ def build(feature: Any, root: bool = True) -> Dict[str, Any]:
     m["diagrams"] = _mermaid(feature, [x["id"] for x in m["tasks"]])
     m["size"] = docs.size_block(feature) if m["final"] else None
     m["findings"] = _findings(feature, lang, st, {x["id"] for x in m["tests"]})
+    m["_feature"] = feature
+    if root:
+        from runtime import view_sheet
+
+        view_sheet.extend_model(feature, m, st, lang)
+        m["sha"] = (fingerprint(feature.ws.root).get("commit_sha") or "")[:10]
     if m["findings"]:
         shown_ids = {x["id"] for x in m["tasks"]}
         for row in m["findings"]["rows"]:
@@ -398,39 +411,6 @@ def inline(text: Any) -> str:
     s = esc(re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", "" if text is None else str(text)))
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
     return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
-
-
-def md_html(text: str) -> str:
-    """Paragraphs and tables of a rendered block."""
-    out: List[str] = []
-    para: List[str] = []
-
-    def flush() -> None:
-        if para:
-            out.append("<p>" + inline(" ".join(para)) + "</p>")
-            para.clear()
-
-    lines = text.split("\n")
-    i = 0
-    while i < len(lines):
-        if lines[i].startswith("|"):
-            flush()
-            block = []
-            while i < len(lines) and lines[i].startswith("|"):
-                block.append(_cells(lines[i]))
-                i += 1
-            out.append("<div class=\"tbl\"><table><thead><tr>" + "".join(f"<th>{inline(c)}</th>" for c in block[0])
-                       + "</tr></thead><tbody>"
-                       + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in block[2:])
-                       + "</tbody></table></div>")
-            continue
-        if lines[i].strip():
-            para.append(lines[i].strip())
-        else:
-            flush()
-        i += 1
-    flush()
-    return "\n".join(out)
 
 
 def _risk_cls(risk: str) -> str:
@@ -685,88 +665,6 @@ def _group_tree(ob: Outline, m: Dict[str, Any]) -> str:
     return ob.item(ob.key(scope, m["id"]), kids + own, True, 1)
 
 
-def _kbd(S: Dict[str, str]) -> str:
-    keys = (("&uarr; &darr; &larr; &rarr;", "hint_move"), ("Enter", "hint_enter"), ("c", "hint_comment"),
-            ("x", "hint_seen"), ("/", "hint_search"), ("Esc", "hint_esc"))
-    return "".join(f"<span><kbd>{k}</kbd> {esc(S[v])}</span>" for k, v in keys)
-
-
-def _summary(m: Dict[str, Any], S: Dict[str, str], ob: Outline) -> str:
-    def link(key: str, text: str = "") -> str:
-        n = ob.nodes.get(key)
-        return (f"<a href=\"#{esc(key)}\" data-k=\"{esc(key)}\"><span class=\"rid\">{esc(n['id'])}</span> "
-                f"{esc(text or n['title'])}</a>") if n else esc(text)
-
-    scope = m["id"]
-    parts = []
-    if m["conclusion"]:
-        parts.append(f"<section class=\"card\" aria-labelledby=\"h-conclusion\"><h2 id=\"h-conclusion\">"
-                     f"{esc(S['conclusion_h'])}</h2><p>{inline(m['conclusion'])}</p></section>")
-    if m["decision"] or m["authored_decision"]:
-        extra = f"<p>{inline(m['authored_decision'])}</p>" if m["authored_decision"] else ""
-        parts.append(f"<section class=\"card accent\" aria-labelledby=\"h-decide\"><h2 id=\"h-decide\">"
-                     f"{esc(S['decide_h'])}</h2><p>{esc(m['decision'] or '')}</p>{extra}"
-                     f"<p><a href=\"#review-panel\" class=\"btn-link\">{esc(S['go_review'])}</a></p></section>")
-    f = m["focus"]
-    if f["items"]:
-        lis = []
-        for x in f["items"]:
-            key = Outline.key(scope, x["id"]) if x["id"] else ""
-            if x["id"] and key in ob.nodes:
-                lis.append(f"<li><span class=\"mk closely\"><span aria-hidden=\"true\">&#9670;</span></span> "
-                           f"{link(key)} <span class=\"why\">{esc(x['text'].split(': ', 1)[-1])}</span></li>")
-            else:
-                lis.append(f"<li><span class=\"mk closely\"><span aria-hidden=\"true\">&#9670;</span></span> {esc(x['text'])}</li>")
-        more = f"<p class=\"muted\">{esc(f['more'])}</p>" if f["more"] else ""
-        parts.append(f"<section class=\"card\" aria-labelledby=\"h-closely\"><h2 id=\"h-closely\">{esc(S['closely_h'])}</h2>"
-                     f"<p class=\"muted\">{esc(f['intro'])}</p><ul class=\"links\">{''.join(lis)}</ul>{more}</section>")
-    elif f["none"]:
-        parts.append(f"<section class=\"card\" aria-labelledby=\"h-closely\"><h2 id=\"h-closely\">{esc(S['closely_h'])}</h2>"
-                     f"<p class=\"muted\">{esc(f['none'])}</p></section>")
-    gaps = [(k, n) for k, n in ob.nodes.items() if n["gaps"] and n["scope"] == scope]
-    if gaps:
-        lis = "".join(f"<li><span class=\"mk gap\"><span aria-hidden=\"true\">&#9888;</span></span> {link(k)} "
-                      f"<span class=\"why\">{esc('; '.join(S[g] for g in n['gaps']))}</span></li>" for k, n in gaps)
-        parts.append(f"<section class=\"card\" aria-labelledby=\"h-gaps\"><h2 id=\"h-gaps\">{esc(S['gaps_h'])}</h2>"
-                     f"<ul class=\"links\">{lis}</ul></section>")
-    if m["group"] and (m["excluded"] or m["unread"]):
-        lis = "".join(f"<li><strong>{esc(e['item'])}</strong> {esc(e['reason'])}</li>" for e in m["excluded"])
-        lis += "".join(f"<li><span class=\"mk gap\"><span aria-hidden=\"true\">&#9888;</span> {esc(S['unread'])}</span> "
-                       f"{esc(u['part'])}: {esc(u['reason'])}</li>" for u in m["unread"])
-        parts.append(f"<section class=\"card\" aria-labelledby=\"h-excl\"><h2 id=\"h-excl\">{esc(S['excluded_h'])}</h2>"
-                     f"<ul class=\"links\">{lis}</ul></section>")
-    return "".join(parts)
-
-
-def _later(m: Dict[str, Any], S: Dict[str, str], ob: Outline) -> str:
-    out = ""
-    if not m["group"] and m["tasks"]:
-        by_id = {x["id"]: x for x in m["tasks"]}
-        lis = "".join(f"<li><span class=\"rid\">{esc(x['id'])}</span> {esc(x['purpose'])}: "
-                      f"{esc(', '.join(x['deps']) if x['deps'] else S['dag_first'])}</li>" for x in by_id.values())
-        out += (f"<section aria-labelledby=\"h-dag\"><h2 id=\"h-dag\">{esc(S['dag_h'])}</h2>"
-                f"<details class=\"dag-text\"><summary>{esc(S['dag_text'])}</summary><ul>{lis}</ul></details></section>")
-    if m.get("diagrams"):
-        items = "".join(f"<figure><figcaption>{esc(d['source'])}</figcaption><pre><code>{esc(d['code'])}</code></pre></figure>"
-                        for d in m["diagrams"])
-        out += (f"<section aria-labelledby=\"h-diag\"><h2 id=\"h-diag\">{esc(S['diagrams_h'])}</h2>"
-                f"<p class=\"muted\">{esc(S['diagrams_note'])}</p>{items}</section>")
-    if m.get("size"):
-        out += f"<section aria-labelledby=\"h-size\"><h2 id=\"h-size\">{esc(S['size_h'])}</h2>{md_html(m['size'])}</section>"
-    fnd = m.get("findings") or {}
-    if fnd:
-        rows = "".join(f"<tr><td>{esc(r['id'])}</td><td><code>{esc(r['place'])}</code></td><td>{esc(r['what'])}</td>"
-                       f"<td>{esc(r['decided'])}</td></tr>" for r in fnd["rows"])
-        table = (f"<div class=\"tbl\"><table><thead><tr><th>{esc(S['finding'])}</th><th>{esc(S['where'])}</th>"
-                 f"<th>{esc(S['what'])}</th><th>{esc(S['decided'])}</th></tr></thead><tbody>{rows}</tbody></table></div>"
-                 if rows else "")
-        none = f"<p>{esc(fnd['none'])}</p>" if fnd.get("none") else ""
-        head = f"<p>{esc(fnd['summary'])}</p>" if fnd.get("summary") else ""
-        out += (f"<section aria-labelledby=\"h-find\"><h2 id=\"h-find\">{esc(S['findings_h'])}</h2>"
-                f"{head}{none}{table}</section>")
-    return out
-
-
 def _graph_meta(graph: Dict[str, Any]) -> Dict[str, Any]:
     return {"w": graph["w"], "pad": graph["pad"], "gap": graph["lane_gap"],
             "bands": [{k: b[k] for k in ("id", "h", "ch", "open", "toggle")} for b in graph["bands"]],
@@ -775,26 +673,66 @@ def _graph_meta(graph: Dict[str, Any]) -> Dict[str, Any]:
             "edges": [{k: e[k] for k in ("a", "b", "t")} for lane in graph["lanes"] for e in lane["edges"]]}
 
 
+def _lead(m: Dict[str, Any], S: Dict[str, str], mode: str, info: Dict[str, Any], decisions: int) -> str:
+    if mode == "final":
+        ap = m.get("design_approval")
+        grey = ""
+        if ap and ap.get("at"):
+            grey = S["design_approved"].format(date=str(ap["at"])[:10])
+        key = "final_lead" if decisions else "final_lead_done"
+        big = S[key].format(sha=m.get("sha") or "-", a=info.get("passed", 0), b=info.get("total", 0), n=decisions)
+        return (f"<div class=\"lead\"><div class=\"cap\">{esc(S['lead_final'])}</div>"
+                f"<blockquote>{esc(grey)}</blockquote><p class=\"big\">{esc(big)}</p></div>")
+    quote = f"<blockquote>&ldquo;{esc(m['request'])}&rdquo;</blockquote>" if m.get("request") else ""
+    big = f"<p class=\"big\">{esc(m['conclusion'])}</p>" if m.get("conclusion") else ""
+    return f"<div class=\"lead\"><div class=\"cap\">{esc(S['lead_request'])}</div>{quote}{big}</div>"
+
+
+def _rail(S: Dict[str, str], sections: List[Dict[str, Any]]) -> str:
+    steps = ""
+    for sec in sections:
+        fold = sec.get("fold") or {}
+        if fold.get("section") or not (sec["rows"] or sec.get("table") or sec["fold"]):
+            continue
+        steps += (f"<a class=\"step\" href=\"#sec-{esc(sec['n'])}\" data-sec=\"{esc(sec['key'])}\"><span class=\"sn\">{'' if sec['key'] == 'again' else esc(sec['n'])}</span>"
+                  f"<span class=\"stt\">{esc(sec['title'])}</span><span class=\"sc\" data-sc=\"{esc(sec['key'])}\"></span></a>")
+    for sec in sections:
+        if (sec.get("fold") or {}).get("section"):
+            steps += (f"<a class=\"step\" href=\"#sec-{esc(sec['n'])}\" data-sec=\"{esc(sec['key'])}\"><span class=\"sn\">{esc(sec['n'])}</span>"
+                      f"<span class=\"stt\">{esc(sec['title'])}</span><span class=\"sc\"></span></a>")
+    keys = "".join(f"<span><kbd>{k}</kbd>{esc(S[v])}</span>" for k, v in (("j k", "hint_jk"), ("o", "hint_o"), ("c", "hint_c"), ("g", "hint_g")))
+    return (f"<nav class=\"rail\" aria-label=\"{esc(S['rail_title'])}\"><p class=\"cap\">{esc(S['rail_title'])}</p>{steps}"
+            f"<div class=\"prog\"><div data-prog-text></div><div class=\"pbar\"><i data-prog-bar></i></div></div>"
+            f"<div class=\"keys\">{keys}</div></nav>")
+
+
 def render_html(m: Dict[str, Any]) -> str:
-    from runtime import view_graph
+    from runtime import view_graph, view_sheet
+    from runtime import view_sheet_html as vh
 
     S = page_strings(m["lang"])
     ob = Outline(S)
-    outline = _group_tree(ob, m) if m["group"] else _scope_tree(ob, m, True, 1)
+    if m["group"]:
+        _group_tree(ob, m)
+    else:
+        _scope_tree(ob, m, True, 1)
     graph = view_graph.build(S, ob, m)
-    summary = _summary(m, S, ob)
-    later = _later(m, S, ob)
-    meta = {"scope": m["id"], "hash": m["hash"], "gate": m["gate"], "S": S, "nodes": ob.nodes,
-            "graph": _graph_meta(graph)}
+    sh = view_sheet.Sheet(m, ob, S, m["_feature"])
+    mode, sections, info = view_sheet.choose(sh)
+    decisions = sum(1 for sec in sections for r in sec["rows"] + (sec["fold"]["rows"] if sec["fold"] else []) if r["decision"])
+    body = "".join(vh.section_html(S, sec, mode) for sec in sections)
+    lead = _lead(m, S, mode, info, decisions)
+    gate_label = {"design": S["gate_design"], "final": S["gate_final"], "split": S["gate_split"]}.get(m["gate"], m["state_label"])
+    gate_text = gate_label + (f" · {m['mode']}" if m["mode"] and not m["group"] else "")
+    if mode == "again" and m.get("round"):
+        gate_text = gate_label + " · " + S["gate_again"].format(n=m["round"]["n"] + 1)
+    meta = {"scope": m["id"], "hash": m["hash"], "gate": m["gate"], "mode": mode, "S": S, "nodes": ob.nodes,
+            "graph": _graph_meta(graph), "targets": sh.targets}
     meta_json = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(
         ">", "\\u003e").replace("&", "\\u0026")
-    notice = (f"<p class=\"notice\" role=\"status\"><span aria-hidden=\"true\">&#9888;</span> {esc(S['gate_closed'])}</p>"
-              if not m["gate"] else "")
-    kind_label = S["kind_group"] if m["group"] else S["kind_feature"]
-    chips = (f"<span class=\"chip status\">{esc(m['state_label'])}</span>"
-             + (f"<span class=\"chip mode\">{esc(m['mode'])}</span>" if m["mode"] else "")
-             + f"<span class=\"chip hash\" title=\"{esc(S['hash_tip'])}\">{esc(S['plan'])} <code>{esc(m['hash'])}</code></span>")
-    filters = "".join(f"<option value=\"{v}\">{esc(S['flt_' + v])}</option>" for v in ("all", "gaps", "closely", "unseen", "mine"))
+    kind_id = f"<span class=\"fid\">{esc(m['id'])}</span>"
+    copy_approve = S["copy_final"] if mode == "final" else S["copy_approve"]
+    notice = (f"<p class=\"hint\" role=\"status\">{esc(S['gate_closed'])}</p>" if not m["gate"] else "")
     return f"""<!doctype html>
 <html lang="{esc(m['lang'])}">
 <head>
@@ -805,68 +743,36 @@ def render_html(m: Dict[str, Any]) -> str:
 <style>{CSS}</style>
 </head>
 <body>
-<a class="skip" href="#viewer">{esc(S['skip'])}</a>
-<header class="bar">
-<div class="bar-in">
-<div class="bar-title"><span class="kind">{esc(kind_label)} <code>{esc(m['id'])}</code></span><h1>{esc(m['title'])}</h1></div>
-<div class="chips">{chips}
-<button type="button" id="review-toggle" class="primary" aria-expanded="false" aria-controls="review-panel">{esc(S['panel_h'])} <span id="panel-count" class="badge">0</span></button></div>
-</div>
-</header>
-<main id="main">
+<a class="skip" href="#sheet">{esc(S['skip'])}</a>
+<header class="top">{kind_id}<h1>{esc(m['title'])}</h1><span class="gate">{esc(gate_text)}</span><span class="sp"></span>
+<button type="button" class="link" data-show-graph>{esc(S['to_graph'])}</button>
+<a class="link" href="{esc(m.get('doc_href') or 'overview.md')}">{esc(S['doc_link'])}</a></header>
+<div class="body" id="sheet-view">
+{_rail(S, sections)}
+<main id="sheet" tabindex="-1">
 {notice}
-<div id="summary" class="summary">{summary}</div>
-<section id="viewer" class="viewer" aria-label="{esc(S['plan_h'])}">
-<div class="viewer-tools">
-<label class="sr" for="search">{esc(S['search_label'])}</label>
-<input id="search" type="search" placeholder="{esc(S['search_ph'])}" autocomplete="off">
-<label class="sr" for="filter">{esc(S['filter_label'])}</label>
-<select id="filter">{filters}</select>
-<p id="progress" class="progress" role="status" aria-live="polite"></p>
+{lead}
+{body}
+</main>
 </div>
-<div class="tabs" role="tablist" aria-label="{esc(S['plan_h'])}">
-<button type="button" role="tab" id="tab-graph" aria-selected="true" aria-controls="panel-graph">{esc(S['tab_graph'])}</button>
-<button type="button" role="tab" id="tab-outline" aria-selected="false" aria-controls="panel-outline" tabindex="-1">{esc(S['tab_outline'])}</button>
-</div>
-<div id="panel-graph" role="tabpanel" aria-labelledby="tab-graph">
-<div class="g-tools">
-<button type="button" id="zoom-in" aria-label="{esc(S['zoom_in'])}">+</button>
-<button type="button" id="zoom-out" aria-label="{esc(S['zoom_out'])}">&minus;</button>
-<button type="button" id="zoom-fit">{esc(S['fit'])}</button>
-<span class="legend"><span class="lg trace" aria-hidden="true"></span>{esc(S['legend_trace'])}
+<section id="graph-view" hidden aria-label="{esc(S['to_graph'])}">
+<div class="gtools"><button type="button" class="btn" data-show-sheet>{esc(S['to_sheet'])}</button>
+<button type="button" class="btn" id="zoom-in" aria-label="{esc(S['zoom_in'])}">+</button>
+<button type="button" class="btn" id="zoom-out" aria-label="{esc(S['zoom_out'])}">&minus;</button>
+<button type="button" class="btn" id="zoom-fit">{esc(S['fit'])}</button>
+<span class="legend"><span class="lg" aria-hidden="true"></span>{esc(S['legend_trace'])}
 <span class="lg dep" aria-hidden="true"></span>{esc(S['legend_dep'])}</span>
-<span class="muted">{esc(S['graph_hint'])}</span>
-</div>
+<span>{esc(S['graph_hint'])}</span></div>
 <div class="stage" id="stage">{view_graph.svg(graph, S, ob.nodes)}
 <svg id="mini" class="mini" role="img" aria-label="{esc(S['minimap'])}"></svg></div>
-</div>
-<div id="panel-outline" role="tabpanel" aria-labelledby="tab-outline" hidden>
-<div class="o-tools"><button type="button" id="expand-all">{esc(S['expand_all'])}</button>
-<button type="button" id="collapse-all">{esc(S['collapse_all'])}</button></div>
-<ul id="outline" role="tree" aria-label="{esc(S['outline_h'])}">{outline}</ul>
-</div>
-<p class="hint">{_kbd(S)}</p>
 </section>
-{later}
-</main>
-<aside id="review-panel" class="drawer" aria-labelledby="h-review" hidden>
-<div class="drawer-head"><h2 id="h-review">{esc(S['panel_h'])}</h2><button type="button" id="drawer-close">{esc(S['close'])}</button></div>
-<p class="muted" id="panel-empty">{esc(S['panel_empty'])}</p>
-<ol id="comments"></ol>
-<fieldset class="verdict"><legend>{esc(S['verdict_h'])}</legend>
-<label><input type="radio" name="verdict" value="approve"> {esc(S['verdict_approve'])}</label>
-<label><input type="radio" name="verdict" value="changes"> {esc(S['verdict_changes'])}</label>
-</fieldset>
-<button type="button" id="copy" class="primary">{esc(S['copy_btn'])}</button>
-<p class="muted">{esc(S['copy_hint'])}</p>
-<details><summary>{esc(S['preview_h'])}</summary><textarea id="preview" readonly rows="8" aria-label="{esc(S['preview_h'])}"></textarea></details>
-<p id="toast" role="status" aria-live="polite"></p>
-</aside>
-<dialog id="node-modal" aria-labelledby="m-title">
-<div class="m-head"><button type="button" id="m-back">&#9666; {esc(S['back'])}</button><nav id="m-crumbs" aria-label="{esc(S['js_path'])}"></nav>
-<button type="button" id="m-close">{esc(S['close'])}</button></div>
-<div id="m-body"></div>
-</dialog>
+<pre id="preview" hidden></pre>
+<div id="toast" role="status" aria-live="polite"></div>
+<footer class="bar"><div class="bin"><span class="bc" data-bar-comments></span><span class="br" data-bar-remaining></span>
+<span class="bnote" data-bar-note></span><span class="sp"></span>
+<button type="button" class="linkb" id="show-preview">{esc(S['show_preview'])}</button>
+<button type="button" class="btn" id="copy-approve">{esc(copy_approve)}</button>
+<button type="button" class="btn" id="copy-changes">{esc(S['copy_changes'])}</button></div></footer>
 <script type="application/json" id="hrs-meta">{meta_json}</script>
 <script>{JS}</script>
 </body>
@@ -875,9 +781,12 @@ def render_html(m: Dict[str, Any]) -> str:
 
 
 def write(feature: Any, out: Optional[str] = None) -> Path:
+    import os
+
     m = build(feature)
     path = Path(out) if out else feature.dir / "review.html"
     path.parent.mkdir(parents=True, exist_ok=True)
+    m["doc_href"] = os.path.relpath(str(feature.dir / "overview.md"), str(path.resolve().parent)).replace(os.sep, "/")
     with open(str(path), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(render_html(m))
     return path
