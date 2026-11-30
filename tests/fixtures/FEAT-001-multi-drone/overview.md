@@ -35,6 +35,10 @@ Safety decisions confirmed by the user: deselected vehicles keep their mission (
 
 Not verified: nothing has run yet (design stage). TEST-013 is a human check with screen recording.
 
+## Tests changed after they were locked
+<!-- hr:test-changes:start -->
+<!-- hr:test-changes:end -->
+
 ## Decisions and assumptions
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

@@ -6,6 +6,10 @@
 <!-- hr:results:start -->
 <!-- hr:results:end -->
 
+## Tests changed after they were locked
+<!-- hr:test-changes:start -->
+<!-- hr:test-changes:end -->
+
 ## Steps for agent and human tests
 <!-- hr:steps:start -->
 <!-- hr:steps:end -->
