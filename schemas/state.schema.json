@@ -50,6 +50,10 @@
     "state_before_block": {
       "enum": [
         "created",
+        "proposed",
+        "splitting",
+        "awaiting_split_approval",
+        "delivering",
         "triaging",
         "clarifying",
         "investigating",
