@@ -109,8 +109,9 @@ are unresolved, and at L2 and L3 the written code was reviewed on that commit (s
    the change from the size block, as rendered (files added, changed and deleted; lines in code and in tests;
    new dependencies; at L2 and L3 a row per task next to its purpose); what actually
    changed; the requirement → test → result → evidence table
-   (the rendered block); the review findings table from `verification.md`, pasted as rendered, with a
-   question for each row that has no outcome yet (remove it, or keep it and why); deviations from the plan;
+   (the rendered block); the findings table from `verification.md`, pasted as rendered, with a question for
+   each row that has no outcome yet (a code review finding: remove it, or keep it and why; a tester finding:
+   fix it, accept it as a risk, or is it not a defect); deviations from the plan;
    remaining risks and anything not run; and the verified commit SHA. Commands:
 
 ```
@@ -120,13 +121,19 @@ Size: 6 files added, 2 changed; code +310 / -12, tests +190 / -0; 1 new dependen
   approve:         say so in chat, with any residual risk you accept
   point at items:  tell me which row looks wrong
   review findings: for each one, say "remove it" or "keep it" with the reason
+  tester findings: for each one, say "fix it", "accept the risk" or "not a defect" with the reason
   request changes: tell me what to change
 ```
 
 4. On a change request: `hr reject final --reason "..." --quote "<words>"`, which moves the feature to
    `rework_required`.
    On "keep it" for a review finding: `hr finding accept FND-002 --reason "..." --quote "<words>"`. On
-   "remove it": that is a change request. The runtime refuses the approval while a finding has no outcome.
+   "remove it": that is a change request. On "accept the risk" for a tester finding: the same
+   `hr finding accept FND-004 --reason "..." --quote "<words>"`. On "not a defect":
+   `hr finding dismiss FND-004 --reason "..." --quote "<words>"`. On "fix it": that is a change request,
+   and the agent later records `hr finding fix` once the tester has re-checked it
+   ([integration](integration.md#tester-findings)). The runtime refuses the approval while a finding of
+   either source has no outcome.
    On approval it moves to `ready_to_merge`.
 
 The size numbers come from `git diff` between `state.git.base_sha`, the commit the feature started from, and
