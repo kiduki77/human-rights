@@ -347,7 +347,7 @@ def final_sections(sh: Sheet) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
                    decision=bool(waiting), extra_targets=extra, opened=not ok, counted=not ok)
         row["done"] = ok
         (rest if ok else rows).append(row)
-    label = (S["fold_reqs_passed"].format(n=len(rest), t=sum(len(r["subs"]) for r in rest))) if rest else ""
+    label = (S["fold_reqs_passed"].format(n=len(rest), t=len({s["id"] for r in rest for s in r["subs"]}))) if rest else ""
     for r in rest:
         r["counted"] = False
     out.append(_section(1, "approved", S["sec_approved"], S["hint_approved"].format(sha=m["sha"]), rows,

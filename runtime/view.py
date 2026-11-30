@@ -678,7 +678,7 @@ def _lead(m: Dict[str, Any], S: Dict[str, str], mode: str, info: Dict[str, Any],
         ap = m.get("design_approval")
         grey = ""
         if ap and ap.get("at"):
-            grey = S["design_approved"].format(date=str(ap["at"])[:10])
+            grey = S["design_approved"].format(date=str(ap["at"])[:10], by=ap.get("by") or "-")
         key = "final_lead" if decisions else "final_lead_done"
         big = S[key].format(sha=m.get("sha") or "-", a=info.get("passed", 0), b=info.get("total", 0), n=decisions)
         return (f"<div class=\"lead\"><div class=\"cap\">{esc(S['lead_final'])}</div>"

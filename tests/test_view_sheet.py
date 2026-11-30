@@ -465,6 +465,27 @@ class FinalSheetTest(unittest.TestCase):
         self.assertIn("Final approval requested", text)
         self.assertIn("Copy as final approval", text)
 
+    def test_the_lead_the_section_count_and_the_fold_agree_on_distinct_tests(self):
+        # TEST-010 covers three requirements: it must be counted once everywhere
+        self.to_gate()
+        text = self.page()
+        self.assertIn("8 of 8 tests passed", main_of(text))
+        self.assertIn('data-keep="1">8 / 8 passed<', main_of(text))
+        self.assertIn("6 other requirements · 8 tests passed", main_of(text))
+        self.assertEqual(sum(1 for r in rows(text, "approved") for s in re.findall(r'data-sub="[^"]+:TEST-010"', block(text, r["k"]))), 3)
+
+    def test_the_fold_counts_distinct_tests_while_a_human_test_is_waiting(self):
+        text = self.page()
+        self.assertIn("7 of 8 tests passed", main_of(text))
+        self.assertIn("5 other requirements · 7 tests passed", main_of(text))
+
+    def test_the_lead_gives_the_date_and_who_approved_without_repeating_its_label(self):
+        self.to_gate()
+        main = main_of(self.page())
+        self.assertIn('<div class="cap">Approved design</div><blockquote>Approved on ', main)
+        self.assertRegex(main, r"Approved on \d{4}-\d{2}-\d{2} by alice")
+        self.assertNotIn("Approved design ·", main)
+
     def test_each_requirement_with_the_result_of_its_tests(self):
         text = self.page()
         b = block(text, "FEAT-001:REQ-006")
