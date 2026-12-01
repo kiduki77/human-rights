@@ -647,6 +647,55 @@ few of them. The choices below are the owner's.
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
 
+## Behaviour before and after the change (issue 55)
+
+The premise: a green suite shows that assertions passed, not what changed in how the system behaves and what stayed
+identical. For a chosen command test, the human reads the output and exit code at the starting commit next to
+those of the current code, without reading the code.
+
+- **Default chosen for now (open question in the issue): nondeterministic parts are replaced by fixed
+  normalizers, and the repo may add regexes.** Before comparing, these become placeholders: ISO-8601 and common
+  date-times (`<TIME>`), UUIDs (`<UUID>`), durations like `0.123s` (`<DURATION>`), localhost ports
+  (`localhost:<PORT>`), and memory addresses like `0x7f3a9c1d2b40` (`<ADDR>`). One more is added because
+  without it almost every traceback differs: the directory the test ran in, the temporary base worktree or the
+  repository, becomes `<ROOT>`. A repo adds regexes under `verification.compare_normalize` in `config.yaml`, each
+  replaced by `<CUSTOM-n>`; an invalid one stops `hr verify` before anything runs. The rendered block lists
+  every normalizer in force and, per test, how many parts each replaced. Normalizing can hide a real change (a
+  timestamp format that changed is also `<TIME>`), so what was masked is shown, not applied silently.
+- **Default chosen for now (open question in the issue): the base worktree of `fidelity.py` is reused.** A test
+  that is fail-first and `compare_base` has one base run, and its output is the "before". Nothing runs at the base
+  twice. A test that is `compare_base` and need not fail first gets that same base run, recorded in `base_runs`,
+  but is not locked by it: the lock at a failing base run belongs to fail-first tests only (the lock keeps its
+  meaning, "first pass" for the others). `fidelity.py` gains two small functions, `keep_output` (the raw output
+  of a base run is written next to its log) and `base_output` (what a test printed at the base, or why there is
+  none); the comparison lives in `runtime/verification/behaviour.py`.
+- **Scope: command tests only.** The comparison covers the merged standard output and error of the command (the
+  runner merges them) and the exit code. Agent steps and screenshots are left out, and plan-check refuses
+  `compare_base` on an agent or human test, so a plan never promises a comparison nobody makes.
+- **A delta is expected or not, and the plan says which.** "Highlighting unexpected deltas" needs a definition
+  of expected. A test may set `compare_expect` to `same` or `changed`, and a `regression` test expects `same`
+  without it. A delta the other way (a regression test whose output changed, a test planned to change whose
+  output is identical) is marked **unexpected** in the block, on the review page and in `hr verify`. Other tests
+  state no expectation and are not marked. The mark asks the human to look. It blocks nothing: the comparison
+  is evidence next to the passes, not a gate, because the commands whose output is stable enough to compare are
+  chosen by the plan's author. (This field is an addition to the issue; listed as an open question.)
+- **A run records the comparison, the block reads the latest run.** The run gets `compare` (state `changed`,
+  `preserved` or `unavailable`, exit codes, line counts, hashes, replacement counts) and the normalized outputs go
+  to `evidence/<TEST-ID>/before.txt` and `after.txt`. The block shows the diff from those files, and shows no
+  diff when their hashes do not match the record. A test with no run on the current code is listed under "Not
+  compared", as is one whose base run could not be made, with the reason.
+- **Where it shows.** A new block `hr:behaviour` ("Changed behaviour / Preserved behaviour") in `verification.md`
+  and `overview.md` (a heading and markers in the templates in English and Korean; a document made before this
+  change has no markers and is left alone), and a section of the review page at final approval, a table with a
+  row per compared test and a total. Nothing else changes, so the results table keeps its six or seven columns
+  and `view._result_rows` still reads it.
+- **Red pill.** The block takes no plants, like `hr:test-changes` and `hr:substitutes`. It is not in
+  `redpill.BLOCK_FILES`, so `redpill.inject` leaves it alone, and it is not a table of every test, so a planted
+  row in the results table is not the one row missing from or odd in it. A test checks that an active plant does
+  not change the block.
+- **Left out:** agent steps and screenshots (the issue's UI bounding-box and screenshot captures), latency
+  measurements (a duration is normalized away, not compared), a threshold for how much change is acceptable, a
+  gate that refuses final approval for an unexpected delta, and per-test normalizers (the list is the repo's).
 
 ## Constraints, invariants and forbidden changes in requirements.json (issue 48)
 

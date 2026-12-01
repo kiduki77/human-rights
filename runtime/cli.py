@@ -685,7 +685,7 @@ def _print_base(r: Dict[str, Any]) -> int:
 
 
 def cmd_verify(ws: Workspace, args) -> int:
-    from runtime.verification import environments, evidence, runner
+    from runtime.verification import behaviour, environments, evidence, runner
 
     f = _feature(ws, args)
     _revalidate(f)
@@ -742,6 +742,7 @@ def cmd_verify(ws: Workspace, args) -> int:
                                 worktree_task=args.task if root_t != ws.root else None, max_parallel=parallel,
                                 rerun_base=args.rerun_base)
     failed = 0
+    tests_by_id = {t["id"]: t for t in plan.get("tests", [])}
     for r in runs:
         if r.get("phase") == "base":
             failed += _print_base(r)
@@ -760,6 +761,8 @@ def cmd_verify(ws: Workspace, args) -> int:
             line = line.replace("[PASS]", "[PASS, IN SUBSTITUTE]", 1)
         if r.get("note"):
             line += f"\n        {r['note']}"
+        if r.get("compare"):
+            line += "\n        " + behaviour.summary(r["compare"], tests_by_id.get(r["test_id"]))
         if _redaction_line(r, "the output and log"):
             line += "\n        " + _redaction_line(r, "the output and log")
         if r.get("failure"):

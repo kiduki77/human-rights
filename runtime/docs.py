@@ -457,6 +457,12 @@ def substitutes_block(feature: Feature) -> str:
     return environments.block(feature)
 
 
+def behaviour_block(feature: Feature) -> str:
+    from runtime.verification import behaviour
+
+    return behaviour.block(feature)
+
+
 def steps_block(feature: Feature) -> str:
     from runtime import review
     from runtime.verification import evidence
@@ -578,10 +584,10 @@ def render(feature: Feature) -> List[str]:
                         "decisions": decisions_block, "bounds": bounds_block, "features": features_block, "shared": shared_block,
                         "excluded": excluded_block, "steps": steps_block, "review": review_block,
                         "size": size_block, "test-changes": test_changes_block,
-                        "substitutes": substitutes_block},
+                        "substitutes": substitutes_block, "behaviour": behaviour_block},
         "verification.md": {"results": results_block, "status": status_block, "steps": steps_block,
                             "review": review_block, "size": size_block, "test-changes": test_changes_block,
-                            "substitutes": substitutes_block},
+                            "substitutes": substitutes_block, "behaviour": behaviour_block},
         "design.md": {"tasks": tasks_block, "impact": impact_block},
     }
     for fname, mapping in blocks.items():

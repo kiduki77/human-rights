@@ -44,6 +44,10 @@
 <!-- hr:substitutes:start -->
 <!-- hr:substitutes:end -->
 
+## 바뀐 동작 / 그대로인 동작
+<!-- hr:behaviour:start -->
+<!-- hr:behaviour:end -->
+
 ## 결정과 가정
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

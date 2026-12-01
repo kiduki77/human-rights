@@ -44,6 +44,10 @@ Not verified: [FILL: tests or environments that could not be run; 'none' if none
 <!-- hr:substitutes:start -->
 <!-- hr:substitutes:end -->
 
+## Changed behaviour / Preserved behaviour
+<!-- hr:behaviour:start -->
+<!-- hr:behaviour:end -->
+
 ## Decisions and assumptions
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

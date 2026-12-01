@@ -135,6 +135,22 @@ it passed. At L2 and L3, two fields on each `command` test deal with that.
   artifact) is not in the temporary worktree. A run that fails for that reason shows as an error. Read the
   log before you trust it.
 
+### Behaviour before and after (`compare_base`, `compare_expect`)
+
+For a `command` test whose output is the behaviour (an API or CLI response, a printed report), set
+`"compare_base": true`. `hr verify` then also runs it at the commit the feature started from, and the final
+documents show what the output and exit code were before and after, as "Changed behaviour" and "Preserved
+behaviour" ([integration](integration.md#behaviour-before-and-after)). It is how the human sees that existing
+behaviour stayed identical without reading code. Pick a few commands that exercise what must not change, and
+the ones that show what does change.
+
+- Say what you expect with `"compare_expect": "same"` or `"changed"`. A `regression` test expects `same`
+  without it. A delta the other way is marked unexpected for the human.
+- Only `command` tests are compared. Plan-check refuses `compare_base` on an agent or human test.
+- Output that changes on every run (a timestamp, an id) is replaced before comparing. If your command prints
+  another such part, ask the owner to add a regex under `verification.compare_normalize`, or make the command
+  stop printing it.
+
 ### What an integration test connects to (`real`, `replaced`)
 
 An integration or e2e test is a label, and a test with that label can replace the database, the network and
@@ -220,7 +236,7 @@ any others.
    unresolved interface conflict, an open blocking or safety question, (L2/L3) a task linked to no
    requirement, (L2/L3) no integration test, a
    human test without `human_reason`, (L2/L3) a `command` test without `test_files`, (L2/L3) `fail_first:
-   false` without a reason, an agent or human test whose steps lack `expect`, no `regression`
+   false` without a reason, `compare_base` on a test that is not a command test, an agent or human test whose steps lack `expect`, no `regression`
    scope and rationale, a task without `changes_flow`, or (L2/L3) no `impact` in `requirements.json`, an
    impact row without evidence, a `change` row without a task, a `check` row without a real test, or an
    `unrelated` row without a reason ([investigation](investigation.md#impact-other-places-that-use-it)), or

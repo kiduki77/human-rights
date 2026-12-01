@@ -20,6 +20,12 @@ A test names the environment it is meant for, from the list the owner sets in th
 <!-- hr:substitutes:start -->
 <!-- hr:substitutes:end -->
 
+## Changed behaviour / Preserved behaviour
+A script test can set `compare_base: true`. `hr verify` then also runs it at the commit the feature started from, and this block shows what its output and exit code were before and after. Parts that differ from run to run (timestamps, UUIDs, durations, localhost ports, memory addresses, the working directory) are replaced before comparing, and the block lists what was replaced. A change the plan did not expect is marked. Only script tests are compared, not agent steps or screenshots.
+
+<!-- hr:behaviour:start -->
+<!-- hr:behaviour:end -->
+
 ## Steps for agent and human tests
 Each step passes only if the stated result is observed. An agent attaches evidence per step.
 

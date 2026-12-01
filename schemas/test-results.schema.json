@@ -228,6 +228,84 @@
             ],
             "description": "the environment the test named when the run was recorded"
           },
+          "compare": {
+            "type": "object",
+            "description": "for a test with compare_base: the output and exit code of this run against the run at the starting commit",
+            "properties": {
+              "state": {
+                "enum": [
+                  "changed",
+                  "preserved",
+                  "unavailable"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "description": "with unavailable: why there was nothing to compare with"
+              },
+              "base_run": {
+                "type": "string"
+              },
+              "base_sha": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exit_before": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "exit_after": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "output_differs": {
+                "type": "boolean"
+              },
+              "added": {
+                "type": "integer"
+              },
+              "removed": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": "integer"
+              },
+              "before": {
+                "type": "string",
+                "description": "normalized output at the starting commit, under evidence/<TEST-ID>/"
+              },
+              "before_sha256": {
+                "type": "string"
+              },
+              "after": {
+                "type": "string",
+                "description": "normalized output of this run, under evidence/<TEST-ID>/"
+              },
+              "after_sha256": {
+                "type": "string"
+              },
+              "normalized": {
+                "type": "object",
+                "description": "how many parts each normalizer replaced, by name",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": true
+          },
           "redactions": {
             "type": "object",
             "description": "secrets redacted from what this run or report wrote, before it was saved. Present only when something was redacted",
@@ -356,6 +434,13 @@
             "type": "string"
           },
           "finished_at": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string",
+            "description": "the raw output of the run, kept next to its log for the behaviour comparison"
+          },
+          "output_sha256": {
             "type": "string"
           },
           "redactions": {

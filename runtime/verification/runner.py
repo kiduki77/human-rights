@@ -48,7 +48,7 @@ def _execute(job: Dict[str, Any], timeout: int) -> Dict[str, Any]:
 def run_jobs(feature: Feature, jobs: List[Dict[str, Any]], timeout: int, environment: str,
              max_retries: int, max_parallel: int = 1, rerun_base: bool = False) -> List[Dict[str, Any]]:
     from runtime.scheduler.dag import test_batches
-    from runtime.verification import failures as fail_mod, fidelity
+    from runtime.verification import behaviour, failures as fail_mod, fidelity
 
     root = feature.ws.root
     redact.for_feature(feature)
@@ -69,10 +69,13 @@ def run_jobs(feature: Feature, jobs: List[Dict[str, Any]], timeout: int, environ
                             "note": "run by a human, after every script and agent test passes: ask them to "
                                     "report the result in chat, then record it with record-manual --quote"})
     mode = feature.state().get("mode")
+    if any(behaviour.compares(j["test"]) for j in runnable):
+        behaviour.rules(feature.ws.config())
     for job in runnable:
-        if fidelity.requires_fail_first(job["test"], mode):
+        first = fidelity.requires_fail_first(job["test"], mode)
+        if first or behaviour.compares(job["test"]):
             base = fidelity.ensure_base(feature, job, timeout, environment, rerun_base)
-            if base:
+            if base and first:
                 out.append(dict(base, phase="base"))
     proxies = [dict(j["test"], _job=j) for j in runnable]
     for rnd in test_batches(proxies, max_parallel):
@@ -89,6 +92,8 @@ def run_jobs(feature: Feature, jobs: List[Dict[str, Any]], timeout: int, environ
 
 def _record_result(feature: Feature, res: Dict[str, Any], environment: str, max_retries: int,
                    concurrency: int, fail_mod) -> Dict[str, Any]:
+    from runtime.verification import behaviour
+
     root = feature.ws.root
     test = res["job"]["test"]
     fp, after = res["before"], res["after"]
@@ -125,6 +130,9 @@ def _record_result(feature: Feature, res: Dict[str, Any], environment: str, max_
         "finished_at": res["finished"],
     }
     redact.stamp_counts(run, counts)
+    if not changed and behaviour.compares(test):
+        run["compare"] = behaviour.compare(feature, test, redact.for_feature(feature).data(res["output"])[0], res["rc"],
+                                          Path(res["job"]["cwd"]))
     _record(feature, run)
     if changed:
         run["note"] = "the code under test changed while this ran; result discarded as error - re-run on a stable tree"
