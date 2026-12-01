@@ -486,6 +486,7 @@ class FinalSheetTest(unittest.TestCase):
         main = main_of(self.page())
         self.assertIn('<div class="cap">Approved design</div><blockquote>Approved on ', main)
         self.assertRegex(main, r"Approved on \d{4}-\d{2}-\d{2} by alice")
+        self.assertIn("intent approved, plan approved", main)
         self.assertNotIn("Approved design ·", main)
 
     def test_each_requirement_with_the_result_of_its_tests(self):

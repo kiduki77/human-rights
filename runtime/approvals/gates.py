@@ -39,13 +39,48 @@ def bundle_hash(artifacts: Dict[str, Optional[str]]) -> str:
     return sha256_bytes(canonical(artifacts))
 
 
+INTENT_ARTIFACTS = ("requirements.json", "test-plan.json")
+PLAN_ARTIFACTS = ("task-graph.json(plan)", "design.md")
+
+
+def intent_hash(artifacts: Dict[str, Optional[str]]) -> str:
+    return bundle_hash({k: artifacts.get(k) for k in INTENT_ARTIFACTS})
+
+
+def plan_hash(artifacts: Dict[str, Optional[str]]) -> str:
+    return bundle_hash({k: artifacts.get(k) for k in PLAN_ARTIFACTS})
+
+
+def plan_required(feature: Feature, st: Dict[str, Any]) -> bool:
+    """The plan part of the design gate is required unless the owner listed this mode in
+    `routing.intent_only_modes`. A safety or approval flag keeps both parts required."""
+    if any(g.get("sticky") for g in st.get("gate_reasons") or []):
+        return True
+    modes = (feature.ws.config().get("routing") or {}).get("intent_only_modes") or []
+    return st.get("mode") not in modes
+
+
 def design_status(feature: Feature, st: Dict[str, Any]) -> Dict[str, Any]:
+    """Validity of the design approval. A record keeps the hash of every artifact, so an approval written
+    before the split (one bundle) is read the same way: each part is valid while its artifacts match."""
     ap = st["approvals"].get("design")
     if not ap:
-        return {"valid": False, "changed": [], "approval": None}
+        return {"valid": False, "changed": [], "approval": None, "intent": None, "plan": None,
+                "plan_required": plan_required(feature, st)}
     cur = design_artifacts(feature)
-    changed = [k for k, v in cur.items() if ap["artifacts"].get(k) != v]
-    return {"valid": not changed, "changed": changed, "approval": ap}
+    needed = plan_required(feature, st)
+    changed_intent = [k for k in INTENT_ARTIFACTS if ap["artifacts"].get(k) != cur[k]]
+    changed_plan = [k for k in PLAN_ARTIFACTS if ap["artifacts"].get(k) != cur[k]]
+    changed = changed_intent + (changed_plan if needed else [])
+    return {"valid": not changed, "changed": changed, "approval": ap, "plan_required": needed,
+            "intent": not changed_intent, "plan": not changed_plan}
+
+
+def design_parts(ds: Dict[str, Any]) -> Optional[str]:
+    """Which parts of a valid design approval hold: `both`, `intent_only` (plan not required here) or None."""
+    if not ds.get("approval") or not ds.get("valid"):
+        return None
+    return "both" if ds.get("plan_required") else "intent_only"
 
 
 def final_status(feature: Feature, st: Dict[str, Any], fp: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -147,9 +182,13 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
         "requirements_revision": feature.requirements().get("revision"),
         "artifacts": arts,
         "bundle_hash": bundle_hash(arts),
+        "intent_hash": intent_hash(arts),
+        "plan_hash": plan_hash(arts),
+        "parts": ["intent", "plan"] if plan_required(feature, st) else ["intent"],
         "base_commit_sha": fp.get("commit_sha"),
     }
     ev = feature.emit("approval_granted", gate="design", approver=by, bundle_hash=record["bundle_hash"],
+                      intent_hash=record["intent_hash"], plan_hash=record["plan_hash"], parts=record["parts"],
                       actor=f"human:{by}", **({"deferred": True} if deferred else {}), **(proof or {}))
     record["event_hash"] = ev["hash"]
     st["approvals"]["design"] = record
