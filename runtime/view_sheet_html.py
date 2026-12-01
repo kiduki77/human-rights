@@ -46,6 +46,8 @@ def sub_html(S: Dict[str, str], sub: Dict[str, Any], mode: str) -> str:
     crit = (f"<span class=\"crit\" data-sub=\"{e(sub['criterion_k'])}\">{e(sub['criteria'])}</span>"
             f"<button type=\"button\" class=\"subact\" data-act=\"comment-at\" data-target=\"{e(sub['criterion_k'])}\" "
             f"aria-label=\"{e(S['js_comment_criterion'].format(id=sub['id']))}\">{e(S['act_comment'])}</button>")
+    if sub.get("connects"):
+        crit += f" <span class=\"muted conn\">{e(sub['connects'])}</span>"
     if mode == "final":
         word = f"<strong class=\"res res-{e(sub['result_class'] or 'none')}\">{e(_result_word(S, sub))}</strong>"
         note = _result_note(sub)

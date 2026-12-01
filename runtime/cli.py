@@ -1355,20 +1355,28 @@ def cmd_worktree(ws: Workspace, args) -> int:
 
 
 def cmd_metrics(ws: Workspace, args) -> int:
-    from runtime import metrics, sample
+    from runtime import metrics, redpill, sample
 
     if args.m_cmd == "record":
         f = _feature(ws, args)
         if args.kind not in metrics.MANUAL_KINDS:
             raise HRError(f"--kind must be one of {', '.join(metrics.MANUAL_KINDS)}")
         extra = {}
+        if args.category and args.category not in redpill.CATEGORIES:
+            raise HRError(f"--category must be one of {', '.join(redpill.CATEGORIES)}")
         if args.kind in metrics.VISIBILITY_KINDS:
             if args.visible_at_approval is None:
                 raise HRError(f"{args.kind} needs --visible-at-approval yes|no: ask the human whether the problem was "
                               "visible in what they were shown when they approved. Never guess the answer")
             extra["visible_at_approval"] = args.visible_at_approval
-        elif args.visible_at_approval is not None:
-            raise HRError(f"--visible-at-approval applies only to {' and '.join(metrics.VISIBILITY_KINDS)}")
+            if args.visible_at_approval == "yes" and not args.category:
+                raise HRError(f"a {args.kind} visible at approval needs --category: the kind of flaw it was, one of "
+                              f"{', '.join(redpill.CATEGORIES)}. It decides which kinds the red pill drills plant more "
+                              "often. Pick the nearest one from what the human described, and ask them if unsure")
+            if args.category:
+                extra["category"] = args.category
+        elif args.visible_at_approval is not None or args.category:
+            raise HRError(f"--visible-at-approval and --category apply only to {' and '.join(metrics.VISIBILITY_KINDS)}")
         f.emit("metric_recorded", kind=args.kind, value=args.value, note=args.note or "", actor=args.by or "agent", **extra)
         print(f"recorded {args.kind}={args.value:g}")
         return 0
@@ -1869,6 +1877,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--note")
     sp.add_argument("--by")
     sp.add_argument("--visible-at-approval", choices=("yes", "no"), help="escaped_defect and intent_mismatch: was the problem visible in what the human was shown at approval")
+    sp.add_argument("--category", help="escaped_defect and intent_mismatch: the kind of flaw, one of the red pill drill categories (required when visible at approval)")
     sp = add("templates", cmd_templates, "install / update / status of the repo's shared templates", feature=False)
     sp.add_argument("t_cmd", choices=("install", "update", "status"))
     sp.add_argument("--from", dest="source", help="template pack directory (default: the plugin's)")

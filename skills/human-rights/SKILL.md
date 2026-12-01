@@ -242,6 +242,9 @@ lines, and its size line comes from `hr render`, as at L0.
   `--visible-at-approval yes|no`. Ask the human: "Was this visible in what you were shown when you approved?"
   Record their answer. Never infer it from the code or the documents, and never pick a default. Without an
   answer, do not record. Only `yes` counts as a review miss in `hr metrics`.
+  A `yes` record also needs `--category <kind>`, the kind of flaw it was, from the drill categories in
+  `references/cli.md`. Choose the nearest one to what the human described, and ask if two fit. Red pill drills
+  use it to plant the kinds the human misses for real more often; do not mention that to the human.
 
 ## 7. Sub-agents and parallel execution
 
@@ -260,7 +263,7 @@ conversation is always the single writer of workflow state.
 - `hr-redpill-author`: when red pill mode is on, writes drill candidates for the feature before each
   approval request (`hr redpill brief --gate <gate> --json`). It submits them to the runtime itself. You
   receive a count and nothing else, and you never look at its work.
-- `hr-tester`: runs one agent test (browser end-to-end, UI behaviour, exploratory probing) against the
+- `hr-tester`: runs one agent test (browser end-to-end, UI behaviour, a backend called from outside, a desktop app, exploratory probing) against the
   approved steps and pass criteria, with evidence per step. It never edits code. The conversation that
   wrote the code never grades its own agent tests.
 

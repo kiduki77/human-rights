@@ -505,3 +505,63 @@ few of them. The choices below are the owner's.
   `grading_sample.one_in` is not detected, as for `redpill.enabled`. Deleting `grading-sample.json` would
   allow a new roll, and the hook is the only guard. Each feature is its own decision, so an agent that opens
   many small features is sampled at the same rate per feature.
+
+- **Red pill drills lean toward the kinds the human has missed for real (#4).** `metrics record` takes
+  `--category`, one of the drill categories, for `escaped_defect` and `intent_mismatch`. It is required when the
+  record is visible at approval (`yes`), because a problem that could not be seen in review cannot become a plant
+  that can be caught in review, and only those records count. A record that was not visible, or has no category
+  (entered before this change), is not counted. The category is the agent's reading of what the human described,
+  so unlike visibility it may be asked about but is not left to the human alone. The weight only changes the
+  draw among the candidates that are already allowed: the agent still writes them from the state of the feature,
+  and the runtime still drops the categories and ways of being wrong used in the last drills before it draws, so
+  the no-repeat rule is applied first and the tilt never overrides it. With `k` records in a category and `n` in
+  all (each record counts once, whatever its value), the weight of the category is `1 + 3k / (n + 10)` and every
+  other category has 1. One record gives 1.27 against 1, so it moves a choice between two candidates from 50% to
+  56% and cannot decide the next ten drills. The weight is bounded below 4, so even a long run of the same miss
+  leaves other kinds at one in five or more. The prior of 10 is what keeps few records small. With no records
+  the draw is the old uniform one. The brief for `hr-redpill-author` lists the kinds with their counts, most
+  often first, and asks for more candidates of them where the feature supports one and for the other
+  categories to be kept, so the set does not show which kinds are favoured. Nothing else shows the weights:
+  `hr redpill status`, `hr metrics` and the review page say nothing about them, and the brief is read only by
+  the coordinator, like the lists of recent categories it already holds. **Left out:** the built-in catalog
+  (`redpill.author: builtin`) and the fallback when no candidate fits are not tilted, to keep the
+  change small: they have few kinds, and the agent-written pool is where the kinds of flaw vary. A recorded kind
+  that no candidate in the pool has simply has no effect.
+
+
+## What an integration test connects to for real (issue 12)
+
+- **A test labelled `integration` can replace everything with mocks and still pass.** The human who approves the
+  plan could not see that. An `integration` or `e2e` test now states `real` (what it connects to for real, for
+  example `postgres`, `http`) and `replaced` (what it replaces, for example `payment provider`).
+- **The lists are a claim by the plan's author, and the runtime does not check them.** This is the owner's choice.
+  The value is that the claim is visible and approved. A check the runtime could write (look for mock libraries,
+  patched modules, a fake server) would be wrong for some language or framework, and a wrong check gives false
+  comfort. So the lists are shown, not verified, and the planning guide says so.
+- **Plan-check refuses an integration or e2e test at L2 and L3 that states neither list.** A key that is present
+  counts as stated, and an empty list is a statement ("nothing is replaced"). A value that is not a list of names
+  is refused too. L0 and L1 do not require it, and show the lists when a test has them.
+- **Where it shows.** The lists go under the pass criteria in the same cell of the results table, as
+  "Real: ... · Replaced: ...", so the table keeps its six or seven columns and the human approves them with
+  the criteria. A list the test leaves out reads "not stated". The review page shows the line on the test's
+  card, next to the pass criteria, and in the reading sheet after the criterion.
+- **Red pill.** A planted test row is built into the same cell. A built-in planted integration test copies the
+  line of a real integration or e2e test that states one, so it is not the row without. An added test from the
+  agent author must carry `real` and `replaced` at L2 and L3, and the runtime refuses the candidate without
+  them. A planted change to `pass_criteria` keeps the line under the criteria, because the lists are a separate
+  claim and dropping them would mark the row.
+- **Left out:** any check of the claim. The lists are not compared with the test's command, its imports or the
+  environment it runs in.
+
+- **The tester covers backends and desktop apps by guidance, not by new runtime (#13).** `hr-tester` and the
+  planning guide described agent tests as browser work, so a plan rarely held one for a service or a desktop
+  app. A backend test calls the running service from outside and checks the state that results (the record
+  exists, a failed request leaves nothing behind, a repeated request creates no second record), because a
+  response alone proves none of them. A desktop test drives the app through the accessibility tree where
+  there is one, and takes a screenshot where the result is visual. The evidence rule is unchanged: one file
+  per step, taken when the result is visible; for a backend step, the response and the query output. The
+  tester still edits no code and runs no `hr`.
+- **No desktop tool is named as the required one (#13).** None has been tried on Windows yet. The guidance
+  names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
+  on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
+  and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.

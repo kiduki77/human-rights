@@ -259,7 +259,10 @@ approval request, while red pill mode is on:
    diff and the recorded test runs), writes candidates that are wrong for this feature specifically (an
    assumption nobody made, a decision contradicted, a check left out, a test that passes while the
    requirement is broken), at all three difficulties, avoiding the kinds of flaw and the ways of being
-   wrong used in recent drills, and submits them with `hr redpill seed`.
+   wrong used in recent drills, and submits them with `hr redpill seed`. When the human has reported
+   defects or intent mismatches that were visible at approval (`hr metrics record --category`), the brief also
+   lists those kinds and the runtime draws them a little more often. It is a tilt, and the no-repeat rule
+   applies first.
 3. It replies with a count. **Don't read its transcript, its temporary file, or the pool file**, and don't
    ask it what it wrote. A hook denies reading the drill files.
 

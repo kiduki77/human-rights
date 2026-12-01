@@ -291,7 +291,7 @@ plan you approve. Changing any of it later invalidates the approval.
 | Run by | For | Evidence |
 |---|---|---|
 | **script** | anything a command can decide | exit code + log, bound to the commit |
-| **agent** (`hr-tester`) | browser end-to-end, UI states, exploratory probing | a result and an evidence file for every approved step; a separate agent from the one that wrote the code |
+| **agent** (`hr-tester`) | browser end-to-end, UI states, a running backend (the state it leaves, not only the response), a desktop app, exploratory probing | a result and an evidence file for every approved step; a separate agent from the one that wrote the code |
 | **human** | what a machine cannot do, with the reason stated | your report in chat, asked for only after every machine test passes |
 
 - Every step of an agent or human test states the result that must be observed. "As expected" doesn't pass plan-check.
@@ -534,6 +534,13 @@ the approval, could not have been seen, and no drill can lower that count. So bo
 `--visible-at-approval yes|no`, and the agent asks the human for the answer every time. `hr metrics` reports
 yes, no and unknown separately. Only yes counts as a review miss, and records entered before this option
 existed show as unknown.
+
+A record that was visible at approval also takes `--category`, the kind of flaw it was, one of the red pill
+drill categories (`wrong_thing_measured`, `silent_exclusion`, `safeguard_removed`, and so on). Red pill drills
+then plant the kinds the human has missed for real a little more often. It is a tilt: one record changes the odds
+only slightly, the weight never goes above four times that of a kind never missed, and the rule that the same
+kind or way of being wrong is not planted twice in a row still comes first. The plant is still written from the
+state of the feature. Records that were not visible at approval do not count.
 
 ## Reference
 
