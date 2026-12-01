@@ -54,6 +54,11 @@ class PatternTest(unittest.TestCase):
             got, counts = self.red.text(text)
             self.assertEqual((got, counts), (want, {kind: 1}), text)
 
+    def test_redacting_text_again_finds_nothing_more(self):
+        for text in SECRETS:
+            once, _ = self.red.text(text)
+            self.assertEqual(self.red.text(once), (once, {}), text)
+
     def test_a_long_hex_commit_sha_and_other_normal_output_are_left_alone(self):
         for text in NORMAL:
             self.assertEqual(self.red.text(text), (text, {}), text)
@@ -248,7 +253,9 @@ class TesterTest(AgentBase):
         body = {"by": "hr-tester", "steps": [
             {"status": "passed", "observed": "saw 200 with API_KEY=abcdef123456", "evidence": f"{self.rel(ev)}/step-1.txt"},
             {"status": "passed", "observed": "the hint shows", "evidence": f"{self.rel(ev)}/step-2.png"}],
-            "findings": ["login prints password=hunter2xx to the console"]}
+            "findings": [{"what": "login prints password=hunter2xx to the console",
+                          "observed": "the console shows the line after login",
+                          "evidence": f"{self.rel(ev)}/step-1.txt"}]}
         (ev / "report.json").write_text(json.dumps(body), encoding="utf-8")
         return ev
 
@@ -295,7 +302,8 @@ class TesterTest(AgentBase):
 class ReviewTest(AgentBase):
     def test_a_finding_of_the_code_review_is_redacted_with_its_report(self):
         code, out = code_review(self.r, [{"kind": "unused", "file": "src/task-001.py", "lines": "1-1",
-                                          "what": "prints password=hunter2xx"}])
+                                          "what": "prints password=hunter2xx",
+                                          "searched": {"symbol": "task_001", "scope": "src/"}}])
         self.assertEqual(code, 0, out)
         self.assertIn("redacted 1 secret(s) from the report", out)
         data = json.loads((self.fdir / ".internal" / "findings.json").read_text(encoding="utf-8"))
