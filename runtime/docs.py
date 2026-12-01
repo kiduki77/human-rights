@@ -238,6 +238,14 @@ def impact_block(feature: Feature) -> str:
                          f"{value(lang, 'relation', c.get('relation', '-'))} | {_cell(covered)} | {_cell(c.get('evidence'))} |")
     else:
         lines.append(t(lang, "impact_none"))
+    from runtime import probe
+
+    found = feature.state().get("impact_scan")
+    wanted = probe.items(found) if found else []
+    if wanted:
+        shown = ", ".join(t(lang, "impact_scan_" + w["kind"], id=w.get("invariant", ""), **{k: w.get(k, "") for k in ("path", "count", "commits")})
+                          for w in wanted)
+        lines += ["", t(lang, "impact_scan", items=shown)]
     again = feature.state().get("impact_recheck")
     if again:
         current = again.get("code_tree") == fingerprint(feature.ws.root).get("code_tree")

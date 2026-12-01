@@ -139,6 +139,11 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    by. A place that shows, computes, stores or sends the same thing is affected even when it never calls the
    code you will edit, so a reference search does not find it. What you find is part of the `scope` and
    `dependency` evidence. See [routing](references/routing.md#other-places-that-use-the-same-thing).
+   **Let the runtime look first.** `hr classify --probe --paths <the files you expect to touch>` lists, with
+   no model, the files that usually change together with them, the floor and policy rules they hit, the
+   surfaces an invariant links to and any sensitive paths. At L2 and L3 each co-changed file and each linked
+   surface must get a row in the impact table. See
+   [routing](references/routing.md#the-pre-probe-what-the-runtime-finds-without-a-model).
 3. **Classify.** Score the six axes 0-3, each with its basis, whether you confirmed it, and your
    confidence. Criteria are in [routing](references/routing.md). Add flags for physical safety, vehicle
    command, auth, secrets, destructive migration, or irreversible external actions.

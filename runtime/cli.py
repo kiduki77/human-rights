@@ -193,6 +193,13 @@ def cmd_classify(ws: Workspace, args) -> int:
         declared = list((st.get("routing") or {}).get("declared_paths") or [])
     else:
         declared = [x.strip() for x in args.paths.split(",") if x.strip()]
+    if args.probe:
+        if args.axes:
+            raise HRError("--probe only reports what the runtime finds; it does not classify. Run it first, then "
+                          "`hr classify --axes ...`")
+        return _probe_scan(ws, f, st, declared)
+    if not args.axes:
+        raise HRError("--axes is required (or --probe, to see what the runtime finds before you score)")
     tampered = floor.problem(ws, st, history=True) or policy.problem(ws, st, history=True)
     if tampered:
         raise GateError(tampered)
@@ -228,6 +235,52 @@ def cmd_classify(ws: Workspace, args) -> int:
               "`--consumers`)")
     _print_size(st)
     _print_intent(ws, declared, [args.concept] if args.concept else [], quiet=True)
+    return 0
+
+
+def _print_scan(found: Dict[str, Any]) -> None:
+    from runtime import probe
+
+    h, cfg = found["history"], found["settings"]
+    print(f"paths: {', '.join(found['paths']) or 'none (pass --paths)'}")
+    print(f"co-changed files (last {cfg['lookback_commits']} commits: {h['commits']} read, {h['bulk']} bulk and "
+          f"{h['renames']} rename-only skipped, {h['with_target']} touched these paths; needs {cfg['min_cochanges']}+ "
+          f"times and {round(cfg['min_rate'] * 100)}%+):")
+    for c in found["cochange"]:
+        print(f"  - {probe.describe({'kind': 'cochange', **c})}")
+    if not found["cochange"]:
+        print("  none")
+    print("linked invariant surfaces:")
+    for inv in found["invariants"]:
+        print(f"  - {inv['id']}: {inv['text']}")
+        for s in inv["surfaces"]:
+            print(f"      also on `{s}`")
+        if not inv["surfaces"]:
+            print("      no other surface")
+    if not found["invariants"]:
+        print("  none")
+    for r in found["policy"]:
+        print(f"policy: `{r['pattern']}` ({r.get('source') or 'floor'}) -> {r['level']}: {', '.join(r['paths'])}")
+    for s in found["sensitive"]:
+        print(f"sensitive ({s['kind']}): {s['path']}")
+    for e in found["errors"]:
+        print(f"could not read: {e}")
+    wanted = probe.items(found)
+    if wanted:
+        print(f"at L2 and L3 each of these {len(wanted)} needs a row in `impact.consumers` "
+              "(change, check or unrelated with a reason)")
+
+
+def _probe_scan(ws: Workspace, f: Feature, st: Dict[str, Any], declared: List[str]) -> int:
+    from runtime import probe
+    from runtime.routing import floor, policy
+
+    tampered = floor.problem(ws, st) or policy.problem(ws, st)
+    if tampered:
+        raise GateError(tampered)
+    found = probe.scan(ws, st, declared)
+    probe.record(f, found)
+    _print_scan(found)
     return 0
 
 
@@ -568,7 +621,10 @@ def cmd_plan_check(ws: Workspace, args) -> int:
 
     f = _feature(ws, args)
     st = f.state()
-    res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
+    from runtime import probe
+
+    res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f),
+                     probe.required(f, st))
     from runtime import oracle
 
     o_hard, o_warn = oracle.plan_problems(f)
@@ -1252,10 +1308,18 @@ def _probe(args, old: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 
 
 def cmd_impact(ws: Workspace, args) -> int:
-    from runtime import docs
+    from runtime import docs, probe
 
     f = _feature(ws, args)
     st = f.state()
+    declared = list((st.get("routing") or {}).get("declared_paths") or [])
+    if args.scan and args.recheck:
+        raise HRError("--scan and --recheck are two commands: scan first, then record the second search")
+    if args.scan:
+        found = probe.scan(ws, st, declared)
+        probe.record(f, found)
+        _print_scan(found)
+        return 0
     if not args.recheck:
         print(docs.impact_block(f))
         return 0
@@ -1265,6 +1329,14 @@ def cmd_impact(ws: Workspace, args) -> int:
     fp = fingerprint(ws.root)
     if fp.get("dirty") and st.get("mode") in ("L2", "L3"):
         raise GateError("commit first: the second search is recorded for one version of the code")
+    found = probe.scan(ws, st, declared)
+    probe.record(f, found)
+    st = f.state()
+    left = probe.problems(probe.required(f, st), (f.requirements().get("impact") or {}).get("consumers"))
+    if left:
+        raise GateError("the second search is not recorded: the runtime found places the impact table does not "
+                        "answer, in the code as it is now:" + "".join(f"\n  - {x}" for x in left)
+                        + "\nAdd each to requirements.json (a plan change), then run this again")
     st["impact_recheck"] = {"at": now(), "commit_sha": fp.get("commit_sha"), "code_tree": fp.get("code_tree"),
                             "searched": terms, "note": args.note or ""}
     f.save_state(st)
@@ -1412,10 +1484,11 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
-        from runtime import oracle
+        from runtime import oracle, probe
 
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
+                                                       environments.of(f), probe.required(f, st))["hard_fail"]
+                     + oracle.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -2263,8 +2336,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("title")
     sp.add_argument("--slug")
     sp.add_argument("--request")
-    sp = add("classify", cmd_classify, "Adaptive Router (re)classification")
-    sp.add_argument("--axes", required=True, help="JSON, @file, or - (stdin)")
+    sp = add("classify", cmd_classify, "Adaptive Router (re)classification; --probe first lists what the runtime finds without a model")
+    sp.add_argument("--axes", help="JSON, @file, or - (stdin)")
+    sp.add_argument("--probe", action="store_true", help="no classification: list co-changed files, floor and policy hits, "
+                                                       "linked invariant surfaces and sensitive paths for --paths")
     sp.add_argument("--flags", help="physical_safety,vehicle_command,auth,secrets,destructive_migration,irreversible_external")
     sp.add_argument("--paths", help="comma-separated files or globs this change is expected to touch (checked against "
                                     "the owner's floor; omitted keeps the paths from the last classification)")
@@ -2398,6 +2473,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--note")
     sp = add("impact", cmd_impact, "other places that use what this change touches; --recheck records the search after the code is written")
     sp.add_argument("--recheck", action="store_true")
+    sp.add_argument("--scan", action="store_true", help="record the deterministic candidates (co-changed files, linked "
+                                                      "invariant surfaces) for the paths this change touches")
     sp.add_argument("--searched", help="comma-separated names searched for")
     sp.add_argument("--note")
     sp = add("review-brief", cmd_review_brief, "work order for hr-code-reviewer: review the written code before final approval (L2, L3)")

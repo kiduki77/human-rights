@@ -39,6 +39,12 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `routing_history.rework_rounds` | `3` | Rework rounds in the window that raise `risk` by 1 |
 | `routing_history.clean_streak` | `10` | Completed features in a row with no incident and no rework before `hr metrics --by-path` suggests the owner consider relaxing the gate policy. It never relaxes anything |
 | `routing_history.clean_coverage` | `0.8` | Verification coverage each of those features needs. A value that is not a number at least 1 (0 for the coverage) falls back to the default |
+| `impact_probe.lookback_commits` | `200` | How many of the latest non-merge commits the pre-probe (`hr classify --probe`, `hr impact --scan`) reads for files changed together (see [routing](routing.md#the-pre-probe-what-the-runtime-finds-without-a-model)) |
+| `impact_probe.min_cochanges` | `3` | Commits that must touch a candidate and the target paths together |
+| `impact_probe.min_rate` | `0.3` | Share of the commits that touched the target paths in which the candidate changed too. A number from just above 0 up to 1 |
+| `impact_probe.max_files_per_commit` | `50` | A commit that touches more files than this (bulk formatting, mass renames) is skipped |
+| `impact_probe.ignore` | `[]` | More globs left out of the scan, besides the built-in lockfiles and generated files (`*.lock`, `package-lock.json`, `*.min.js`, `dist/**`, ...). A glob with no `/` matches a file name anywhere |
+| `impact_probe.sensitive` | `[]` | More globs the pre-probe reports as sensitive paths, besides its built-in patterns (authentication, secrets, payment, migrations, cryptography) |
 | `docs.language` | `en` | Language of everything humans read under `.human-rights/`: templates (`templates/<lang>/`), rendered tables, red pill plants. `en` or `ko`. The structural checks are language-agnostic |
 | `docs.l0_summary_max_lines` | `15` | Length budget for an L0 `overview.md` |
 | `docs.overview_max_lines` | `120` | Length budget for an L2/L3 `overview.md` |

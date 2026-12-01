@@ -85,6 +85,14 @@ routing_history:
   clean_streak: 10
   clean_coverage: 0.8
 
+impact_probe:
+  lookback_commits: 200
+  min_cochanges: 3
+  min_rate: 0.3
+  max_files_per_commit: 50
+  ignore: []
+  sensitive: []
+
 docs:
   language: en
   l0_summary_max_lines: 15
