@@ -646,3 +646,41 @@ few of them. The choices below are the owner's.
   names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
+
+
+## Constraints, invariants and forbidden changes in requirements.json (issue 48)
+
+- **What was missing.** `requirements.json` had no place for a measurable bound, a behaviour that must stay true
+  across components, or a prohibited change. `elicitation.md` asked for forbidden behaviour in prose, so plan
+  check could not ask whether a test stands behind it. There are now three lists: `constraints` (`CON-NNN`, with
+  a `target` value or range), `invariants` (`INV-NNN`) and `forbidden` (`FOR-NNN`). An item has `id`, `text`,
+  `tests` and an optional `clarified_from`: how a vague request was read into this item.
+- **Default chosen for now (open question in the issue): when the lists are required.** They are optional at L2
+  and required at L3. At L3 a list that is missing or empty needs `<list>_none_reason` (`constraints_none_reason`,
+  `invariants_none_reason`, `forbidden_none_reason`), so "none" is a statement the human reads, not an omission.
+  L0 and L1 are not checked.
+- **Plan check.** At L2 and L3 every item that is present needs at least one test in its `tests` that exists and
+  is not `static`, the same rule as a `check` row of `impact`. An unknown test id is refused, and so is a constraint
+  without a `target`. The link is written on the item, not on the test, so a test does not have to be edited to
+  join an item, and an item cannot be satisfied by a test that never heard of it. A test attached to an item is not
+  thereby required to name a requirement.
+- **Default chosen for now (open question in the issue): where it shows.** `hr render` fills a
+  `<!-- hr:bounds -->` block in `overview.md`, in a section right after "What changes and why": one table of kind,
+  what must hold, target, and the tests that check it, then one line per empty list with its reason. The review
+  page lists the items in the first section, with the scope ("what is built and what is not"), one row each, with
+  the tests as sub-rows like a requirement, and a gap line when none is a real test. They also take part in the
+  comments of a second review round. The block is not in the required blocks of `hr doc-check`, so a feature
+  whose `overview.md` predates it still passes.
+- **Red pill does not plant into the bounds block.** A planted row there would have to read like a real
+  constraint, and the agent that writes plants does not know what the code must keep, so it would be the row
+  that stands out, or a false claim the human might approve. The table is not in `GATE_BLOCKS`, so nothing is
+  planted into it. The other direction holds too: no planted row in the results, tasks, steps or decisions tables
+  names a `CON`, `INV` or `FOR` id, and those tables do not show them either, so a real row never carries a
+  reference a plant lacks. The review page reads the items from `requirements.json`, like the scope, and a
+  planted test is never listed under one. A removal drill is the one case that goes the other way: the items name
+  real tests, so the block and the page leave out the test the drill removed from the results table (`removed_id`),
+  as nothing shown may name a row the table lacks. An item left with no shown test reads "-", and the page does not
+  call it a gap, because the gap is judged from the plan files.
+- **Left out.** Nothing checks that the test really exercises the item, only that one is named and is not a
+  static check, as for requirements. `hr task` does not link tasks to items. The design gate is not touched; the
+  new check is in `check_plan`, which the gate already runs.

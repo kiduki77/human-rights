@@ -1235,6 +1235,12 @@ def inject(feature: Feature, fname: str, block: str, text: str) -> str:
     return "\n".join(lines)
 
 
+def removed_id(feature: Feature) -> Optional[str]:
+    """The ID of the row a removal drill left out of the shown tables, or None. No shown text may name it."""
+    act = load(feature).get("active")
+    return act["id"] if act and act.get("op") == "remove" else None
+
+
 def planted_id(feature: Feature) -> Optional[str]:
     act = load(feature).get("active")
     return act["id"] if act else None

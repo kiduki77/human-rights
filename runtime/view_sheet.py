@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from runtime import docs, redpill, review_rounds
 from runtime.i18n import value
+from runtime.verification.plan_check import BOUNDS, bound_items
 
 RECHECK = 3
 ID_ONLY = re.compile(r"[A-Za-z]+-\d+")
@@ -72,6 +73,12 @@ def extend_model(feature: Any, m: Dict[str, Any], st: Dict[str, Any], lang: str)
                      "relation": c.get("relation"), "relation_label": value(lang, "relation", str(c.get("relation", "-"))),
                      "covered": covered})
     m["impact"] = rows
+    plan = {x.get("id"): x for x in feature.test_plan().get("tests", [])}
+    m["bounds"] = [{"id": str(x.get("id", "")), "kind": key, "text": str(x.get("text", "")),
+                    "target": str(x.get("target") or ""), "clarified": str(x.get("clarified_from") or ""),
+                    "tests": [i for i in x.get("tests") or [] if isinstance(i, str)],
+                    "checked": any(plan.get(i, {}).get("type") not in (None, "static") for i in x.get("tests") or [])}
+                   for key, _, _ in BOUNDS for x in bound_items(req, key)]
     m["introduces"] = _introduces(feature)
     m["not_verified"] = _not_verified(feature)
     ap = (st.get("approvals") or {}).get("design") or {}
@@ -157,11 +164,26 @@ def design_sections(sh: Sheet) -> List[Dict[str, Any]]:
     m, S = sh.m, sh.S
     out: List[Dict[str, Any]] = []
     # 1 what is built and what is not
+    scope_rows: List[Dict[str, Any]] = []
     if m["scope"]["in"] or m["scope"]["out"]:
         k = sh.key("SCOPE-1")
         row = _row(sh, k, "SCOPE-1", "", kind="scope", title=S["sec_scope"])
         row["in"], row["out"] = m["scope"]["in"], m["scope"]["out"]
-        out.append(_section(1, "scope", S["sec_scope"], S["hint_scope"], [row]))
+        scope_rows.append(row)
+    # constraints, invariants and forbidden changes sit with the scope, each with the tests that check it
+    by_test = {x["id"]: x for x in m.get("tests", [])}
+    for b in m.get("bounds", []):
+        subs = [_test_sub(sh, by_test[i]) for i in b["tests"] if i in by_test]
+        extra = []
+        for sb in subs:
+            extra += [sb["k"], sb["criterion_k"]] + [s["k"] for s in sb["steps"]]
+        gap = None if b["checked"] else S["no_test_bound"]
+        meta = _meta(f"{S['fld_target']}: {b['target']}" if b["target"] else "",
+                     f"{S['fld_clarified']}: {b['clarified']}" if b["clarified"] else "")
+        scope_rows.append(_row(sh, sh.key(b["id"]), b["id"], b["text"], meta, subs=subs, gap=gap, state_gap=bool(gap),
+                               extra_targets=extra, tag=b["kind"]))
+    if scope_rows:
+        out.append(_section(1, "scope", S["sec_scope"], S["hint_scope"], scope_rows))
     # 2 what the agent decided
     rows: List[Dict[str, Any]] = []
     folded: List[Dict[str, Any]] = []

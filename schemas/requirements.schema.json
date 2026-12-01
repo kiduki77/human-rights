@@ -190,6 +190,118 @@
         ]
       }
     },
+    "constraints": {
+      "description": "measurable bounds; optional at L2, required at L3 (or say why there are none)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^CON-\\d+"
+          },
+          "text": {
+            "type": "string",
+            "description": "a measurable bound: a dimension, latency, resource limit or reused design token"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ids of the tests that would fail if this broke; at L2 and L3 at least one is not a static check"
+          },
+          "clarified_from": {
+            "type": "string",
+            "description": "the words of the request this was clarified from, and how"
+          },
+          "target": {
+            "type": "string",
+            "description": "the value or range it must stay within; required at L2 and L3"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "text"
+        ]
+      }
+    },
+    "constraints_none_reason": {
+      "type": "string"
+    },
+    "invariants": {
+      "description": "behaviours that must stay true before and after; optional at L2, required at L3 (or say why there are none)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^INV-\\d+"
+          },
+          "text": {
+            "type": "string",
+            "description": "something that stays true across components before and after the change"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ids of the tests that would fail if this broke; at L2 and L3 at least one is not a static check"
+          },
+          "clarified_from": {
+            "type": "string",
+            "description": "the words of the request this was clarified from, and how"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "text"
+        ]
+      }
+    },
+    "invariants_none_reason": {
+      "type": "string"
+    },
+    "forbidden": {
+      "description": "prohibited changes and side effects; optional at L2, required at L3 (or say why there are none)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^FOR-\\d+"
+          },
+          "text": {
+            "type": "string",
+            "description": "a prohibited change or side effect, or an explicit non-goal"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ids of the tests that would fail if this broke; at L2 and L3 at least one is not a static check"
+          },
+          "clarified_from": {
+            "type": "string",
+            "description": "the words of the request this was clarified from, and how"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "text"
+        ]
+      }
+    },
+    "forbidden_none_reason": {
+      "type": "string"
+    },
     "impact": {
       "type": "object",
       "description": "other places that use what this change touches; required for L2 and L3",

@@ -8,6 +8,8 @@ TEST_TYPES = ("unit", "component", "contract", "integration", "e2e", "regression
               "manual", "static")
 REGRESSION_SCOPES = ("targeted", "full")
 RELATIONS = ("change", "check", "unrelated")
+# (key in requirements.json, id prefix, name used in messages). The three lists of what must stay true.
+BOUNDS = (("constraints", "CON", "constraint"), ("invariants", "INV", "invariant"), ("forbidden", "FOR", "forbidden item"))
 
 
 def _find_cycle(tasks: Dict[str, Dict[str, Any]]) -> List[str]:
@@ -91,6 +93,7 @@ def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any],
         hard += envs.plan_problems(tests, environments)
     if strict:
         hard += impact_problems(req, tasks, tests)
+        hard += bound_item_problems(req, tests, mode)
 
     req_ids = {r.get("id") for r in reqs}
     for tid, t in tasks.items():
@@ -225,6 +228,55 @@ def impact_problems(req: Dict[str, Any], tasks: Dict[str, Dict[str, Any]], tests
                             "it broke (`tests`; a static check does not count)")
         elif not str(c.get("reason") or "").strip():
             hard.append(f"impact {cid}: say why it is not affected (`reason`)")
+    return hard
+
+
+def bound_items(req: Dict[str, Any], key: str) -> List[Dict[str, Any]]:
+    """The objects in one of the lists of constraints, invariants or forbidden items. Anything else is left out."""
+    v = req.get(key)
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def bound_item_problems(req: Dict[str, Any], tests: Dict[str, Dict[str, Any]], mode: str) -> List[str]:
+    """At L2 and L3 each constraint, invariant and forbidden item that is written names a test that would fail if
+    it broke. At L3 each of the three lists is also present, or says why it is empty."""
+    hard: List[str] = []
+    seen: Set[str] = set()
+    for key, prefix, noun in BOUNDS:
+        v = req.get(key)
+        if v is not None and not isinstance(v, list):
+            hard.append(f"requirements.json: `{key}` must be a list")
+            continue
+        items = v or []
+        if mode == "L3" and not items and not str(req.get(key + "_none_reason") or "").strip():
+            hard.append(f"L3: requirements.json needs `{key}`: the {noun}s of this change, or `{key}_none_reason` "
+                        f"saying why it has none. The human approves the list, so an empty one needs a reason")
+        for i, x in enumerate(items, 1):
+            if not isinstance(x, dict):
+                hard.append(f"{noun} {i} must be an object")
+                continue
+            xid = str(x.get("id") or "").strip()
+            name = xid or f"{noun} {i}"
+            if not xid:
+                hard.append(f"{name}: needs an `id`")
+            elif xid in seen:
+                hard.append(f"{name}: duplicate id")
+            elif not re.match(rf"^{prefix}-\d+", xid):
+                hard.append(f"{name}: a {noun} id looks like {prefix}-001")
+            seen.add(xid)
+            if not str(x.get("text") or "").strip():
+                hard.append(f"{name}: needs `text`: what must hold, or what must not happen")
+            if key == "constraints" and not str(x.get("target") or "").strip():
+                hard.append(f"{name}: a constraint needs a `target`: the value or range it must stay within")
+            if x.get("clarified_from") is not None and not isinstance(x.get("clarified_from"), str):
+                hard.append(f"{name}: `clarified_from` must be text: the request it was clarified from")
+            ids = x.get("tests") if x.get("tests") is not None else []
+            if not isinstance(ids, list) or not all(isinstance(t, str) for t in ids):
+                hard.append(f"{name}: `tests` must be a list of test ids")
+                continue
+            hard += [f"{name}: references unknown test {t}" for t in ids if t not in tests]
+            if not [t for t in ids if t in tests and tests[t].get("type") != "static"]:
+                hard.append(f"{name}: name a test that would fail if this broke (`tests`; a static check does not count)")
     return hard
 
 

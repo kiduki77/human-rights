@@ -12,7 +12,8 @@ check what the code can already tell you.
    policy, or the acceptance criteria?" If not, drop it or turn it into a default.
 4. Ask **3-5 key questions** at a time. Give each one options, a recommended default, and one line on what
    the choice changes. If the host has a question UI (for example `AskUserQuestion` in Claude Code), use it.
-5. Record each answer in `requirements.json` `decisions` (`decided_by: "user"`) and set the question to
+5. Write what the request asks to keep, bound or avoid into the three lists below, not into prose. Record each
+   answer in `requirements.json` `decisions` (`decided_by: "user"`) and set the question to
    `status: "answered"`. Ask follow-ups only about issues the answers raised.
 6. End every round with three groups: `confirmed decisions / proposed defaults / still open`.
 
@@ -40,6 +41,19 @@ Proposed defaults: keep the existing MAVLink library; show a toast when a 5th ve
 - Give every `must` requirement verifiable acceptance criteria (`acceptance`). "Works well" is not a
   criterion. Take quantitative thresholds (counts, latency, time) only from the user's answers or from a
   design decision with stated evidence.
+- Write down what must hold, with a test behind each item, in `requirements.json`:
+  - `constraints` (`CON-001`): a measurable bound, such as a dimension, a latency, a resource limit or a reused
+    design token. Each has a `target`, the value or range it must stay within. Take it from the user's answer or
+    from the code, not from a guess.
+  - `invariants` (`INV-001`): something that stays true across components before and after the change, for
+    example that waypoint numbers match on the map, the altitude chart and the mission list.
+  - `forbidden` (`FOR-001`): a prohibited change or side effect, or an explicit non-goal, for example "do not
+    resize the map area" or "do not alter existing flight command payloads". Forbidden behaviour you extracted in
+    step 1 goes here.
+  - Each item has `id`, `text`, `tests` (ids of the tests that would fail if it broke) and, when a vague request
+    became this item, `clarified_from`: the words of the request and how you read them.
+  - The lists are optional at L2 and required at L3. At L3 a list with no items says why in
+    `constraints_none_reason`, `invariants_none_reason` or `forbidden_none_reason`; the human reads the reason.
 - Bump `revision` on every change. Changing it after design approval invalidates the approval; that is
   intended.
 - `requirements.md` is the readable form of this JSON. Note the same revision in it.
@@ -52,6 +66,8 @@ Move on to `investigating` / `planning` only when all of these hold:
 - [ ] The normal, failure and edge-case behaviours that matter for this feature are defined.
 - [ ] Questions and conflicts with major design impact are resolved.
 - [ ] Every must requirement has verifiable acceptance criteria.
+- [ ] (L3) Constraints, invariants and forbidden changes are listed, each with a target where it is a constraint,
+  or the list says why it is empty.
 - [ ] Remaining assumptions are low-risk, recorded in `assumptions`, and visible to the user.
 - [ ] Core safety-related policies are settled by user decision. Otherwise, **do not implement**.
 

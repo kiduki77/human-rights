@@ -47,8 +47,12 @@ and how often the reviewer has to ask again, not by how thorough they look.
   to the task's purpose. At L0 and L1 it is one line in the completion summary. A number is a pointer to where
   to look, not a verdict. A template without the block still renders, and `hr doc-check` does not require it.
   Details: [config](config.md#size-of-the-change-size).
+- **What must stay true is shown, not typed.** The `<!-- hr:bounds -->` block of `overview.md`, near the top,
+  lists the `constraints`, `invariants` and `forbidden` items of `requirements.json`, each with its kind, target
+  and the tests that check it, and for an empty list the reason. Red pill does not plant into it. A template
+  without the block still renders, and `hr doc-check` does not require it.
 - Never type result, step, or decision tables by hand. Keep the `<!-- hr:status -->`, `<!-- hr:focus -->`,
-  `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
+  `<!-- hr:bounds -->`, `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
   templates and run `hr render`. The results table shows, per test, who runs it, its pass criteria, and its estimated time.
 - Write in `docs.language` (config), or in the user's language if they ask. Keep IDs, commands and markers as is.
 
@@ -58,7 +62,9 @@ and how often the reviewer has to ask again, not by how thorough they look.
 `overview.md` sees, a planted red pill row included. It adds no row and hides none. Which rows are open and which fold
 is decided by rules that read the rendered rows only. Gaps are counted from the
 plan files: a must requirement no test covers, a task no requirement explains. Decisions not made by the user and
-assumptions at medium or high risk come from the rendered decision table, as in the focus block. The page is
+assumptions at medium or high risk come from the rendered decision table, as in the focus block. Constraints,
+invariants and forbidden items are listed in the first section, with the scope, from `requirements.json`, each with
+the tests that check it. The page is
 git-ignored and rebuilt on demand, so nothing in it is a record.
 
 ## Templates

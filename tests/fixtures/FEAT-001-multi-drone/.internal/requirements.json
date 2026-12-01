@@ -143,6 +143,82 @@
       "risk": "low"
     }
   ],
+  "constraints": [
+    {
+      "id": "CON-001",
+      "text": "Connected vehicles at once",
+      "target": "up to 4",
+      "tests": [
+        "TEST-001",
+        "TEST-010"
+      ],
+      "clarified_from": "\"several vehicles\": the user answered 4 (DEC-001)"
+    },
+    {
+      "id": "CON-002",
+      "text": "Gap between heartbeats of one vehicle",
+      "target": "at most 1 s",
+      "tests": [
+        "TEST-010"
+      ]
+    },
+    {
+      "id": "CON-003",
+      "text": "Command latency for a vehicle while another vehicle's link is cut",
+      "target": "single-vehicle baseline + 50 ms",
+      "tests": [
+        "TEST-011"
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-001",
+      "text": "Each vehicle panel shows only values from its own system_id, before and after the change",
+      "tests": [
+        "TEST-010"
+      ]
+    },
+    {
+      "id": "INV-002",
+      "text": "The single-vehicle workflow behaves as before",
+      "tests": [
+        "TEST-012"
+      ]
+    },
+    {
+      "id": "INV-003",
+      "text": "A deselected vehicle keeps its mode and waypoint progress",
+      "tests": [
+        "TEST-013"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "id": "FOR-001",
+      "text": "No command reaches a vehicle that is not selected",
+      "tests": [
+        "TEST-002",
+        "TEST-010"
+      ]
+    },
+    {
+      "id": "FOR-002",
+      "text": "No automatic LOITER when the selection changes (DEC-002)",
+      "tests": [
+        "TEST-013"
+      ]
+    },
+    {
+      "id": "FOR-003",
+      "text": "Do not change the payload of any existing MAVLink command",
+      "tests": [
+        "TEST-012"
+      ],
+      "clarified_from": "\"keep the single-vehicle workflow working\""
+    }
+  ],
   "impact": {
     "concept": "which vehicle a command is sent to",
     "searched": [
