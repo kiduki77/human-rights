@@ -119,3 +119,8 @@ files. How it
 applies: [routing](routing.md#floor-paths-the-owner-always-gates).
 
 The file supports YAML comments if your team wants to annotate its own policy. The runtime ignores them.
+
+## Intent memory
+
+What the owner decided and wants kept across features is not in `config.yaml` either. It is in
+`.human-rights/intent/`, sealed like the floor: [intent](intent.md).

@@ -321,7 +321,7 @@ plan you approve. Changing any of it later invalidates the approval.
 
 ### Human decisions, in chat
 
-Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, answers on sampled ungated decisions, and changes to the path floor belong to you.
+Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, answers on sampled ungated decisions, changes to the path floor, and what goes into the repository's intent memory belong to you.
 You make them by saying so in chat:
 
 ```text
@@ -585,6 +585,9 @@ state of the feature. Records that were not visible at approval do not count.
 ├── config.yaml                 repository policy
 ├── floor.yaml                  (optional) paths that always need at least a level, owner-only
 ├── floor.seal                  what the floor was at the owner's last decision
+├── intent/                     (optional) what you decided that outlives a feature, owner-only
+│   ├── invariants.yaml  decisions.yaml  preferences.yaml  delegation.yaml
+│   └── intent.seal             what the files were at your last decision
 ├── redpill-log.jsonl           every red pill on, off and setting change: who, when, why
 ├── active.json                 the active feature
 ├── templates/                  (optional) your team's report templates
