@@ -647,6 +647,7 @@ tables are generated from recorded evidence by `hr render`, never typed by the a
 | `verification` | `max_same_failure_retries: 3`, `default_timeout_seconds: 900`, `max_parallel_tests: 4` |
 | `scheduler` | `max_parallel_tasks: 3`, `worktree_root` (default: sibling `<repo>.hr-worktrees/`) |
 | `worktree` | `setup_command: ""`, `shared_paths: []`: how a fresh worktree gets `.venv`, `node_modules`, `build/` |
+| `rollback` | `enabled: false`: when on, a task worktree is reset to its last verified checkpoint (the failed state is kept on `hr/failed/...`) before the feature is blocked |
 | `redpill` | `enabled: false`, `one_in: 10`, `difficulty: adaptive`, `author: agent`, `max_flags: 3`, `gates: [design, final]` |
 | `docs` | `language: en`, `l0_summary_max_lines: 15`, `overview_max_lines: 120`, `prose_check: error` |
 | `groups` | `max_active_children: 1` |

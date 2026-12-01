@@ -76,6 +76,43 @@ entry never run together, and `exclusive: true` tests always run alone. The conc
 `verification.max_parallel_tests`, or `--parallel N`. If the code under test changes while a test runs,
 its result is recorded as `error`, never as a pass. Final approval binds to this merged code.
 
+## Checkpoints and rollback
+
+A checkpoint is a commit where tests passed on committed code. `hr task <TASK> verified` records one for the
+task: in `state.json` under `parallel.worktrees.<TASK>.checkpoint` when the task has a worktree, under
+`checkpoint` (the feature's) when it does not. A `hr verify` after which every required integration test
+passes on clean committed code of the feature branch records the feature's checkpoint too, with kind
+`integration`. `hr status` and `hr worktree list` show them. A checkpoint is never recorded on uncommitted code.
+
+Rollback is opt-in: `rollback.enabled: true` in `config.yaml` ([config](config.md)). It touches only task
+worktrees; the feature branch is never reset automatically. Two things trigger it:
+
+- a test fails as many times in a row as `verification.max_same_failure_retries` allows, and the failing run
+  was in a task worktree;
+- `hr task <TASK> verified` is refused by the change boundary (`policy.yaml`) for a task in a worktree. A policy
+  file nobody recorded does not trigger it: that is the file's problem, not the task's.
+
+Then, in this order:
+
+1. The failed state, with uncommitted and untracked files, is committed to the branch
+   `hr/failed/<FEAT-id>/<TASK-id>/<attempt>` through a temporary index, and the branch is checked to hold the
+   worktree's tree. If that fails, nothing is reset.
+2. The diff against the checkpoint is saved as `.internal/logs/rollback-<TASK>-<attempt>.diff`, and a report as
+   `.log` next to it (secrets redacted, in the language of `docs.language`): the trigger, the attempts made,
+   the checkpoint SHA, the saved branch and diff path, the failure logs, and how to get the work back.
+3. The worktree is reset to the checkpoint (`git reset --hard`, `git clean -fd`). It uses the commit the
+   worktree started from when the task has no checkpoint, and says so. A checkpoint that is not in the
+   worktree branch's history (after a rebase, say) is not used, and nothing is reset. The shared paths are
+   released before the reset and set up again after it, so a link into the main checkout is never followed.
+4. The task becomes `rework_required` and the feature goes to `blocked`. The block reason names the checkpoint,
+   the branch, the diff and the report, and `hr status` lists the rollback. The human decides; `hr unblock
+   --quote` releases it. The worktree stays active, at the checkpoint.
+
+The failed work is not deleted: `git diff <checkpoint> hr/failed/...` shows it and `git merge hr/failed/...` in
+the worktree brings it back. `hr worktree rollback <TASK>` does steps 1 to 3 by hand, with no config key, and does
+not block the feature. A failing run outside a task worktree still blocks the feature, and the block reason says
+the feature branch was not reset and names its last checkpoint.
+
 ## Housekeeping
 
 - `hr worktree list`: every worktree and its status (active / merged / removed / discarded).

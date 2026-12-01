@@ -58,6 +58,9 @@ worktree:
   setup_command: ""
   shared_paths: []
 
+rollback:
+  enabled: false
+
 groups:
   max_active_children: 1
 

@@ -447,6 +447,44 @@
     "github": {
       "type": "object"
     },
+    "checkpoint": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "a commit where the tests passed on committed code: kind task (a task's tests) or integration (the integration tests)",
+      "properties": {
+        "sha": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "task",
+            "integration"
+          ]
+        },
+        "task_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha",
+        "kind",
+        "at"
+      ]
+    },
     "parallel": {
       "type": "object",
       "properties": {
@@ -479,6 +517,107 @@
               "env": {
                 "type": "object",
                 "description": "what worktree.shared_paths and worktree.setup_command did: shared (path and method symlink, junction or copy), skipped, setup (command, exit code)"
+              },
+              "checkpoint": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "a commit where the tests passed on committed code: kind task (a task's tests) or integration (the integration tests)",
+                "properties": {
+                  "sha": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "task",
+                      "integration"
+                    ]
+                  },
+                  "task_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "run_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sha",
+                  "kind",
+                  "at"
+                ]
+              },
+              "rollbacks": {
+                "type": "array",
+                "description": "each rollback of this worktree (rollback.enabled, or hr worktree rollback): the commit it was reset to, the side branch that holds the failed state, the saved diff and report under .internal/logs/",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {
+                      "type": "integer"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "trigger": {
+                      "enum": [
+                        "failure_limit",
+                        "boundary",
+                        "manual"
+                      ]
+                    },
+                    "checkpoint": {
+                      "type": "string"
+                    },
+                    "checkpoint_kind": {
+                      "enum": [
+                        "checkpoint",
+                        "base"
+                      ]
+                    },
+                    "head_before": {
+                      "type": "string"
+                    },
+                    "failed_ref": {
+                      "type": "string"
+                    },
+                    "failed_sha": {
+                      "type": "string"
+                    },
+                    "diff": {
+                      "type": "string"
+                    },
+                    "report": {
+                      "type": "string"
+                    },
+                    "failure_id": {
+                      "type": "string"
+                    },
+                    "test_id": {
+                      "type": "string"
+                    },
+                    "failed_runs": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "attempt",
+                    "trigger",
+                    "checkpoint",
+                    "failed_ref",
+                    "diff",
+                    "report"
+                  ]
+                }
               },
               "status": {
                 "enum": [
