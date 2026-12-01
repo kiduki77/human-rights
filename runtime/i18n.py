@@ -64,6 +64,8 @@ TEXT: Dict[str, Dict[str, str]] = {
                          "chat before the deadline",
         "hotfix": "Hotfix", "hotfix_due": "unreviewed: {gates} still to review, due {due}",
         "hotfix_no_due": "unreviewed: {gates} still to review (the deadline starts when the change is ready to merge)",
+        "decide_sample": "also check ungated decisions the agent finished without a gate: {ids} (`hr sample show <id>`)",
+        "sample_question": "Would you have wanted a gate here? Answer yes or no in chat.",
         "task_none": "none", "task_not_run": "not run", "task_not_implemented": "Not implemented yet.",
         "task_boundary": "{paths}. Anything outside goes back through `hr scope-change`.",
         "size_unavailable": "_the size of the change is not available: no starting commit is recorded for this feature, or the repository has no git history_",
@@ -100,6 +102,8 @@ TEXT: Dict[str, Dict[str, str]] = {
         "bind_exempt_static": "not required to fail first: static check",
         "bind_exempt_reason": "not required to fail first: {reason}",
         "bind_files": "files: {files}", "bind_files_none": "files: none named",
+        "conn_real": "Real: {list}", "conn_replaced": "Replaced: {list}", "conn_not_stated": "not stated",
+        "conn_nothing": "nothing",
         "no_test_changes": "_no locked test file has changed_",
         "test_changes_intro": "These tests changed after they were locked, and final approval waits for your decision on "
                               "each. The diff shows every change since the lock. Accept a change in chat, or the file "
@@ -168,6 +172,8 @@ TEXT: Dict[str, Dict[str, str]] = {
         "decide_hotfix": "핫픽스: 변경은 지금 머지해도 되며, {gates} 검토가 남아 있습니다 - 기한 안에 채팅으로 검토해 주세요",
         "hotfix": "핫픽스", "hotfix_due": "미검토: {gates} 검토 남음, 기한 {due}",
         "hotfix_no_due": "미검토: {gates} 검토 남음 (변경이 머지 준비되면 기한이 시작됩니다)",
+        "decide_sample": "게이트 없이 끝낸 결정도 확인해 주세요: {ids} (`hr sample show <id>`)",
+        "sample_question": "여기에 게이트가 있었으면 좋았을까요? 채팅으로 예 또는 아니오로 답해 주세요.",
         "task_none": "없음", "task_not_run": "미실행", "task_not_implemented": "아직 구현하지 않음.",
         "task_boundary": "{paths}. 그 밖은 `hr scope-change` 로 다시 승인.",
         "size_unavailable": "_변경 규모를 알 수 없음: 이 기능에 기록된 시작 커밋이 없거나 저장소에 git 이력이 없다_",
@@ -204,6 +210,8 @@ TEXT: Dict[str, Dict[str, str]] = {
         "bind_exempt_static": "먼저 실패할 필요 없음: 정적 검사",
         "bind_exempt_reason": "먼저 실패할 필요 없음: {reason}",
         "bind_files": "파일: {files}", "bind_files_none": "파일: 지정 안 됨",
+        "conn_real": "실제 연결: {list}", "conn_replaced": "대체: {list}", "conn_not_stated": "적지 않음",
+        "conn_nothing": "없음",
         "no_test_changes": "_고정된 뒤 바뀐 테스트 파일 없음_",
         "test_changes_intro": "아래 테스트는 고정된 뒤 바뀌었고, 최종 승인은 각각에 대한 결정을 기다립니다. diff 는 고정 "
                               "이후의 모든 변경을 보여줍니다. 채팅으로 변경을 수락하거나, 파일을 원래대로 되돌립니다.",
@@ -459,14 +467,14 @@ VIEW["ko"].update({
 
 VIEW["en"].update({
     "fld_scope": "Change boundary", "fld_acceptance": "Acceptance criteria", "fld_human_review": "Human review",
-    "fld_type": "Type", "fld_how": "Command or procedure", "hr_required": "required", "hr_optional": "optional",
+    "fld_type": "Type", "fld_how": "Command or procedure", "fld_connects": "Connects to", "hr_required": "required", "hr_optional": "optional",
     "hr_none": "not set", "none": "none",
     "js_comment_criterion": "Comment on the pass criterion of {id}", "js_comment_step": "Comment on step {n} of {id}",
     "js_comment_ac": "Comment on acceptance criterion {id}",
 })
 VIEW["ko"].update({
     "fld_scope": "변경 범위", "fld_acceptance": "인수 기준", "fld_human_review": "사람 검토",
-    "fld_type": "종류", "fld_how": "명령 또는 절차", "hr_required": "필수", "hr_optional": "선택",
+    "fld_type": "종류", "fld_how": "명령 또는 절차", "fld_connects": "연결 대상", "hr_required": "필수", "hr_optional": "선택",
     "hr_none": "지정 없음", "none": "없음",
     "js_comment_criterion": "{id} 의 통과 기준에 의견 쓰기", "js_comment_step": "{id} 의 {n}단계에 의견 쓰기",
     "js_comment_ac": "인수 기준 {id} 에 의견 쓰기",

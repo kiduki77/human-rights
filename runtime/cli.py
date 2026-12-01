@@ -72,7 +72,7 @@ def cmd_init(ws: Workspace, args) -> int:
     print(f"report language: {(ws.config().get('docs') or {}).get('language', 'en')}")
     _print_agents(ws)
     _print_redpill(ws)
-    print("Human decisions (approve / flag / record-manual / unblock / redpill) are made in chat; the agent records them with `--quote`.")
+    print("Human decisions (approve / flag / record-manual / unblock / redpill / sample answer) are made in chat; the agent records them with `--quote`.")
     return 0
 
 
@@ -180,6 +180,7 @@ def cmd_new(ws: Workspace, args) -> int:
 
 
 def cmd_classify(ws: Workspace, args) -> int:
+    from runtime import sample
     from runtime.routing import floor
     from runtime.routing.router import apply_route, route
 
@@ -203,6 +204,7 @@ def cmd_classify(ws: Workspace, args) -> int:
     st["routing"]["floor_seal"] = (floor.read_seal(ws) or {}).get("rules_sha256")
     st["size"] = _size_record(args.size, args.size_reason)
     f.save_state(st)
+    sample.on_classified(f)
     f.emit("classified", mode=st["mode"], flags=result["flags"], effective_scores=result["effective_scores"],
            required_gates=st["required_gates"], note=args.note or "", size=st["size"], floor=result["floor"])
     gates = ", ".join(sorted({f"{g['gate']} ({g['reason']})" for g in st["gate_reasons"]})) or "none"
@@ -314,7 +316,7 @@ def cmd_start(ws: Workspace, args) -> int:
 
 
 def _status_data(f: Feature) -> Dict[str, Any]:
-    from runtime import groups, hotfix, redpill
+    from runtime import groups, hotfix, redpill, sample
     from runtime.approvals.gates import design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
     from runtime.verification import evidence, failures, fidelity
@@ -348,6 +350,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "unresolved_failures": [x["id"] for x in failures.unresolved(f)],
         "test_changes": [x["test"]["id"] for x in fidelity.pending(f)] if st.get("kind") != "group" else [],
         "human_flags": [{"item": x["item"], "note": x.get("note", "")} for x in redpill.open_flags(f)],
+        "grading_samples": sample.pending(f.ws),
         "block_reason": st.get("block_reason"),
         "hotfix": hotfix.summary(f, st),
         "open_hotfixes": [h for h in hotfix.open_in(f.ws) if h["feature_id"] != f.id],
@@ -398,6 +401,9 @@ def _format_status(d: Dict[str, Any]) -> str:
                      + (f"  ({len(active_wt)} active)" if active_wt else ""))
     if d.get("human_flags"):
         lines.append("human review flags: " + "; ".join(f"{x['item']}" + (f" ({x['note']})" if x["note"] else "") for x in d["human_flags"]))
+    if d.get("grading_samples"):
+        lines.append("ungated decisions to review: " + ", ".join(d["grading_samples"])
+                     + " (`hr sample show <id>`: the scores next to the diff, and one question for the human)")
     if d.get("test_changes"):
         lines.append("tests changed after they were locked: " + ", ".join(d["test_changes"])
                      + " (`hr test-change`; final approval waits for the human's decision on each)")
@@ -1424,20 +1430,28 @@ def cmd_worktree(ws: Workspace, args) -> int:
 
 
 def cmd_metrics(ws: Workspace, args) -> int:
-    from runtime import metrics
+    from runtime import metrics, redpill, sample
 
     if args.m_cmd == "record":
         f = _feature(ws, args)
         if args.kind not in metrics.MANUAL_KINDS:
             raise HRError(f"--kind must be one of {', '.join(metrics.MANUAL_KINDS)}")
         extra = {}
+        if args.category and args.category not in redpill.CATEGORIES:
+            raise HRError(f"--category must be one of {', '.join(redpill.CATEGORIES)}")
         if args.kind in metrics.VISIBILITY_KINDS:
             if args.visible_at_approval is None:
                 raise HRError(f"{args.kind} needs --visible-at-approval yes|no: ask the human whether the problem was "
                               "visible in what they were shown when they approved. Never guess the answer")
             extra["visible_at_approval"] = args.visible_at_approval
-        elif args.visible_at_approval is not None:
-            raise HRError(f"--visible-at-approval applies only to {' and '.join(metrics.VISIBILITY_KINDS)}")
+            if args.visible_at_approval == "yes" and not args.category:
+                raise HRError(f"a {args.kind} visible at approval needs --category: the kind of flaw it was, one of "
+                              f"{', '.join(redpill.CATEGORIES)}. It decides which kinds the red pill drills plant more "
+                              "often. Pick the nearest one from what the human described, and ask them if unsure")
+            if args.category:
+                extra["category"] = args.category
+        elif args.visible_at_approval is not None or args.category:
+            raise HRError(f"--visible-at-approval and --category apply only to {' and '.join(metrics.VISIBILITY_KINDS)}")
         f.emit("metric_recorded", kind=args.kind, value=args.value, note=args.note or "", actor=args.by or "agent", **extra)
         print(f"recorded {args.kind}={args.value:g}")
         return 0
@@ -1460,6 +1474,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
         print(f"  hotfixes (review deferred): {hf['hotfixes']}, reviewed {hf['reviewed']} (mean wait "
               f"{fd(hf['mean_review_wait_s'])}), unreviewed {hf['unreviewed']}, overdue {hf['overdue']}, "
               f"dropped {hf['dropped']}, reviews without a drill {hf['reviews_without_drills']}")
+        print(f"  ungated decisions checked by the human: {sample.fmt(data['grading_sample'])}")
         rp = data["redpill"]
         print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
               f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")
@@ -1486,6 +1501,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
         print(f"  hotfix: {hf['status']}, review due {hf['due_at'] or 'not started'}, review wait "
               f"{fd(hf['review_wait_s'])}, drills skipped on {hf['drills_skipped']} gate(s)")
     print(f"  unnecessary question rate {d['unnecessary_question_rate']}  |  tokens {d['tokens']:.0f}  |  agent time {fd(d['agent_seconds'])}")
+    print(f"  ungated decisions checked by the human: {sample.fmt(d['grading_sample'])}")
     rp = d["redpill"]
     print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
           f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")
@@ -1666,6 +1682,57 @@ def cmd_floor(ws: Workspace, args) -> int:
     was = f" (was {change['previous']})" if change["previous"] else ""
     print(f"floor: {change['action']} {pattern}" + (f" {args.level}" if args.action == "add" else "") + was
           + f" | decided by {who['by']} via {who['via']}")
+    return 0
+
+
+def _print_sample(ws: Workspace, item: Dict[str, Any]) -> None:
+    from runtime.i18n import lang_of, t
+    from runtime.routing.router import AXES, AXIS_LABELS
+
+    print(f"{item['feature_id']} - {item['title']}  [graded {item['mode']}, finished without a gate]")
+    for k in AXES:
+        a = (item.get("axes") or {}).get(k) or {}
+        eff = (item.get("effective_scores") or {}).get(k, a.get("score"))
+        print(f"  {AXIS_LABELS[k]}: {a.get('score')}" + (f" (counted as {eff})" if eff != a.get("score") else "")
+              + f" | {a.get('confidence')}, {'confirmed' if a.get('confirmed') else 'not confirmed'} | {a.get('basis')}")
+    where = "the working tree, not committed" if item.get("uncommitted") else "commits"
+    print(f"diff of the change (from {(item.get('base') or '-')[:10]}, {where}):")
+    print(item.get("diff") or "(no diff was kept: not a git repository, or no base commit)")
+    print(t(lang_of(ws), "sample_question"))
+
+
+def cmd_sample(ws: Workspace, args) -> int:
+    from runtime import human, sample
+
+    ws.require_init()
+    if args.action == "list":
+        s = sample.workspace_stats(ws)
+        waiting = sample.pending(ws)
+        if args.json:
+            _print_json({"pending": waiting, **s})
+            return 0
+        for fid in waiting:
+            print(f"{fid}  waiting for the human's answer (`hr sample show {fid}`)")
+        print(f"one in {s['one_in']} ungated decisions is sampled" if s["one_in"] else "sampling is off")
+        print(sample.fmt(s))
+        return 0
+    if not args.target:
+        raise HRError(f"hr sample {args.action} needs a feature ID")
+    f = ws.resolve(args.target)
+    if args.action == "show":
+        item = sample.get(f)
+        if args.json:
+            _print_json(item)
+        else:
+            _print_sample(ws, item)
+        return 0
+    if args.verdict not in ("yes", "no"):
+        raise HRError("hr sample answer <FEAT-ID> yes|no --quote \"<their words>\": would the human have wanted a gate here?")
+    item = sample.get(f)
+    who = human.resolve(ws, args.by, args.quote, item["at"])
+    ev = sample.answer(f, args.verdict == "yes", who["by"], human.proof_fields(who))
+    print(f"{f.id}: {'a gate was wanted: counted as a measured under-grade' if ev['under_graded'] else 'no gate wanted'}"
+          f" | answered by {who['by']} via {who['via']}")
     return 0
 
 
@@ -1901,6 +1968,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--note")
     sp.add_argument("--by")
     sp.add_argument("--visible-at-approval", choices=("yes", "no"), help="escaped_defect and intent_mismatch: was the problem visible in what the human was shown at approval")
+    sp.add_argument("--category", help="escaped_defect and intent_mismatch: the kind of flaw, one of the red pill drill categories (required when visible at approval)")
     sp = add("templates", cmd_templates, "install / update / status of the repo's shared templates", feature=False)
     sp.add_argument("t_cmd", choices=("install", "update", "status"))
     sp.add_argument("--from", dest="source", help="template pack directory (default: the plugin's)")
@@ -1927,6 +1995,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--language", help="en or ko (default: docs.language)")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp = add("sample", cmd_sample, "[answer is a human decision: --by, or --quote from chat] ungated decisions picked at random for the human to check: would a gate have been wanted?",
+             feature=False)
+    sp.add_argument("action", nargs="?", choices=("list", "show", "answer"), default="list")
+    sp.add_argument("target", nargs="?", metavar="FEAT-ID")
+    sp.add_argument("verdict", nargs="?", metavar="yes|no", help="answer: yes, a gate was wanted; no, it was fine")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp.add_argument("--json", action="store_true")
     sp = add("floor", cmd_floor, "[add/remove/accept are human decisions: --by, or --quote from chat] paths that always need at least a level",
              feature=False)
     sp.add_argument("action", nargs="?", choices=("list", "add", "remove", "accept"), default="list")

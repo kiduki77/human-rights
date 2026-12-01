@@ -134,7 +134,8 @@ def _test_sub(sh: Sheet, x: Dict[str, Any], final: bool = False) -> Dict[str, An
     sh.target(ck, x["id"], "criteria", f"{x['id']} {x['criteria']}")
     sh.target(tk, x["id"], "", x["title"])
     return {"k": tk, "criterion_k": ck, "id": x["id"], "title": x["title"], "runner": _plain(x["runner"]),
-            "criteria": x["criteria"], "steps": steps, "result": _plain(x["result"]), "result_class": x["result_class"],
+            "criteria": x["criteria"], "connects": x.get("connects", ""), "steps": steps,
+            "result": _plain(x["result"]), "result_class": x["result_class"],
             "evidence": _plain(x["evidence"]), "human": _is_human(sh, x)}
 
 

@@ -11,7 +11,7 @@ AGENT_TEST = {
     "id": "TEST-020", "title": "Browser: vehicle selector", "type": "e2e", "level": "integration",
     "task_ids": ["TASK-004"], "requirement_ids": ["REQ-002"], "command": None, "runner": "agent",
     "environment": "dev stack + browser", "pass_criteria": "both steps observed", "required": True,
-    "estimated_seconds": 300,
+    "estimated_seconds": 300, "real": ["browser", "GCS backend"], "replaced": [],
     "steps": [
         {"do": "Open the GCS and select vehicle B", "expect": "every command button label reads 'B'"},
         {"do": "Enter 0.3 in the interval box", "expect": "the start button is disabled and the range hint shows"},

@@ -25,6 +25,7 @@ Read the human's latest message and map it:
 | releases a block ("이미지 고쳤어, 다시 해봐") | `hr unblock --quote "<words>" --note "<their decision>"` |
 | says this cannot wait for the review before the change ("로그인이 죽었어, 지금 고치고 나중에 검토할게") | `hr hotfix start --quote "<words>"` ([Hotfix](#hotfix-review-after-the-change)) |
 | reviews a hotfix after the change ("설계 읽었어, 승인") | `hr hotfix review design\|final --quote "<words>"` |
+| answers whether a sampled ungated decision needed a gate ("yes, that one should have had a gate", "no, fine") | `hr sample answer <FEAT-ID> yes\|no --quote "<words>"`. Show `hr sample show <FEAT-ID>` first. See [routing](routing.md#sampling-ungated-decisions) |
 | gives up on a drill ("정답 보여줘") | `hr redpill reveal --quote "<words>"` |
 | turns drills on ("레드필 켜줘, 5번에 한 번") | `hr redpill on --one-in 5 --quote "<words>"` |
 | turns drills off ("레드필 꺼줘, 오늘 배포해야 해") | `hr redpill off --reason "<their reason, in their words>" --quote "<words>"` |
@@ -308,7 +309,10 @@ approval request, while red pill mode is on:
    diff and the recorded test runs), writes candidates that are wrong for this feature specifically (an
    assumption nobody made, a decision contradicted, a check left out, a test that passes while the
    requirement is broken), at all three difficulties, avoiding the kinds of flaw and the ways of being
-   wrong used in recent drills, and submits them with `hr redpill seed`.
+   wrong used in recent drills, and submits them with `hr redpill seed`. When the human has reported
+   defects or intent mismatches that were visible at approval (`hr metrics record --category`), the brief also
+   lists those kinds and the runtime draws them a little more often. It is a tilt, and the no-repeat rule
+   applies first.
 3. It replies with a count. **Don't read its transcript, its temporary file, or the pool file**, and don't
    ask it what it wrote. A hook denies reading the drill files.
 

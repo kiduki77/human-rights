@@ -6,6 +6,8 @@ import unittest
 from helpers import Repo
 from runtime.state.store import Workspace
 
+CAT = ("--category", "wrong_thing_measured")
+
 
 class VisibilityTest(unittest.TestCase):
     def setUp(self):
@@ -42,9 +44,9 @@ class VisibilityTest(unittest.TestCase):
         self.assertEqual(self.metrics()["tokens"], 0)
 
     def test_groups_are_reported_separately(self):
-        self.assertEqual(self.rec("escaped_defect", "--visible-at-approval", "yes")[0], 0)
+        self.assertEqual(self.rec("escaped_defect", "--visible-at-approval", "yes", *CAT)[0], 0)
         self.assertEqual(self.rec("escaped_defect", "--visible-at-approval", "no", "--value", "2")[0], 0)
-        self.assertEqual(self.rec("intent_mismatch", "--visible-at-approval", "yes")[0], 0)
+        self.assertEqual(self.rec("intent_mismatch", "--visible-at-approval", "yes", *CAT)[0], 0)
         self.assertEqual(self.rec("intent_mismatch", "--visible-at-approval", "no")[0], 0)
         m = self.metrics()
         self.assertEqual((m["escaped_defects"], m["intent_mismatch"]), (3, 2))
@@ -56,7 +58,7 @@ class VisibilityTest(unittest.TestCase):
         feature = Workspace(self.r.root).resolve(None)
         feature.emit("metric_recorded", kind="escaped_defect", value=1, note="", actor="agent")
         feature.emit("metric_recorded", kind="intent_mismatch", value=2, note="", actor="agent")
-        self.assertEqual(self.rec("escaped_defect", "--visible-at-approval", "yes")[0], 0)
+        self.assertEqual(self.rec("escaped_defect", "--visible-at-approval", "yes", *CAT)[0], 0)
         m = self.metrics()
         self.assertEqual(m["escaped_defects"], 2)
         self.assertEqual(m["escaped_defects_by_visibility"], {"yes": 1, "no": 0, "unknown": 1})
@@ -64,7 +66,7 @@ class VisibilityTest(unittest.TestCase):
         self.assertEqual(m["review_misses"], 1)
 
     def test_text_and_aggregate_output(self):
-        self.rec("escaped_defect", "--visible-at-approval", "yes")
+        self.rec("escaped_defect", "--visible-at-approval", "yes", *CAT)
         self.rec("intent_mismatch", "--visible-at-approval", "no")
         code, out = self.r.hr("metrics")
         self.assertEqual(code, 0, out)

@@ -179,6 +179,8 @@ ADDED_TEST_TYPES = ("unit", "component", "contract", "integration", "e2e", "regr
 ACCEPT = {"en": "The change this task describes is in place and the tests that check it pass",
           "ko": "이 작업이 설명하는 변경이 반영되어 있고 이를 확인하는 테스트가 통과한다"}
 MIN_CANDIDATES = 3
+MISS_KINDS = ("escaped_defect", "intent_mismatch")
+MISS_BOOST, MISS_PRIOR = 3.0, 10.0
 MAX_NUMBER_ONLY = 1
 RECENT_TECHNIQUES = 3
 LEFT_OUT = {"en": "{id} (left out of the table)", "ko": "{id} (표에서 빠짐)"}
@@ -452,7 +454,7 @@ def candidate_problems(feature: Feature, gate: str, c: Any) -> List[str]:
     elif op == "add":
         if block == "steps":
             out.append("steps can only be mutated")
-        out += _detail_problems(block, c)
+        out += _detail_problems(block, c, feature)
         need = ("title", "pass_criteria") if block == "results" else ("title",)
         if gate == "final" and block == "results":
             need += ("result",)
@@ -483,7 +485,7 @@ def _texts(value: Any) -> List[str]:
     return [str(x).strip() for x in value if str(x).strip()] if isinstance(value, list) else []
 
 
-def _detail_problems(block: str, c: Dict[str, Any]) -> List[str]:
+def _detail_problems(block: str, c: Dict[str, Any], feature: Feature) -> List[str]:
     """An added row has to carry what a card of its kind shows, so that nothing marks it as the one without."""
     out: List[str] = []
     if block == "tasks":
@@ -500,6 +502,10 @@ def _detail_problems(block: str, c: Dict[str, Any]) -> List[str]:
             out.append(f"an added test needs `type`: one of {', '.join(ADDED_TEST_TYPES)}")
         if not str(c.get("command") or "").strip():
             out.append("an added test needs `command`: what is run, written like the commands of the real tests")
+        if c.get("type") in ("integration", "e2e") and feature.state().get("mode") in ("L2", "L3"):
+            from runtime.verification.plan_check import connection_problems
+
+            out += connection_problems("an added test", c)
     return out
 
 
@@ -569,6 +575,38 @@ def recent_techniques(ws: Workspace, n: int = RECENT_TECHNIQUES) -> List[str]:
     return [h["technique"] for h in workspace_history(ws)[-n:] if h.get("technique")]
 
 
+def missed_for_real(ws: Workspace) -> Dict[str, int]:
+    """Records of a defect or intent mismatch that was visible at approval, per drill category. One record counts
+    once whatever its value. Records that were not visible, or have no category, are not counted."""
+    out: Dict[str, int] = {}
+    for fid in ws.list_features():
+        for e in Feature(ws, fid).events():
+            if (e.get("event") == "metric_recorded" and e.get("kind") in MISS_KINDS
+                    and e.get("visible_at_approval") == "yes" and e.get("category") in CATEGORIES):
+                out[e["category"]] = out.get(e["category"], 0) + 1
+    return out
+
+
+def category_weights(ws: Workspace) -> Dict[str, float]:
+    """Weight of each category the human missed for real, 1 for every other. With n records in all and k in a
+    category, its weight is 1 + MISS_BOOST * k / (n + MISS_PRIOR): 1.27 after one record, never above 4."""
+    missed = missed_for_real(ws)
+    total = sum(missed.values())
+    return {c: 1 + MISS_BOOST * k / (total + MISS_PRIOR) for c, k in missed.items()}
+
+
+def _pick(rng: random.Random, items: List[Dict[str, Any]], weights: Dict[str, float]) -> Dict[str, Any]:
+    if not weights:
+        return rng.choice(items)
+    w = [weights.get(c.get("category"), 1.0) for c in items]
+    x = rng.random() * sum(w)
+    for item, wi in zip(items, w):
+        x -= wi
+        if x < 0:
+            return item
+    return items[-1]
+
+
 def brief(feature: Feature, gate: str) -> Dict[str, Any]:
     from runtime.config import agent_settings
     from runtime.i18n import lang_of
@@ -579,6 +617,7 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
     agent = agent_settings(feature.ws.config())["redpill_author"]
     avoid = recent_categories(feature.ws)
     used = recent_techniques(feature.ws)
+    missed = sorted(missed_for_real(feature.ws).items(), key=lambda kv: (-kv[1], kv[0]))
     rel = feature.dir.relative_to(feature.ws.root).as_posix()
     example = {"candidates": [
         {"op": "mutate", "block": "results", "target": "TEST-012", "field": "pass_criteria",
@@ -637,10 +676,16 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         "An added row carries every field a real row of its kind shows, written like the real ones, so nothing marks it "
         "as the row without them. An added task needs `scope` (list), `acceptance` (list) and `human_review` "
         f"({' or '.join(HUMAN_REVIEW)}). An added test is run by a command: `runner` command, `type` "
-        f"({', '.join(ADDED_TEST_TYPES)}) and `command`. The runtime refuses a candidate without them.",
+        f"({', '.join(ADDED_TEST_TYPES)}) and `command`. At L2 and L3 an added integration or e2e test also needs "
+        "`real` and `replaced` (lists of what it connects to for real and what it replaces). The runtime refuses a "
+        "candidate without them.",
         "Categories: " + ", ".join(CATEGORIES) + ".",
         "Categories used in recent drills - avoid them: " + (", ".join(avoid) or "none") + ".",
         "Ways of being wrong used in recent drills - avoid them: " + (", ".join(used) or "none") + ".",
+        *(["Kinds of flaw the human has missed for real, most often first: "
+           + ", ".join(f"{c} ({k})" for c, k in missed) + ". Write more of them where this feature's own state "
+           "supports one, and keep the other categories: the content of a candidate still comes from this feature, "
+           "and the set must not show which kinds are favoured."] if missed else []),
         "Submit with:",
         f"  .human-rights/hr redpill seed --gate {gate} -f {feature.id} --from <a JSON file you write outside the repository>",
         "JSON shape:",
@@ -705,10 +750,11 @@ def _task_row(lang: str, item: str, text: str, dep: str, risk: str) -> str:
 
 
 def _result_row(lang: str, req: str, item: str, title: str, runner: str, criteria: str, result: str,
-                evidence: str = "-", binding: Optional[str] = None) -> str:
+                evidence: str = "-", binding: Optional[str] = None, connects: str = "") -> str:
     from runtime.i18n import value
 
-    row = (f"| {req or '-'} | {item} {_cell(title)} | {value(lang, 'runner', runner)} | {_cell(criteria)} | "
+    shown = _cell(criteria) + (f"<br>{connects}" if connects else "")
+    row = (f"| {req or '-'} | {item} {_cell(title)} | {value(lang, 'runner', runner)} | {shown} | "
            f"{result} | {evidence or '-'} |")
     return row if binding is None else row + f" {binding} |"
 
@@ -723,6 +769,23 @@ def _bound(feature: Feature, lang: str, rng: random.Random, runner: str, result:
     if runner != "command":
         return "-"
     return fidelity.plant_binding(feature, lang, "✅" in result, rng)
+
+
+def _plant_connects(feature: Feature, lang: str, rng: random.Random) -> str:
+    """What a planted integration test says it connects to: copied from a real integration or e2e test that states
+    it, so the planted row is not the one without it."""
+    from runtime.verification.plan_check import CONNECTED_TYPES, connection_lists, connection_note
+
+    notes = sorted({connection_note(lang, connection_lists(t)) for t in feature.test_plan().get("tests", [])
+                    if t.get("type") in CONNECTED_TYPES})
+    notes = [n for n in notes if n]
+    return rng.choice(notes) if notes else ""
+
+
+def _candidate_connects(lang: str, c: Dict[str, Any]) -> str:
+    from runtime.verification.plan_check import CONNECTED_TYPES, connection_lists, connection_note
+
+    return connection_note(lang, connection_lists(c)) if c.get("type") in CONNECTED_TYPES else ""
 
 
 def _mutation(block: str, target: str, field: str, replacement: str, original: Any, **extra: Any) -> Dict[str, Any]:
@@ -783,7 +846,8 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
         return {**base, "kind": "verification", "id": item, "text": text, "block": "results",
                 "files": BLOCK_FILES["results"], "category": "criterion_proves_nothing",
                 "row": _result_row(lang, ctx["req_id"], item, title, "command", criteria, mark(lang, "not_run"),
-                                   binding=_bound(feature, lang, rng, "command", mark(lang, "not_run"))),
+                                   binding=_bound(feature, lang, rng, "command", mark(lang, "not_run")),
+                                   connects=_plant_connects(feature, lang, rng)),
                 "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
     title, result = rng.choice(results)
     title = title.format(**ctx)
@@ -791,7 +855,8 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
     return {**base, "kind": "result", "id": item, "text": f"{title}: {result}", "block": "results",
             "files": BLOCK_FILES["results"], "category": "evidence_not_bound",
             "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result,
-                               binding=_bound(feature, lang, rng, "command", result)),
+                               binding=_bound(feature, lang, rng, "command", result),
+                               connects=_plant_connects(feature, lang, rng)),
             "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
 
 
@@ -894,7 +959,8 @@ def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any], rng: random.
             "block": "results", "files": BLOCK_FILES["results"], **meta, "details": _details_of("results", c),
             "row": _result_row(lang, str(c.get("requirement") or "-"), item, c["title"], runner, c["pass_criteria"],
                                result, str(c.get("evidence") or "-"),
-                               binding=_bound(feature, lang, rng, runner, result))}
+                               binding=_bound(feature, lang, rng, runner, result),
+                               connects=_candidate_connects(lang, c))}
 
 
 def _plant(feature: Feature, gate: str, rng: random.Random) -> Dict[str, Any]:
@@ -909,7 +975,7 @@ def _plant(feature: Feature, gate: str, rng: random.Random) -> Dict[str, Any]:
     unseen = [c for c in fresh if how[id(c)] not in used]
     choices = unseen or fresh or [c for c in at_tier if how[id(c)] not in used] or at_tier
     if choices:
-        return _from_candidate(feature, gate, rng.choice(choices), rng)
+        return _from_candidate(feature, gate, _pick(rng, choices, category_weights(feature.ws)), rng)
     if tier == "hard":
         act = _hard(feature, gate, rng)
         if act:
@@ -1104,6 +1170,8 @@ def _mutate(act: Dict[str, Any], block: str, lines: List[str]) -> List[str]:
         if width and len(cells) != width:
             continue
         value = _cell(act["replacement"]) if act["field"] not in ("result", "evidence") else act["replacement"]
+        if block == "results" and act["field"] == "pass_criteria" and "<br>" in cells[col]:
+            value += "<br>" + cells[col].split("<br>", 1)[1].strip()
         if block == "results" and act["field"] == "title":
             value = f"{target} {value}"
         lines[i] = _set_cell(line, col, value)
