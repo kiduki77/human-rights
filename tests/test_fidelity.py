@@ -35,7 +35,7 @@ class Fixture(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        self.fdir = install_example_plan(r)
+        self.fdir = install_example_plan(r, task_files=True)
 
         def own(plan):
             t = self.find(plan, "TEST-001")

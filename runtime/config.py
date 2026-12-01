@@ -31,6 +31,7 @@ routing:
   design_gate_modes: [L2, L3]
   final_gate_modes: [L3]
   l2_design_gate_min_arch: 2
+  intent_only_modes: []
 
 github:
   enabled: auto
@@ -47,6 +48,10 @@ verification:
 scheduler:
   max_parallel_tasks: 3
   worktree_root: ""
+
+worktree:
+  setup_command: ""
+  shared_paths: []
 
 groups:
   max_active_children: 1

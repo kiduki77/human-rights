@@ -58,7 +58,8 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
 4. **No implementation while safety-relevant or core policies are undecided.** If `open_questions` still
    has `blocking` or `safety` items, `hr transition executing` refuses. Ask; don't work around it.
 5. **Don't change code outside the approved scope.** If you need to cross a task boundary, stop and run
-   `hr scope-change`.
+   `hr scope-change`. `hr task <id> verified` and `hr worktree merge <id>` compare the task's changed files
+   with its `scope.paths` and refuse any file outside them.
 6. **When `hr` blocks (exit 3), fix the cause.** Show the block message to the human as is. Never look
    for a bypass.
 7. **Merging belongs to humans.** With `auto_merge: false` (the default), don't merge. Even when a human

@@ -68,6 +68,12 @@ the same command and files failed, at a different code state. A base run happens
 changed since the last one (`--rerun-base` forces it).
 
 - It failed with an assertion, or an error such as a missing module: go on. The two are shown apart.
+- It hit an **environment error** (`[BASE-ENV]`): the command was not found (exit 127 on POSIX, 9009 on
+  Windows), the shell or interpreter could not start, or the worktree setup failed. That says nothing about the
+  test, so it is never accepted as the failing run, and the test is not locked. The log names the cause. A fresh
+  worktree has no `.venv`, `node_modules` or `build/`: the owner lists them in `worktree.shared_paths` and, if
+  they must be built, sets `worktree.setup_command` in `config.yaml` ([config](config.md)). The next `hr verify`
+  runs the base again by itself. Do not rewrite the test to get around it.
 - It **passed**: the output prints `[BASE-PASS]` and the pass is not accepted. Do not fix it yourself. Show
   the human the test and the log, and ask which it is. A regression test: re-type it in `test-plan.json`.
   That is a plan change, so the design approval is invalidated and the human sees the change. The test

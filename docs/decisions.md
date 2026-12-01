@@ -687,3 +687,119 @@ few of them. The choices below are the owner's.
 - **Left out:** any check that the author did not read the design, and any check that a test is good. The lock
   shows that a test was not weakened. It does not show that it was right. A changed requirement after the
   submission is a warning, not a refusal, because the author cannot be asked again once implementation has begun.
+## The design approval has an intent part and a plan part (issue 47)
+
+The premise: as agents get better, the human needs to approve what is wanted and how it is checked, not every change
+to the internal design or to how the work is cut into tasks. One hash over all four files sent the feature back to
+`planning` for an edit of `design.md` that changed neither. The files are now grouped into two parts. The approval
+is still one record and one command.
+
+- **The parts.** Intent is all of `requirements.json` and `test-plan.json`. Plan is `design.md` and the plan fields
+  of `task-graph.json`. The intent hash covers the whole of `requirements.json`, so a field added to it later
+  (invariants, constraints) is part of intent without a change here.
+- **`hr approve design` approves both.** The record keeps the hash of every artifact, plus `intent_hash`,
+  `plan_hash` and `parts` (the parts that were required when it was approved). There is no separate command for one
+  part, so no new human-only command and no new way to approve half a design by accident.
+- **Default is as before.** `routing.intent_only_modes` is empty, so L2 and L3 require both parts. Whether the plan
+  part is required is read when the approval is checked, not stored, so changing the setting applies to approvals
+  that already exist. The hashes of all artifacts are always kept, so tightening it again loses nothing.
+- **A flag keeps both.** A feature with a safety or approval flag (a sticky gate reason) requires both parts in every
+  mode. Intent-only is for work the owner has already said is lower risk.
+- **Old approvals keep working.** An approval with one `bundle_hash` is read by its per-artifact hashes, which it
+  already holds: each part is valid while its files match. A valid old approval counts as both parts. Nothing in
+  `state.json` is rewritten.
+- **What invalidates what.** A change to a required part invalidates the whole design approval, cascades to the final
+  approval, and moves the state back to `planning`, as before. A change to the plan part when it is not required
+  does nothing: the approval stays, and the final approval is still bound to the code tree.
+- **Shown.** `hr status` and `overview.md` say "intent approved, plan approved", or "intent approved (plan not
+  required here)". The review page puts the same words after the approval date in its final-review lead. Nothing
+  else on the page changed.
+- **Hotfix and drills are untouched.** A deferred review calls the same function and records the same parts. Red
+  pill drills still fire at `hr approve design` through the same hook, and a drill never changes an approval hash.
+- **Default chosen for now (open question in the issue):** any change to `test-plan.json` still invalidates the
+  intent approval, including adding a test. The verification contract is part of what the human approved. Letting
+  a tighter test through without a new approval is a separate decision for the owner.
+- **Default chosen for now (open question in the issue):** `overview.md` and the review page show which parts are
+  approved, in the words above. The review page change is one clause in an existing line.
+- **Left out:** selecting intent-only by path. `routing.intent_only_modes` selects by mode only; the issue says "modes
+  or paths", and a path rule needs a decision on what to do when a change touches both kinds of path. Also left
+  out: approving one part alone, and a separate record per part.
+
+## Worktrees get their untracked dependencies, and environment errors are not failing tests (issue 42)
+
+- **A fresh worktree has none of the untracked directories a repository needs to run its tests.** `fail_first`
+  base runs (`fidelity.ensure_base`) and task worktrees (`scheduler.worktrees.create`) both start from tracked
+  files only. Two keys in `config.yaml` say how to get the rest: `worktree.shared_paths` (paths of the main
+  checkout that appear in the worktree) and `worktree.setup_command` (a shell command run in the worktree after
+  them). Both default to empty, and with neither set nothing changes. One small module,
+  `runtime/verification/worktree_env.py`, does `prepare` and `release` for both callers, so `fidelity.py` only
+  gains a call before the run and a call before the worktree is removed.
+- **Default chosen for now (open question in the issue): Windows links.** A symlink where the OS allows it. On
+  Windows without the right to make symlinks, a directory becomes a junction (`_winapi.CreateJunction`, then
+  `mklink /J`), and a file is copied. A directory that cannot be junctioned is copied too, as the last resort.
+  The method used (`symlink`, `junction` or `copy`) is recorded per path in the base run (`worktree_env`) and
+  in the worktree record (`env`), and shown in the log header and by `hr worktree create`.
+- **Default chosen for now (open question in the issue): error classification.** Only four things count as an
+  environment error: exit 127 (POSIX command not found), exit 9009 (Windows command not found), the setup
+  command failing (any non-zero exit or timeout), and the command not starting at all (an `OSError` on spawn).
+  No test framework is named and no output is matched, so a tool that is found but broken is still an ordinary
+  failure. The pytest split is unchanged: exit 1 is a failed test, 2 to 5 are errors that still count as
+  failing before the change, and 124 is a timeout error as before.
+- **An environment error is never the failing run.** It is stored as a base run with `before: environment` and
+  an `env_cause` (`command_not_found`, `setup_failed`, `spawn_failed`). `proof_state` returns `environment`
+  for it, so a later pass is shown as "not accepted: no failing run before the change", the test is not locked,
+  and the results table says "the run before the change hit an environment error (cause)". `hr verify` prints
+  `[BASE-ENV]` with the cause and points to `worktree.setup_command` and `worktree.shared_paths`. Because the
+  fix lives outside the test files, the next `hr verify` runs the base again by itself, without `--rerun-base`.
+  A failed setup does not run the test at all.
+- **The links are removed before the worktree is.** Git and `shutil.rmtree` must never walk into a link that
+  leads back to the main checkout, so `release` removes each link (never what it points to) or copy first.
+  Task worktrees record what was shared, so `hr worktree remove` can do the same.
+- **A link counts as an untracked change unless git is told otherwise.** `.venv/` in a `.gitignore` matches
+  a directory and not a symlink, so a task worktree would be dirty and could not merge. For task worktrees only,
+  the links git does not already ignore are added to `.git/info/exclude`, which is local and never committed.
+  This is the one change to the user's repository outside the worktree. It is idempotent and only hides what
+  the runtime itself put there.
+- **A failing setup in a task worktree does not stop the worktree from being created.** The worktree and its
+  branch already exist and the task is `in_progress`, so undoing it half-way is messier than reporting. The
+  failure is recorded in the worktree record and the `worktree_setup_failed` event, printed as `[SETUP FAILED]`,
+  and written into the worker's brief so the worker reports it and does not try to fix the environment.
+- **Setup runs once per base run and once per worktree.** No cache between runs. A slow setup is the owner's to
+  speed up (a shared path is the cheap way). It runs with `verification.default_timeout_seconds`.
+- **Left out:** the setup does not see the main checkout's path in an environment variable, a shared path
+  that is missing in the main checkout is skipped and reported (not an error), and `hr doctor`-style
+  checking of the keys is not added. Reusing the base worktree across tests or for before/after diffs is
+  issue 55.
+## Enforce a task's `scope.paths` against its diff (issue 41)
+
+- **The boundary was a request, not a check.** The worker prompt and `hr schedule` rely on `scope.paths`, but
+  nothing compared them with the files a task changed, so a task could edit anything, pass its tests and be
+  verified or merged. `hr task <id> verified` and `hr worktree merge <id>` now list the changed files
+  (`runtime/scope.py`) and refuse when any is outside the paths. The message names the files and the two ways
+  on: revert the edit, or record the boundary change with `hr scope-change` and re-plan. Nothing new is
+  recorded by the refusal itself.
+- **What is the task's diff.** In a worktree: from `git merge-base <integration branch> HEAD` to the working
+  tree, so a task that was rebased is not charged with the lines it pulled in, and uncommitted lines at L0 and
+  L1 are seen. Without a worktree: since the deepest of the feature's `base_sha`, the commit of an already
+  verified task and the merge of a worktree task, the same attribution `runtime/size.py` uses. `.human-rights/`
+  is excluded. A rename is a delete plus an add, so both paths must be inside. Where git cannot say (no repo, no
+  base commit) the check is skipped, which only happens at L0 and L1 because `verified` already needs git at
+  L2 and L3.
+- **Paths.** An entry without a wildcard covers the file and what is under it. An entry with `*`, `?`, `[` or
+  `**` is a glob over the whole path (`*` does not cross `/`, `**` does), and a match on a parent directory covers
+  the files in it. This is stricter than the overlap test in `scheduler/dag.py`, which only needs a prefix.
+- **No `scope.paths`.** Unchanged at L0 and L1. Refused at L2 and L3, also when the task changed nothing,
+  because plan-check and the scheduler already expect a declared footprint there and the refusal is simpler to
+  explain than a special case for an empty diff.
+- **Default chosen for now (open question in the issue): the test files a task's tests name in `test_files`
+  count as inside that task's scope without being listed in `scope.paths`.** They are in the approved plan
+  and the fail-first rules lock them, so a second declaration would only repeat it. "A task's tests" are those
+  in its `verification` list and the task-level tests that name it in `task_ids`, required or not. Another
+  task's test files do not count. The brief for the worker lists them.
+- **Default chosen for now (open question in the issue): a shared lockfile has no exception.** It must be in
+  `scope.paths` or go through `hr scope-change`, like any file. A rule that said "lockfiles are fine" would be
+  a hole for the dependency changes this check is for. The cost is a plan that lists `package-lock.json` for
+  every task that adds a dependency.
+- **Left out:** a path that is only in `scope.modules` is not a boundary here, because modules are names and
+  not files. The sequential attribution can charge a task with a stray commit made between two tasks outside
+  the workflow. The refusal is not logged as an event, so `hr metrics` does not count it.
