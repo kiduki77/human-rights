@@ -148,6 +148,17 @@
             "type": "string",
             "description": "why the test cannot fail before the change; shown next to the test"
           },
+          "compare_base": {
+            "type": "boolean",
+            "description": "command tests only: also run the test at the commit the feature started from and show its output and exit code before and after, as Changed or Preserved behaviour. Agent steps and screenshots are not compared"
+          },
+          "compare_expect": {
+            "enum": [
+              "same",
+              "changed"
+            ],
+            "description": "with compare_base: what the plan expects. A delta that differs from it is marked unexpected. A regression test expects same"
+          },
           "real": {
             "type": "array",
             "items": {

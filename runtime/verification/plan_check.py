@@ -297,6 +297,7 @@ def connection_problems(tid: str, t: Dict[str, Any]) -> List[str]:
 
 def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, Any]], strict: bool,
                   bind: bool = False):
+    from runtime.verification import behaviour
     from runtime.verification.evidence import runner_of
 
     hard: List[str] = []
@@ -306,6 +307,7 @@ def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, A
         steps = t.get("steps") or []
         if runner == "command" and not t.get("command"):
             hard.append(f"{tid}: runner is command but there is no command")
+        hard += behaviour.plan_problems(tid, t)
         if bind and runner == "command":
             hard += bound_problems(tid, t)
         if runner != "command":
