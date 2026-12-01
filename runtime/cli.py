@@ -207,7 +207,8 @@ def cmd_classify(ws: Workspace, args) -> int:
     touched = floor.touched(ws, st, declared)
     hits = policy.hits(ws, st, declared)
     past = history.evaluate(ws, touched, exclude=f.id)
-    result = route(_read_json_arg(args.axes), flags, ws.config(), hits, past, lang_of(ws))
+    cfg = ws.config()
+    result = route(_read_json_arg(args.axes), flags, cfg, hits, past, lang_of(ws))
     old_probe = (st.get("routing") or {}).get("probe")
     notes = apply_route(st, result, now())
     st["routing"]["declared_paths"] = declared
@@ -224,7 +225,7 @@ def cmd_classify(ws: Workspace, args) -> int:
            history=result["history"])
     gates = ", ".join(sorted({f"{g['gate']} ({g['reason']})" for g in st["gate_reasons"]})) or "none"
     print(f"mode: {st['mode']}  |  required gates: {gates}")
-    for r in result["reasons"] + notes:
+    for r in result["reasons"] + notes + _autonomy_notes(ws, cfg):
         print(f"  - {r}")
     if probe:
         others = probe["consumers"]
@@ -281,6 +282,55 @@ def _probe_scan(ws: Workspace, f: Feature, st: Dict[str, Any], declared: List[st
     found = probe.scan(ws, st, declared)
     probe.record(f, found)
     _print_scan(found)
+    return 0
+
+
+def _autonomy_notes(ws: Workspace, cfg: Dict[str, Any]) -> List[str]:
+    from runtime.i18n import lang_of, t
+
+    lang = lang_of(ws)
+    out = []
+    for note in (cfg.get("autonomy") or {}).get("notes") or []:
+        values = {k: (t(lang, v) if k == "why" else v) for k, v in note.items() if k != "key"}
+        out.append(t(lang, note["key"], **values))
+    return out
+
+
+def cmd_autonomy(ws: Workspace, args) -> int:
+    from runtime import autonomy, human
+    from runtime.i18n import lang_of, t
+
+    ws.require_init()
+    lang = lang_of(ws)
+    if args.action == "set":
+        profile = args.profile
+        if profile not in autonomy.PROFILES:
+            raise HRError(f"hr autonomy set <profile>: the profile is one of {', '.join(autonomy.PROFILES)}")
+        if autonomy.is_loosening(ws, profile):
+            autonomy.refuse_without_boundary(ws, lang, profile)
+            who = human.resolve(ws, args.by, args.quote)
+        elif args.quote is not None:
+            who = human.resolve(ws, args.by, args.quote)
+        else:
+            who = {"by": args.by or "agent", "via": "unquoted"}
+        entry = autonomy.set_profile(ws, profile, who)
+        fid = ws.active_feature_id()
+        if fid:
+            actor = "agent" if who["via"] == "unquoted" else f"human:{who['by']}"
+            ws.resolve(fid).emit("autonomy_changed", actor=actor, action=entry["action"], before=entry["from"],
+                                 after=entry["to"], **human.proof_fields(who))
+        print(t(lang, "autonomy_set", action=t(lang, "autonomy_set_" + entry["action"]), before=entry["from"],
+                after=entry["to"], by=who["by"], via=who["via"]))
+        if fid:
+            print(t(lang, "autonomy_apply_later"))
+        return 0
+    cfg = ws.config()
+    a = cfg["autonomy"]
+    print(t(lang, "autonomy_line", effective=a["effective"], requested=a["requested"], owner=a["owner"]))
+    for line in _autonomy_notes(ws, cfg):
+        print(f"  ! {line}")
+    for name in autonomy.PROFILES:
+        print(f"  {'*' if name == a['effective'] else ' '} {name}: {t(lang, 'autonomy_desc_' + name.replace('-', '_'))}")
     return 0
 
 
@@ -410,6 +460,9 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "tasks": {"total": len(tasks), "by_status": _count(t.get("status", "planned") for t in tasks)},
         "tests": {"required": len(summ["rows"]), "by_status": summ["counts"]},
         "worktrees": {k: v.get("status") for k, v in (st.get("parallel") or {}).get("worktrees", {}).items()},
+        "checkpoint": st.get("checkpoint"),
+        "rollbacks": [{"task_id": k, **x} for k, v in (st.get("parallel") or {}).get("worktrees", {}).items()
+                      for x in v.get("rollbacks", [])],
         "unresolved_failures": [x["id"] for x in failures.unresolved(f)],
         "test_changes": [x["test"]["id"] for x in fidelity.pending(f)] if st.get("kind") != "group" else [],
         "substitutes": [x["test"]["id"] for x in environments.pending(f)],
@@ -467,6 +520,12 @@ def _format_status(d: Dict[str, Any]) -> str:
     if d.get("worktrees"):
         lines.append("worktrees: " + ", ".join(f"{k} {v}" for k, v in sorted(d["worktrees"].items()))
                      + (f"  ({len(active_wt)} active)" if active_wt else ""))
+    if d.get("checkpoint"):
+        c = d["checkpoint"]
+        lines.append(f"last verified checkpoint: {c['sha'][:10]} ({c.get('kind')}" + (f", {c['task_id']}" if c.get("task_id") else "") + ")")
+    for x in d.get("rollbacks") or []:
+        lines.append(f"rolled back: {x['task_id']} to {x['checkpoint'][:10]} ({x['trigger']}); failed work on {x['failed_ref']}; "
+                     f"report {x['report']}")
     if d.get("human_flags"):
         lines.append("human review flags: " + "; ".join(f"{x['item']}" + (f" ({x['note']})" if x["note"] else "") for x in d["human_flags"]))
     if d.get("grading_samples"):
@@ -643,11 +702,20 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     return 0 if res["ok"] else 3
 
 
-def _boundary_gate(f: Feature, st: Dict[str, Any], status: str) -> None:
+def _boundary_gate(f: Feature, st: Dict[str, Any], status: str, task_id: str) -> None:
     from runtime.routing import policy
 
-    if status == "verified":
+    if status != "verified":
+        return
+    try:
         policy.enforce(f, st)
+    except GateError as exc:
+        from runtime.scheduler import checkpoints
+
+        note = checkpoints.on_boundary_breach(f, st, task_id, str(exc))
+        if note:
+            raise GateError(f"{exc}\n{note}")
+        raise
 
 
 def cmd_task(ws: Workspace, args) -> int:
@@ -664,7 +732,7 @@ def cmd_task(ws: Workspace, args) -> int:
     task = next((t for t in graph.get("tasks", []) if t["id"] == args.task_id), None)
     if task is None:
         raise HRError(f"no such task: {args.task_id}")
-    _boundary_gate(f, st, args.status)
+    _boundary_gate(f, st, args.status, task["id"])
     if args.status in ("in_progress", "implemented", "verified") and st["state"] not in ("executing", "verifying_tasks", "integrating"):
         raise GateError(f"implementation/verification status changes are only allowed in executing, verifying_tasks or integrating (current: {st['state']})")
     if args.status == "verified":
@@ -689,6 +757,10 @@ def cmd_task(ws: Workspace, args) -> int:
             "worktree": (st.get("parallel") or {}).get("worktrees", {}).get(task["id"], {}).get("status") == "active",
             "verified_at": now(),
         }
+        if fp["git"] and not fp["dirty"]:
+            from runtime.scheduler import checkpoints
+
+            checkpoints.record_task(f, task["id"], fp["commit_sha"], task["verified_evidence"]["run_ids"])
     prev = task.get("status", "planned")
     task["status"] = args.status
     if args.note:
@@ -806,6 +878,9 @@ def cmd_verify(ws: Workspace, args) -> int:
         runs = runner.run_tests(f, tests, timeout, env, retries, cwd=root_t,
                                 worktree_task=args.task if root_t != ws.root else None, max_parallel=parallel,
                                 rerun_base=args.rerun_base)
+    from runtime.scheduler import checkpoints
+
+    checkpoints.after_verify(f)
     failed = 0
     tests_by_id = {t["id"]: t for t in plan.get("tests", [])}
     for r in runs:
@@ -1639,7 +1714,9 @@ def cmd_worktree(ws: Workspace, args) -> int:
         if not rows:
             print("no worktrees")
         for tid, w in sorted(rows.items()):
-            print(f"{tid} [{w['status']}] {w['branch']}  {w['path']}" + (f"  ({w['status_note']})" if w.get("status_note") else ""))
+            cp = f"  checkpoint {w['checkpoint']['sha'][:10]}" if w.get("checkpoint") else ""
+            print(f"{tid} [{w['status']}] {w['branch']}  {w['path']}{cp}"
+                  + (f"  ({w['status_note']})" if w.get("status_note") else ""))
         return 0
     if not args.task_id:
         raise HRError("task id required")
@@ -1664,6 +1741,16 @@ def cmd_worktree(ws: Workspace, args) -> int:
             worktrees.remove(f, st, args.task_id, force=False)
             f.save_state(st)
             print(f"{args.task_id}: worktree removed")
+        return 0
+    if args.wt_cmd == "rollback":
+        from runtime.scheduler import checkpoints
+
+        res = checkpoints.roll_back(f, args.task_id, "manual")
+        if not res["done"]:
+            raise GateError(f"{args.task_id}: not rolled back: {res['why']}")
+        print(f"{args.task_id}: rolled back to {res['checkpoint'][:10]} ({res['checkpoint_kind']}); "
+              f"failed work kept on {res['failed_ref']}")
+        print(f"  diff: {res['diff']}\n  report: {res['report']}")
         return 0
     if args.wt_cmd == "remove":
         rec = worktrees.remove(f, st, args.task_id, args.force)
@@ -2510,8 +2597,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--start", action="store_true")
     sp.add_argument("--max", type=int)
     sp.add_argument("--json", action="store_true")
-    sp = add("worktree", cmd_worktree, "task worktrees: create / merge / remove / list / brief")
-    sp.add_argument("wt_cmd", choices=("create", "merge", "remove", "list", "brief"))
+    sp = add("worktree", cmd_worktree, "task worktrees: create / merge / remove / list / brief / rollback")
+    sp.add_argument("wt_cmd", choices=("create", "merge", "remove", "list", "brief", "rollback"))
     sp.add_argument("task_id", nargs="?")
     sp.add_argument("--force", action="store_true")
     sp.add_argument("--remove", action="store_true", help="with merge: remove the worktree afterwards")
@@ -2590,6 +2677,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("rest", nargs="*", help="set <key> <value> | unset <key> | add <section> <glob> [level] | "
                                             "remove <section> <glob> | override <glob>")
     sp.add_argument("-f", "--feature", help="override and list: FEAT-NNN (default: active feature)")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp = add("autonomy", cmd_autonomy, "[set to a more permissive profile is a human decision: --by, or --quote from chat] "
+             "how much the human reviews: plan-reviewed, risk-autonomous, intent-driven", feature=False)
+    sp.add_argument("action", nargs="?", choices=("show", "set"), default="show")
+    sp.add_argument("profile", nargs="?", help="set: plan-reviewed, risk-autonomous or intent-driven")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     add("merge-check", cmd_merge_check, "can this be merged? (approved code, live GitHub state)")

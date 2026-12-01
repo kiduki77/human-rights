@@ -20,6 +20,7 @@ HUMAN_ONLY_COMMANDS = [
     r"hotfix\s+(?:start|review)",
     r"policy\s+(?:set|unset|add|remove|override|accept)",
     r"intent\s+(?:promote|remove|accept)",
+    r"autonomy\s+set\s+[\"']?(?:risk-autonomous|intent-driven)",
 ]
 INTERNAL_FILES = [
     r"state\.json",
@@ -46,6 +47,7 @@ POLICY = re.compile(r"\.(?:human-rights|workflow)[/\\]+policy\.(?:yaml|seal)")
 INTENT = re.compile(
     r"\.(?:human-rights|workflow)[/\\]+intent[/\\]+(?:(?:invariants|decisions|preferences|delegation)\.yaml|intent\.seal)"
 )
+AUTONOMY = re.compile(r"\.(?:human-rights|workflow)[/\\]+autonomy(?:\.seal|-log\.jsonl)")
 SECRET = re.compile(r"redpill(?:-pool)?\.json")
 SAMPLE = re.compile(r"grading-sample\.json")
 QUOTE = re.compile(r"\s--quote(?:\s|=)")
@@ -77,6 +79,12 @@ INTENT_MESSAGE = (
     "invariants, decisions, preferences and delegations that outlive a feature, and the agent cannot change them. "
     "Read them with `hr intent relevant`. The owner changes them in chat through "
     "`hr intent promote|remove|accept ... --quote \"<their words>\"`."
+)
+AUTONOMY_MESSAGE = (
+    "human-rights: autonomy.seal and autonomy-log.jsonl belong to the owner. They hold the autonomy profile the owner "
+    "chose and the log of its changes, and the agent cannot change them. Editing `autonomy.profile` in config.yaml "
+    "cannot loosen it either. The owner moves to a more permissive profile in chat through "
+    "`hr autonomy set risk-autonomous|intent-driven --quote \"<their words>\"`."
 )
 
 
@@ -127,6 +135,8 @@ def main() -> None:
             deny(POLICY_MESSAGE)
         if INTENT.search(cmd) and WRITE_HINT.search(cmd):
             deny(INTENT_MESSAGE)
+        if AUTONOMY.search(cmd) and WRITE_HINT.search(cmd):
+            deny(AUTONOMY_MESSAGE)
         sys.exit(0)
 
     if tool in ("Read", "Grep") and SECRET.search(str(inp.get("file_path") or inp.get("path") or "")):
@@ -146,6 +156,8 @@ def main() -> None:
             deny(POLICY_MESSAGE)
         if INTENT.search(path.replace("\\", "/")):
             deny(INTENT_MESSAGE)
+        if AUTONOMY.search(path.replace("\\", "/")):
+            deny(AUTONOMY_MESSAGE)
         if PROTECTED.search(path.replace("\\", "/")):
             deny(
                 "human-rights: this file is written only by the hr runtime (single state writer). "

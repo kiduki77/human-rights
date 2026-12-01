@@ -37,6 +37,7 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    `redpill on|off|reveal`,
    `hotfix start|review`,
    `policy set|unset|add|remove|override|accept`,
+   `autonomy set risk-autonomous|intent-driven` (a more permissive profile; a stricter one needs no quote),
    `intent promote|remove|accept`;
    `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
@@ -168,6 +169,11 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    test files and new dependencies, forbidden paths, and boundary triggers. `hr task ... verified` and every later
    transition are refused with `[policy]` when the change crosses one. Stop and show it to the human; you cannot
    change that file either. See [routing](references/routing.md#boundary-policy-limits-forbidden-paths-triggers).
+   The owner may also have chosen an autonomy profile (`hr autonomy`): `plan-reviewed` (the default),
+   `risk-autonomous` or `intent-driven`. It changes which gates `hr classify` sets and which parts of the design
+   approval are required, and the classify output says so. A safety flag and the owner's floor and policy paths
+   keep every gate in every profile. You cannot loosen the profile by editing `config.yaml`, and the runtime
+   ignores such an edit. See [config](references/config.md#autonomy-profiles).
    For L2 and L3, **decide the size in the same command**: `--size single|compound --size-reason "..."`.
    Compound means the request holds two or more results that can each be verified and shipped on their
    own. See [splitting](references/splitting.md). A request that is plainly compound (a specification
