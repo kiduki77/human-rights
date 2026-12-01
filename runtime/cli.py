@@ -558,6 +558,12 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     f = _feature(ws, args)
     st = f.state()
     res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
+    from runtime import oracle
+
+    o_hard, o_warn = oracle.plan_problems(f)
+    res["hard_fail"] += o_hard
+    res["warnings"] += o_warn
+    res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
         _print_json(res)
@@ -910,6 +916,34 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         _print_json(out)
     else:
         print(prompt)
+    return 0
+
+
+def cmd_oracle_brief(ws: Workspace, args) -> int:
+    from runtime import oracle
+
+    b = oracle.brief(_feature(ws, args))
+    if args.json:
+        _print_json(b)
+    else:
+        print(b["prompt"])
+    return 0
+
+
+def cmd_oracle_submit(ws: Workspace, args) -> int:
+    from runtime import oracle
+
+    f = _feature(ws, args)
+    res = oracle.submit(f, _read_json_arg(args.source if args.source == "-" else "@" + args.source))
+    for t in res["tests"]:
+        print(f"{t['id']} {t['title']} ({t['type']}; {', '.join(t['requirement_ids'])}): added to the test plan, "
+              f"test files locked")
+    for s in res["skipped"]:
+        print(f"{s['requirement_id']}: skipped by the author: {s['reason']}")
+    if res["uncovered"]:
+        print("must-requirements with no oracle test (the implementer's own tests cover them): "
+              + ", ".join(res["uncovered"]))
+    print(f"{len(res['tests'])} tests accepted")
     return 0
 
 
@@ -1327,8 +1361,10 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
+        from runtime import oracle
+
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"]]
+                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -1957,6 +1993,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("test-brief", cmd_test_brief, "work order for hr-tester to run an agent test (steps, pass criteria, evidence)")
     sp.add_argument("test_id")
     sp.add_argument("--json", action="store_true")
+    sp = add("oracle-brief", cmd_oracle_brief, "work order for hr-oracle-author: the requirements and the test conventions, nothing of the design (L2, L3; needs oracle.enabled)")
+    sp.add_argument("--json", action="store_true")
+    sp = add("oracle-submit", cmd_oracle_submit, "[hr-oracle-author only] submit black-box tests: they join the test plan and their files are locked")
+    sp.add_argument("--from", dest="source", required=True, metavar="FILE", help="JSON file, or - for stdin")
     sp = add("record-agent", cmd_record_agent, "record an agent-run test from the tester's report (per-step evidence required)")
     sp.add_argument("test_id")
     sp.add_argument("--report", help="report.json path (default: the test's evidence directory)")

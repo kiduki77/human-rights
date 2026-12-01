@@ -207,7 +207,7 @@ lines, and its size line comes from `hr render`, as at L0.
 | Clarify intent | `clarifying` | 3-5 questions per round, then answers into `requirements.json` and `requirements.md` | [elicitation](references/elicitation.md) |
 | Investigate code | `investigating` | Evidence-backed findings, Verified/Inferred/Unknown, in `details/codebase.md` | [investigation](references/investigation.md) |
 | Alternatives & design | `planning` | Compare alternatives only when real ones exist; list in `design.md` what it introduces and the existing thing each new part replaces; write `design.md` and `details/research.md` | [investigation](references/investigation.md) |
-| Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |
+| Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests; with `oracle.enabled`, the black-box tests come from `hr-oracle-author`), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |
 | Quality gate | `planning` | `hr plan-check` with zero hard fails, plus an independent review | [planning](references/planning.md) |
 | Design approval | `awaiting_design_approval` | `hr render`, then request approval | [approvals](references/approvals.md) |
 | Implement & verify tasks | `executing` / `verifying_tasks` | Tasks in DAG order: commit, `hr verify --task`, `hr task ... verified` | [execution](references/execution.md) |
@@ -278,6 +278,10 @@ conversation is always the single writer of workflow state.
 - `hr-redpill-author`: when red pill mode is on, writes drill candidates for the feature before each
   approval request (`hr redpill brief --gate <gate> --json`). It submits them to the runtime itself. You
   receive a count and nothing else, and you never look at its work.
+- `hr-oracle-author`: when `oracle.enabled` is on (L2, L3), writes the black-box tests from the requirements
+  before the design is used (`hr oracle-brief --json`). It submits them itself with `hr oracle-submit`, and the
+  runtime adds them to the plan and locks their files. It never sees the design, the task graph or the code, and
+  you never edit its entries ([planning](references/planning.md#tests-written-by-the-oracle-author)).
 - `hr-tester`: runs one agent test (browser end-to-end, UI behaviour, a backend called from outside, a desktop app, exploratory probing) against the
   approved steps and pass criteria, with evidence per step. It never edits code. The conversation that
   wrote the code never grades its own agent tests.

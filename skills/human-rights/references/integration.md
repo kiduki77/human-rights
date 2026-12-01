@@ -102,6 +102,11 @@ test data or a mocked module that the test imports can change without a trace, a
 or a human has no file to bind. Name the helper files that hold assertions. The locked copy proves a file is
 unchanged, not that the test is good.
 
+A test written by the oracle author (`authored_by: oracle`) is locked when it is submitted, before the design is
+approved and before any code exists. The rules above then apply from the start: the first run of the test against the
+starting commit is the failing run, and a later change to its files is listed at final approval. Treat a request to
+change one of these files as the human's decision, not yours.
+
 ## Environments
 
 The owner can list the environments in `.human-rights/config.yaml`, strongest first:

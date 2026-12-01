@@ -28,6 +28,8 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `redpill.author` | `agent` | `agent`: `hr-redpill-author` writes candidates for each plan, and an approval request waits for them. `builtin`: the runtime's own lists and row alterations, for hosts without sub-agents |
 | `redpill.max_flags` | `3` | A catch made by naming more than this many rows in one approval is recorded as a separate outcome. It is left out of the catch rate and does not move the adaptive level. Naming more rows is still allowed |
 | `redpill.language` | `""` | Language of the scolding (`en`, `ko`); empty follows `docs.language` |
+| `oracle.enabled` | `false` | The oracle author: at L2 and L3 an independent agent writes the black-box tests from `requirements.json` before the design is used, and the runtime locks their files. Plan-check refuses a plan without them while this is on (see [planning](planning.md#tests-written-by-the-oracle-author)). Making it the default for L3 is a later step |
+| `oracle.modes` | `[L2, L3]` | Which modes the oracle author applies to, when enabled. Only `L2` and `L3` are accepted, because the fail-first and lock rules only bind there |
 | `hotfix.review_within_hours` | `24` | How long the human has to review a hotfix, counted from the moment its change is ready to merge. After that, `hr new` and `hr start` refuse until it is reviewed, and `hr status` marks it `OVERDUE` (see [approvals](approvals.md#hotfix-review-after-the-change)) |
 | `grading_sample.one_in` | `20` | About 1 in N ungated (L0, L1) decisions is picked at random, in code, for the human to check later (see [routing](routing.md#sampling-ungated-decisions)). `0` turns it off. A hand edit of this key is not detected |
 | `docs.language` | `en` | Language of everything humans read under `.human-rights/`: templates (`templates/<lang>/`), rendered tables, red pill plants. `en` or `ko`. The structural checks are language-agnostic |
@@ -39,15 +41,15 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `docs.allowed_phrases` | `[]` | Hits to accept because they are real terms here (a product name, a field label) |
 
 | `agents.preset` | `balanced` | Which preset the values below came from (`hr init --agents <preset>`): `balanced`, `quality`, `economy`, `inherit` |
-| `agents.<role>_model` | see below | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` (the session's model). Roles: `investigator`, `plan_reviewer`, `code_reviewer`, `task_worker`, `tester`, `redpill_author` |
+| `agents.<role>_model` | see below | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` (the session's model). Roles: `investigator`, `plan_reviewer`, `code_reviewer`, `task_worker`, `tester`, `redpill_author`, `oracle_author` |
 | `agents.<role>_effort` | see below | `low`, `medium`, `high`, `xhigh`, `max`, or empty for the model's default |
 
-| Preset | `hr-investigator` | `hr-plan-reviewer` | `hr-code-reviewer` | `hr-task-worker` | `hr-tester` | `hr-redpill-author` |
-|---|---|---|---|---|---|---|
-| `balanced` (default) | sonnet / medium | opus / high | opus / high | sonnet / high | sonnet / high | sonnet / high |
-| `quality` | opus / medium | opus / high | opus / high | opus / high | opus / high | opus / high |
-| `economy` | haiku / default | sonnet / high | sonnet / high | sonnet / medium | sonnet / medium | sonnet / medium |
-| `inherit` | session model | session model | session model | session model | session model | session model |
+| Preset | `hr-investigator` | `hr-plan-reviewer` | `hr-code-reviewer` | `hr-task-worker` | `hr-tester` | `hr-redpill-author` | `hr-oracle-author` |
+|---|---|---|---|---|---|---|---|
+| `balanced` (default) | sonnet / medium | opus / high | opus / high | sonnet / high | sonnet / high | sonnet / high | sonnet / high |
+| `quality` | opus / medium | opus / high | opus / high | opus / high | opus / high | opus / high | opus / high |
+| `economy` | haiku / default | sonnet / high | sonnet / high | sonnet / medium | sonnet / medium | sonnet / medium | sonnet / medium |
+| `inherit` | session model | session model | session model | session model | session model | session model | session model |
 
 A `config.yaml` written before `code_reviewer` existed has no value for it and gets `opus` / `high`. Run
 `hr init --agents <preset>` again, or add `code_reviewer_model` and `code_reviewer_effort`, to change it.
