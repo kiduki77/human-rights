@@ -104,6 +104,7 @@ def _set_task_status(feature: Feature, task_id: str, status: str) -> None:
 
 
 def merge(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
+    from runtime import scope
     from runtime.scheduler.dag import dep_done
 
     root = feature.ws.root
@@ -118,6 +119,7 @@ def merge(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
     wfp = fingerprint(wpath)
     if wfp["dirty"]:
         raise GateError(f"{task_id} worktree has uncommitted changes: " + ", ".join(wfp["dirty_paths"][:5]))
+    scope.enforce(feature, st, task, wpath)
     if (task.get("verified_evidence") or {}).get("code_tree") != wfp["code_tree"]:
         raise GateError(f"{task_id} changed after it was verified; re-run `hr verify --task {task_id}` and re-verify")
     tasks = {t["id"]: t for t in feature.task_graph().get("tasks", [])}
@@ -174,7 +176,10 @@ def remove(feature: Feature, st: Dict[str, Any], task_id: str, force: bool) -> D
 
 
 def brief(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
+    from runtime import scope
+
     task = _task(feature, task_id)
+    test_files = scope.test_file_patterns(feature, task)
     rec = _par(st)["worktrees"].get(task_id) or {}
     tests = {t["id"]: t for t in feature.test_plan().get("tests", [])}
     reqs = {r["id"]: r for r in feature.requirements().get("requirements", [])}
@@ -192,6 +197,7 @@ def brief(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
         "Acceptance criteria:",
         *[f"  - {a['id']}: {a['text']}" for a in task.get("acceptance_criteria", [])],
         "You may change only: " + ", ".join((task.get("scope") or {}).get("paths", [])),
+        *([f"Also allowed: the test files your checks name: {', '.join(test_files)}"] if test_files else []),
         "Contracts: provides " + (", ".join((task.get("contracts") or {}).get("provides", [])) or "none")
         + "; consumes " + (", ".join((task.get("contracts") or {}).get("consumes", [])) or "none"),
         "Checks that must pass (run them yourself inside the worktree while iterating):",
@@ -201,7 +207,8 @@ def brief(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
         "  - Work only inside the worktree path above. Never touch the main checkout.",
         "  - Never edit anything under .human-rights/ and never run the hr command; the coordinator records state.",
         "  - If the task needs a change outside the allowed paths or a contract change, stop and report it as a "
-        "scope change instead of making it.",
+        "scope change instead of making it. The coordinator compares your commits with the allowed paths and "
+        "refuses to verify or merge the task if any file is outside them (a lockfile too).",
         f"  - Commit your work on the branch with a message starting with '{feature.id} {task_id}'. Leave no uncommitted changes.",
         "  - Report back: commit SHA, what changed (2-3 lines), check results you saw, and anything unresolved.",
         "    Your own test output is a hint only; the coordinator re-runs the checks and records the evidence.",
