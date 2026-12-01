@@ -120,6 +120,22 @@ it passed. At L2 and L3, two fields on each `command` test deal with that.
   artifact) is not in the temporary worktree. A run that fails for that reason shows as an error. Read the
   log before you trust it.
 
+### What an integration test connects to (`real`, `replaced`)
+
+An integration or e2e test is a label, and a test with that label can replace the database, the network and
+the other service with mocks and still pass. The human cannot see that from the type. So at L2 and L3
+every `integration` and `e2e` test states two lists in `test-plan.json`:
+
+- `real`: what the test connects to for real, for example `["postgres", "http"]`.
+- `replaced`: what it replaces with a mock, stub or fake, for example `["payment provider"]`.
+
+Plan-check refuses such a test that states neither key. An empty list is a statement: `"replaced": []`
+says nothing is replaced. Name services and systems the way the repository does, not the test's fixtures.
+The lists are your claim. The runtime does not check them, and the reviewer cannot tell from them that a
+mock is not used somewhere you did not list, so read the test before you write them and list what it
+really does. Both lists are shown under the pass criteria in the tables, and the human approves them with
+the plan. Changing them later is a plan change.
+
 ### How much to re-run (`regression`, `covers`)
 
 - `regression: {"scope": "targeted" | "full", "rationale": "..."}` at the top of the file. Decide it from

@@ -407,9 +407,14 @@ class ViewRichCardTest(ViewBase):
         self.go()
         nodes = self.nodes()
         n = nodes["FEAT-001:TEST-010"]
-        self.assertEqual([f[0] for f in n["fields"]], ["fld_pass_criteria", "fld_type", "fld_how", "fld_covers"])
+        self.assertEqual([f[0] for f in n["fields"]],
+                         ["fld_pass_criteria", "fld_connects", "fld_type", "fld_how", "fld_covers"])
         fields = dict(n["fields"])
         self.assertEqual(fields["fld_type"], "e2e")
+        self.assertEqual(fields["fld_pass_criteria"], "AC-001, AC-002 and AC-003 met")
+        self.assertEqual(fields["fld_connects"], "Real: 4 SITL vehicles, MAVLink links, backend · "
+                         "Replaced: ground-station UI (driven through its API)")
+        self.assertNotIn("fld_connects", dict(nodes["FEAT-001:TEST-004"]["fields"]))
         plan = {t["id"]: t for t in json.loads((self.fdir / ".internal" / "test-plan.json").read_text(encoding="utf-8"))["tests"]}
         self.assertEqual(fields["fld_how"], plan["TEST-010"]["command"])
         human = nodes["FEAT-001:TEST-013"]
@@ -442,9 +447,10 @@ class ViewRichCardTest(ViewBase):
                              pass_criteria="the process starts", difficulty="easy"))
         text = self.page()
         nodes = meta_of(text)["nodes"]
-        self.check_same_shape(nodes, "FEAT-001:" + act["id"], "FEAT-001:TEST-004")
+        self.check_same_shape(nodes, "FEAT-001:" + act["id"], "FEAT-001:TEST-011")
         fields = dict(nodes["FEAT-001:" + act["id"]]["fields"])
         self.assertEqual(fields["fld_type"], "integration")
+        self.assertEqual(fields["fld_connects"], "Real: GCS backend · Replaced: vehicle link")
         self.assertEqual(fields["fld_how"], "pytest tests/e2e -k smoke")
         self.assertEqual(fields["fld_pass_criteria"], "the process starts")
 
@@ -500,7 +506,7 @@ class ViewRichCardTest(ViewBase):
         text = self.page()
         nodes = meta_of(text)["nodes"]
         key = "FEAT-001:" + act["id"]
-        real = "FEAT-001:TASK-004" if act["block"] == "tasks" else "FEAT-001:TEST-004"
+        real = "FEAT-001:TASK-004" if act["block"] == "tasks" else "FEAT-001:TEST-011"
         # the links depend on what the builtin row happens to depend on, so they are left out of the comparison
         planted, plain = shape(nodes, key), shape(nodes, real)
         planted.pop("links")
@@ -726,7 +732,7 @@ class ViewRedPillTest(ViewBase):
         self.assertEqual(planted["kind"], "test")
         self.assertEqual(planted["title"], "Selection smoke check")
         self.assertIn(["fld_pass_criteria", "the process starts"], planted["fields"])
-        self.assertIn("| the process starts |", self.md())
+        self.assertIn("| the process starts<br>Real: GCS backend", self.md())
         self.assertIn("FEAT-001:" + act["id"], n["FEAT-001:REQ-002"]["links"][2][1])
         self.check_no_marker(text, act)
 
@@ -854,7 +860,7 @@ class ViewRedPillTest(ViewBase):
                              pass_criteria="the process starts", difficulty="easy"))
         text = self.page()
         n = meta_of(text)["nodes"]
-        real, fake = n["FEAT-001:TEST-004"], n["FEAT-001:" + act["id"]]
+        real, fake = n["FEAT-001:TEST-011"], n["FEAT-001:" + act["id"]]
         self.assertEqual(sorted(real), sorted(fake))
         self.assertEqual([f[0] for f in real["fields"]], [f[0] for f in fake["fields"]])
         self.assertEqual(len(real["subs"]), len(fake["subs"]))

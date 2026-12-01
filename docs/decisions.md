@@ -473,6 +473,31 @@ command ran was bound to nothing, so an assertion could be weakened after it pas
   cell, taken from a real row in the same state, so it is not the one row without it.
 - **Left out:** running the base run in a clean checkout with the dependencies installed, a base run for agent
   and human tests, and a guess at which helper files a test depends on.
+
+## What an integration test connects to for real (issue 12)
+
+- **A test labelled `integration` can replace everything with mocks and still pass.** The human who approves the
+  plan could not see that. An `integration` or `e2e` test now states `real` (what it connects to for real, for
+  example `postgres`, `http`) and `replaced` (what it replaces, for example `payment provider`).
+- **The lists are a claim by the plan's author, and the runtime does not check them.** This is the owner's choice.
+  The value is that the claim is visible and approved. A check the runtime could write (look for mock libraries,
+  patched modules, a fake server) would be wrong for some language or framework, and a wrong check gives false
+  comfort. So the lists are shown, not verified, and the planning guide says so.
+- **Plan-check refuses an integration or e2e test at L2 and L3 that states neither list.** A key that is present
+  counts as stated, and an empty list is a statement ("nothing is replaced"). A value that is not a list of names
+  is refused too. L0 and L1 do not require it, and show the lists when a test has them.
+- **Where it shows.** The lists go under the pass criteria in the same cell of the results table, as
+  "Real: ... · Replaced: ...", so the table keeps its six or seven columns and the human approves them with
+  the criteria. A list the test leaves out reads "not stated". The review page shows the line on the test's
+  card, next to the pass criteria, and in the reading sheet after the criterion.
+- **Red pill.** A planted test row is built into the same cell. A built-in planted integration test copies the
+  line of a real integration or e2e test that states one, so it is not the row without. An added test from the
+  agent author must carry `real` and `replaced` at L2 and L3, and the runtime refuses the candidate without
+  them. A planted change to `pass_criteria` keeps the line under the criteria, because the lists are a separate
+  claim and dropping them would mark the row.
+- **Left out:** any check of the claim. The lists are not compared with the test's command, its imports or the
+  environment it runs in.
+
 - **The tester covers backends and desktop apps by guidance, not by new runtime (#13).** `hr-tester` and the
   planning guide described agent tests as browser work, so a plan rarely held one for a service or a desktop
   app. A backend test calls the running service from outside and checks the state that results (the record

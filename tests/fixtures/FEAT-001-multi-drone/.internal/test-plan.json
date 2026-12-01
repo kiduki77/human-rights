@@ -54,6 +54,8 @@
         "tests/integration/test_reconnection.py"
       ],
       "environment": "sitl",
+      "real": ["SITL vehicle", "MAVLink link"],
+      "replaced": [],
       "pass_criteria": "all pass",
       "required": true
     },
@@ -95,6 +97,8 @@
         "tests/e2e/test_multi_vehicle_command.py"
       ],
       "environment": "sitl-4",
+      "real": ["4 SITL vehicles", "MAVLink links", "backend"],
+      "replaced": ["ground-station UI (driven through its API)"],
       "pass_criteria": "AC-001, AC-002 and AC-003 met",
       "required": true,
       "estimated_seconds": 240
@@ -115,6 +119,8 @@
         "tests/e2e/test_link_failure_isolation.py"
       ],
       "environment": "sitl-4",
+      "real": ["4 SITL vehicles", "MAVLink links"],
+      "replaced": ["link failure (injected with a proxy that drops packets)"],
       "pass_criteria": "AC-004 met (vehicle B command latency within +50 ms)",
       "required": true,
       "estimated_seconds": 180
