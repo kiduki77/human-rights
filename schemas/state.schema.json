@@ -442,6 +442,10 @@
               "integration_branch": {
                 "type": "string"
               },
+              "env": {
+                "type": "object",
+                "description": "what worktree.shared_paths and worktree.setup_command did: shared (path and method symlink, junction or copy), skipped, setup (command, exit code)"
+              },
               "status": {
                 "enum": [
                   "active",

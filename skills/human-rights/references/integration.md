@@ -68,6 +68,12 @@ the same command and files failed, at a different code state. A base run happens
 changed since the last one (`--rerun-base` forces it).
 
 - It failed with an assertion, or an error such as a missing module: go on. The two are shown apart.
+- It hit an **environment error** (`[BASE-ENV]`): the command was not found (exit 127 on POSIX, 9009 on
+  Windows), the shell or interpreter could not start, or the worktree setup failed. That says nothing about the
+  test, so it is never accepted as the failing run, and the test is not locked. The log names the cause. A fresh
+  worktree has no `.venv`, `node_modules` or `build/`: the owner lists them in `worktree.shared_paths` and, if
+  they must be built, sets `worktree.setup_command` in `config.yaml` ([config](config.md)). The next `hr verify`
+  runs the base again by itself. Do not rewrite the test to get around it.
 - It **passed**: the output prints `[BASE-PASS]` and the pass is not accepted. Do not fix it yourself. Show
   the human the test and the log, and ask which it is. A regression test: re-type it in `test-plan.json`.
   That is a plan change, so the design approval is invalidated and the human sees the change. The test
@@ -96,6 +102,11 @@ test data or a mocked module that the test imports can change without a trace, a
 or a human has no file to bind. Name the helper files that hold assertions. The locked copy proves a file is
 unchanged, not that the test is good.
 
+A test written by the oracle author (`authored_by: oracle`) is locked when it is submitted, before the design is
+approved and before any code exists. The rules above then apply from the start: the first run of the test against the
+starting commit is the failing run, and a later change to its files is listed at final approval. Treat a request to
+change one of these files as the human's decision, not yours.
+
 ## Environments
 
 The owner can list the environments in `.human-rights/config.yaml`, strongest first:
@@ -121,6 +132,37 @@ in the `hr:substitutes` block. It is not `passed`, and nothing is hidden by the 
 
 Show the human what was not checked in the planned environment, and what could differ there. Do not describe a
 simulator pass as a hardware pass. Without a list, `environment` stays a free-text note and nothing changes.
+
+## Secrets in committed evidence
+
+A failing command, a log or a tester's report can contain an API key, a Bearer token, a cookie or a database
+password, and `test-results.json`, `findings.json`, `events.jsonl` and `evidence/` are committed. The runtime
+redacts before it writes, and you do not need to do anything for it to apply:
+
+- Command output (the log under `.internal/logs/`, `output_tail`, base runs), the tester's and the reviewer's
+  reports (`observed`, `findings`, `what`), a manual note, the text evidence files a step names, and the text of
+  every event. A match becomes `[REDACTED:<kind>]`. Kinds: `private_key`, `url_credentials`, `bearer_token`,
+  `basic_auth`, `auth_header`, `cookie`, `aws_access_key`, `github_token`, `api_key`, `jwt`, `secret` (a value
+  after `PASSWORD=`, `TOKEN:`, `API_KEY=` and similar names), `custom`.
+- The set is conservative. A long hex string (a commit SHA, a content hash) is never redacted, and neither is a
+  value that is a placeholder, a reference or too short (`token_type: bearer`, `password = os.environ[...]`).
+- A run records how many it removed in `redactions` (`{count, kinds}`), and `hr verify` prints it. No key means
+  none were found. The event of that run carries the count.
+- A hash stored for a log or an evidence file is taken over the redacted bytes, so it matches the file on disk. A
+  text evidence file is rewritten in place.
+- Binary evidence (a screenshot, a recording) is not inspected. `hr record-agent` lists those files in
+  `unscanned_evidence` and prints a reminder: look at them before you commit. Do not capture a screen that shows
+  a secret.
+- The locked copies of test files are not redacted: a lock must equal the real file.
+- Redaction is a safety net, not a guarantee. A secret in a shape no pattern knows passes through. The owner adds
+  patterns in `config.yaml`, as single-quoted regexes. A group named `secret` limits the replacement to that group:
+
+```
+verification:
+  redact_patterns: ['ACME-[0-9]{4}', 'session=(?P<secret>[a-z0-9]+)']
+```
+
+An invalid pattern stops `hr verify` and the record commands before anything is written.
 
 ## Tester findings
 

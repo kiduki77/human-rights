@@ -6,6 +6,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | Key | Default | Meaning |
 |---|---|---|
 | `routing.design_gate_modes` | `[L2, L3]` | Modes that always require design approval, on top of the gates the router forces |
+| `routing.intent_only_modes` | `[]` | Modes whose design approval covers intent only: `requirements.json` and `test-plan.json`. Editing `design.md` or the plan fields of `task-graph.json` then keeps the approval. A safety or approval flag keeps both parts required. Empty: L2 and L3 require both (see [approvals](approvals.md#design-approval-intent-and-plan)) |
 | `routing.final_gate_modes` | `[L3]` | Modes that always require final approval |
 | `routing.l2_design_gate_min_arch` | `2` | L2 requires design approval when the architecture impact is at least this score |
 | `github.enabled` | `auto` | `auto`: use GitHub when `gh auth status` succeeds. `false`: never. `true`: required |
@@ -17,6 +18,8 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `verification.max_parallel_tests` | `4` | Max tests at once. Only `parallel_safe: true` tests run concurrently, never two that share a `resources` entry; `exclusive: true` tests always run alone |
 | `scheduler.max_parallel_tasks` | `3` | Max tasks implemented at once in separate worktrees (`1` = sequential) |
 | `scheduler.worktree_root` | `""` | Where task worktrees live. Empty: a sibling `<repo>.hr-worktrees/` directory, so test runners and linters in the main checkout never pick up the copies |
+| `worktree.setup_command` | `""` | A shell command that runs inside every fresh worktree, after `worktree.shared_paths` are in place: the temporary worktree of a `fail_first` base run and each task worktree. For example `npm ci`, or `python -m venv .venv && .venv/bin/pip install -r requirements.txt`. A failing setup (any non-zero exit, or a timeout) is an environment error: the base run is not accepted as a failing run, and a task worktree is kept but marked `[SETUP FAILED]` in `hr worktree create` and in the worker's brief. Runs with the per-test timeout (`verification.default_timeout_seconds`) |
+| `worktree.shared_paths` | `[]` | Paths of the main checkout that a fresh worktree needs and git does not carry (`.venv`, `node_modules`, `build`). Relative to the repository root. Each is a symlink to the original. On Windows without the right to make symlinks, a directory becomes a junction and a file is copied; a directory that cannot be junctioned is copied. A path that does not exist, is already in the worktree, or is not inside the repository is skipped and the skip is recorded. The links are removed before the worktree is, so the original is never touched. Because `.venv/` in a `.gitignore` does not match a link, a task worktree adds the links git does not already ignore to `.git/info/exclude` (local, never committed) so they do not count as uncommitted changes |
 | `groups.max_active_children` | `1` | How many features of one group may be in progress at once. The human's review is the bottleneck, so the default is one |
 | `redpill.enabled` | `false` | Red pill mode: occasionally plant a plausible but unacceptable item in the approval tables and refuse rubber-stamp approvals (see [approvals](approvals.md#red-pill-mode-review-vigilance-drills)). Turn it off with `hr redpill off --reason`, which logs who, when, and why. A hand edit of this key is not detected |
 | `redpill.one_in` | `10` | Drill frequency: about 1 in N approval requests |
@@ -25,6 +28,8 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `redpill.author` | `agent` | `agent`: `hr-redpill-author` writes candidates for each plan, and an approval request waits for them. `builtin`: the runtime's own lists and row alterations, for hosts without sub-agents |
 | `redpill.max_flags` | `3` | A catch made by naming more than this many rows in one approval is recorded as a separate outcome. It is left out of the catch rate and does not move the adaptive level. Naming more rows is still allowed |
 | `redpill.language` | `""` | Language of the scolding (`en`, `ko`); empty follows `docs.language` |
+| `oracle.enabled` | `false` | The oracle author: at L2 and L3 an independent agent writes the black-box tests from `requirements.json` before the design is used, and the runtime locks their files. Plan-check refuses a plan without them while this is on (see [planning](planning.md#tests-written-by-the-oracle-author)). Making it the default for L3 is a later step |
+| `oracle.modes` | `[L2, L3]` | Which modes the oracle author applies to, when enabled. Only `L2` and `L3` are accepted, because the fail-first and lock rules only bind there |
 | `hotfix.review_within_hours` | `24` | How long the human has to review a hotfix, counted from the moment its change is ready to merge. After that, `hr new` and `hr start` refuse until it is reviewed, and `hr status` marks it `OVERDUE` (see [approvals](approvals.md#hotfix-review-after-the-change)) |
 | `grading_sample.one_in` | `20` | About 1 in N ungated (L0, L1) decisions is picked at random, in code, for the human to check later (see [routing](routing.md#sampling-ungated-decisions)). `0` turns it off. A hand edit of this key is not detected |
 | `routing_history.min_features` | `5` | Completed features that touched a module before its history can raise `risk` at `hr classify` (see [routing](routing.md#history-modules-that-went-wrong-before)) |
@@ -42,15 +47,15 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `docs.allowed_phrases` | `[]` | Hits to accept because they are real terms here (a product name, a field label) |
 
 | `agents.preset` | `balanced` | Which preset the values below came from (`hr init --agents <preset>`): `balanced`, `quality`, `economy`, `inherit` |
-| `agents.<role>_model` | see below | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` (the session's model). Roles: `investigator`, `plan_reviewer`, `code_reviewer`, `task_worker`, `tester`, `redpill_author` |
+| `agents.<role>_model` | see below | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` (the session's model). Roles: `investigator`, `plan_reviewer`, `code_reviewer`, `task_worker`, `tester`, `redpill_author`, `oracle_author` |
 | `agents.<role>_effort` | see below | `low`, `medium`, `high`, `xhigh`, `max`, or empty for the model's default |
 
-| Preset | `hr-investigator` | `hr-plan-reviewer` | `hr-code-reviewer` | `hr-task-worker` | `hr-tester` | `hr-redpill-author` |
-|---|---|---|---|---|---|---|
-| `balanced` (default) | sonnet / medium | opus / high | opus / high | sonnet / high | sonnet / high | sonnet / high |
-| `quality` | opus / medium | opus / high | opus / high | opus / high | opus / high | opus / high |
-| `economy` | haiku / default | sonnet / high | sonnet / high | sonnet / medium | sonnet / medium | sonnet / medium |
-| `inherit` | session model | session model | session model | session model | session model | session model |
+| Preset | `hr-investigator` | `hr-plan-reviewer` | `hr-code-reviewer` | `hr-task-worker` | `hr-tester` | `hr-redpill-author` | `hr-oracle-author` |
+|---|---|---|---|---|---|---|---|
+| `balanced` (default) | sonnet / medium | opus / high | opus / high | sonnet / high | sonnet / high | sonnet / high | sonnet / high |
+| `quality` | opus / medium | opus / high | opus / high | opus / high | opus / high | opus / high | opus / high |
+| `economy` | haiku / default | sonnet / high | sonnet / high | sonnet / medium | sonnet / medium | sonnet / medium | sonnet / medium |
+| `inherit` | session model | session model | session model | session model | session model | session model | session model |
 
 A `config.yaml` written before `code_reviewer` existed has no value for it and gets `opus` / `high`. Run
 `hr init --agents <preset>` again, or add `code_reviewer_model` and `code_reviewer_effort`, to change it.
@@ -120,3 +125,8 @@ files. How it
 applies: [routing](routing.md#floor-paths-the-owner-always-gates).
 
 The file supports YAML comments if your team wants to annotate its own policy. The runtime ignores them.
+
+## Intent memory
+
+What the owner decided and wants kept across features is not in `config.yaml` either. It is in
+`.human-rights/intent/`, sealed like the floor: [intent](intent.md).
