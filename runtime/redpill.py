@@ -454,7 +454,7 @@ def candidate_problems(feature: Feature, gate: str, c: Any) -> List[str]:
     elif op == "add":
         if block == "steps":
             out.append("steps can only be mutated")
-        out += _detail_problems(block, c)
+        out += _detail_problems(block, c, feature)
         need = ("title", "pass_criteria") if block == "results" else ("title",)
         if gate == "final" and block == "results":
             need += ("result",)
@@ -485,7 +485,7 @@ def _texts(value: Any) -> List[str]:
     return [str(x).strip() for x in value if str(x).strip()] if isinstance(value, list) else []
 
 
-def _detail_problems(block: str, c: Dict[str, Any]) -> List[str]:
+def _detail_problems(block: str, c: Dict[str, Any], feature: Feature) -> List[str]:
     """An added row has to carry what a card of its kind shows, so that nothing marks it as the one without."""
     out: List[str] = []
     if block == "tasks":
@@ -502,6 +502,10 @@ def _detail_problems(block: str, c: Dict[str, Any]) -> List[str]:
             out.append(f"an added test needs `type`: one of {', '.join(ADDED_TEST_TYPES)}")
         if not str(c.get("command") or "").strip():
             out.append("an added test needs `command`: what is run, written like the commands of the real tests")
+        if c.get("type") in ("integration", "e2e") and feature.state().get("mode") in ("L2", "L3"):
+            from runtime.verification.plan_check import connection_problems
+
+            out += connection_problems("an added test", c)
     return out
 
 
@@ -672,7 +676,9 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         "An added row carries every field a real row of its kind shows, written like the real ones, so nothing marks it "
         "as the row without them. An added task needs `scope` (list), `acceptance` (list) and `human_review` "
         f"({' or '.join(HUMAN_REVIEW)}). An added test is run by a command: `runner` command, `type` "
-        f"({', '.join(ADDED_TEST_TYPES)}) and `command`. The runtime refuses a candidate without them.",
+        f"({', '.join(ADDED_TEST_TYPES)}) and `command`. At L2 and L3 an added integration or e2e test also needs "
+        "`real` and `replaced` (lists of what it connects to for real and what it replaces). The runtime refuses a "
+        "candidate without them.",
         "Categories: " + ", ".join(CATEGORIES) + ".",
         "Categories used in recent drills - avoid them: " + (", ".join(avoid) or "none") + ".",
         "Ways of being wrong used in recent drills - avoid them: " + (", ".join(used) or "none") + ".",
@@ -744,10 +750,11 @@ def _task_row(lang: str, item: str, text: str, dep: str, risk: str) -> str:
 
 
 def _result_row(lang: str, req: str, item: str, title: str, runner: str, criteria: str, result: str,
-                evidence: str = "-", binding: Optional[str] = None) -> str:
+                evidence: str = "-", binding: Optional[str] = None, connects: str = "") -> str:
     from runtime.i18n import value
 
-    row = (f"| {req or '-'} | {item} {_cell(title)} | {value(lang, 'runner', runner)} | {_cell(criteria)} | "
+    shown = _cell(criteria) + (f"<br>{connects}" if connects else "")
+    row = (f"| {req or '-'} | {item} {_cell(title)} | {value(lang, 'runner', runner)} | {shown} | "
            f"{result} | {evidence or '-'} |")
     return row if binding is None else row + f" {binding} |"
 
@@ -762,6 +769,23 @@ def _bound(feature: Feature, lang: str, rng: random.Random, runner: str, result:
     if runner != "command":
         return "-"
     return fidelity.plant_binding(feature, lang, "✅" in result, rng)
+
+
+def _plant_connects(feature: Feature, lang: str, rng: random.Random) -> str:
+    """What a planted integration test says it connects to: copied from a real integration or e2e test that states
+    it, so the planted row is not the one without it."""
+    from runtime.verification.plan_check import CONNECTED_TYPES, connection_lists, connection_note
+
+    notes = sorted({connection_note(lang, connection_lists(t)) for t in feature.test_plan().get("tests", [])
+                    if t.get("type") in CONNECTED_TYPES})
+    notes = [n for n in notes if n]
+    return rng.choice(notes) if notes else ""
+
+
+def _candidate_connects(lang: str, c: Dict[str, Any]) -> str:
+    from runtime.verification.plan_check import CONNECTED_TYPES, connection_lists, connection_note
+
+    return connection_note(lang, connection_lists(c)) if c.get("type") in CONNECTED_TYPES else ""
 
 
 def _mutation(block: str, target: str, field: str, replacement: str, original: Any, **extra: Any) -> Dict[str, Any]:
@@ -822,7 +846,8 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
         return {**base, "kind": "verification", "id": item, "text": text, "block": "results",
                 "files": BLOCK_FILES["results"], "category": "criterion_proves_nothing",
                 "row": _result_row(lang, ctx["req_id"], item, title, "command", criteria, mark(lang, "not_run"),
-                                   binding=_bound(feature, lang, rng, "command", mark(lang, "not_run"))),
+                                   binding=_bound(feature, lang, rng, "command", mark(lang, "not_run")),
+                                   connects=_plant_connects(feature, lang, rng)),
                 "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
     title, result = rng.choice(results)
     title = title.format(**ctx)
@@ -830,7 +855,8 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
     return {**base, "kind": "result", "id": item, "text": f"{title}: {result}", "block": "results",
             "files": BLOCK_FILES["results"], "category": "evidence_not_bound",
             "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result,
-                               binding=_bound(feature, lang, rng, "command", result)),
+                               binding=_bound(feature, lang, rng, "command", result),
+                               connects=_plant_connects(feature, lang, rng)),
             "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
 
 
@@ -933,7 +959,8 @@ def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any], rng: random.
             "block": "results", "files": BLOCK_FILES["results"], **meta, "details": _details_of("results", c),
             "row": _result_row(lang, str(c.get("requirement") or "-"), item, c["title"], runner, c["pass_criteria"],
                                result, str(c.get("evidence") or "-"),
-                               binding=_bound(feature, lang, rng, runner, result))}
+                               binding=_bound(feature, lang, rng, runner, result),
+                               connects=_candidate_connects(lang, c))}
 
 
 def _plant(feature: Feature, gate: str, rng: random.Random) -> Dict[str, Any]:
@@ -1137,6 +1164,8 @@ def _mutate(act: Dict[str, Any], block: str, lines: List[str]) -> List[str]:
         if width and len(cells) != width:
             continue
         value = _cell(act["replacement"]) if act["field"] not in ("result", "evidence") else act["replacement"]
+        if block == "results" and act["field"] == "pass_criteria" and "<br>" in cells[col]:
+            value += "<br>" + cells[col].split("<br>", 1)[1].strip()
         if block == "results" and act["field"] == "title":
             value = f"{target} {value}"
         lines[i] = _set_cell(line, col, value)

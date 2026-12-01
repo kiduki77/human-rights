@@ -101,6 +101,7 @@ Where a group lives, and what it is called:
             "pass_criteria": "the 6 boundary cases in test_x.py pass", "covers": ["src/x"], "required": true},
            {"id": "TEST-020", "title": "...", "type": "e2e", "level": "integration", "runner": "agent",
             "command": null, "environment": "dev stack + browser", "estimated_seconds": 300,
+            "real": ["browser", "web server", "postgres"], "replaced": ["payment provider"],
             "pass_criteria": "all 2 steps observed",
             "steps": [{"do": "enter 0.3 in the interval box", "expect": "the start button is disabled"},
                       {"do": "enter 2 and start", "expect": "the panel shows 'interval 2 s'"}], "required": true},
@@ -111,6 +112,8 @@ Where a group lives, and what it is called:
 
 Test `type`: unit, component, contract, integration, e2e, regression, security, safety, performance, manual,
 static (lint, format, type check: never requirement evidence).
+`real` and `replaced` (lists of names): what an `integration` or `e2e` test connects to for real and what it
+replaces. Required at L2 and L3, shown under the pass criteria, not checked by the runtime.
 `runner`: `command` (default when `command` is set), `agent`, `human` (default otherwise).
 
 A decision that differs from what the user answered:
