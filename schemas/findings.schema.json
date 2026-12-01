@@ -94,7 +94,10 @@
             "enum": [
               "unexplained",
               "duplicate",
-              "unused"
+              "unused",
+              "silent_fallback",
+              "weakened_assertion",
+              "invariant_risk"
             ]
           },
           "file": {
@@ -131,6 +134,47 @@
               "symbol",
               "scope"
             ]
+          },
+          "fallback": {
+            "type": "object",
+            "description": "silent_fallback only: the error the handler catches and the value it carries on with",
+            "properties": {
+              "catches": {
+                "type": "string",
+                "minLength": 1
+              },
+              "continues_with": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "catches",
+              "continues_with"
+            ]
+          },
+          "weakened": {
+            "type": "object",
+            "description": "weakened_assertion only: the check at the starting commit and the check now",
+            "properties": {
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "after": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "before",
+              "after"
+            ]
+          },
+          "invariant": {
+            "type": "string",
+            "minLength": 1,
+            "description": "invariant_risk only: id of the invariant, constraint or forbidden item in requirements.json (INV-001), or intent:INV-001 for the intent memory"
           },
           "disposition": {
             "type": [

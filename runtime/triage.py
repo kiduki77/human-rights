@@ -5,7 +5,7 @@ wrote the report (`runtime/i18n.py`, en and ko), and the same codes are counted 
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Collection, Dict, List, Optional, Tuple
 
 from runtime.i18n import lang_of, t
 from runtime.prose import FENCE_RE, INLINE_CODE_RE
@@ -69,13 +69,44 @@ def _wording(lang: str, what: Any) -> List[Tuple[str, str]]:
     return [("speculative", t(lang, "triage_speculative", words=", ".join(f'"{w}"' for w in words)))]
 
 
-def code_review(lang: str, raw: Dict[str, Any]) -> List[Tuple[str, str]]:
-    """(code, reason) for one finding of the code review."""
+# The evidence field each of the three extra kinds of the code review must carry, with its keys. `invariant_risk`
+# carries `invariant` as a bare id instead (checked against the ids the feature and the intent memory declare).
+EVIDENCE = {"silent_fallback": ("fallback", ("catches", "continues_with")),
+            "weakened_assertion": ("weakened", ("before", "after"))}
+INVARIANT = "invariant_risk"
+
+
+def pairs(raw: Dict[str, Any], kind: str) -> Dict[str, str]:
+    """The evidence object of a `silent_fallback` or `weakened_assertion` finding when every key is filled, else {}."""
+    field, keys = EVIDENCE[kind]
+    v = raw.get(field)
+    if isinstance(v, dict) and all(_text(v.get(k)) for k in keys):
+        return {k: _text(v[k]) for k in keys}
+    return {}
+
+
+def invariant(raw: Dict[str, Any]) -> str:
+    return _text(raw.get("invariant"))
+
+
+def code_review(lang: str, raw: Dict[str, Any], known: Optional[Collection[str]] = None) -> List[Tuple[str, str]]:
+    """(code, reason) for one finding of the code review. `known` holds the ids of the invariants, constraints and
+    forbidden items in force; None skips the check that an `invariant_risk` finding names one of them."""
     out = _wording(lang, raw.get("what"))
-    if str(raw.get("kind") or "").strip() == "unused":
+    kind = str(raw.get("kind") or "").strip()
+    if kind == "unused":
         s = raw.get("searched")
         if not (isinstance(s, dict) and _text(s.get("symbol")) and _text(s.get("scope"))):
             out.append(("searched", t(lang, "triage_searched")))
+    elif kind in EVIDENCE and not pairs(raw, kind):
+        out.append((EVIDENCE[kind][0], t(lang, "triage_" + EVIDENCE[kind][0])))
+    elif kind == INVARIANT:
+        found = invariant(raw)
+        if not found:
+            out.append(("invariant", t(lang, "triage_invariant")))
+        elif known is not None and found not in known:
+            out.append(("invariant", t(lang, "triage_invariant_unknown", id=found,
+                                       known=", ".join(sorted(known)) or "-")))
     return out
 
 

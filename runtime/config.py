@@ -74,6 +74,9 @@ oracle:
   enabled: false
   modes: [L2, L3]
 
+code_review:
+  extra_kind_modes: [L3]
+
 grading_sample:
   one_in: 20
 
