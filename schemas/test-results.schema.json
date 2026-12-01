@@ -227,6 +227,34 @@
               "null"
             ],
             "description": "the environment the test named when the run was recorded"
+          },
+          "redactions": {
+            "type": "object",
+            "description": "secrets redacted from what this run or report wrote, before it was saved. Present only when something was redacted",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kinds": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "count",
+              "kinds"
+            ]
+          },
+          "unscanned_evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "binary evidence files (screenshots, recordings) that were not scanned for secrets"
           }
         },
         "additionalProperties": true,
@@ -267,9 +295,22 @@
               "failure",
               "error",
               "exit",
+              "environment",
               null
             ],
-            "description": "how it failed: a failed test, an error (collection, usage, timeout), or an exit code the runner cannot classify"
+            "description": "how it failed: a failed test, an error (collection, usage, timeout), an exit code the runner cannot classify, or an environment error (command not found, worktree setup failed), which is never accepted as the failing run"
+          },
+          "env_cause": {
+            "enum": [
+              "command_not_found",
+              "setup_failed",
+              "spawn_failed"
+            ],
+            "description": "present when before is environment"
+          },
+          "worktree_env": {
+            "type": "object",
+            "description": "what worktree.shared_paths and worktree.setup_command did for this run: shared (path and method symlink, junction or copy), skipped (path and why), setup (command, exit code, output tail when it failed)"
           },
           "exit_code": {
             "type": [
@@ -316,6 +357,27 @@
           },
           "finished_at": {
             "type": "string"
+          },
+          "redactions": {
+            "type": "object",
+            "description": "secrets redacted from what this run or report wrote, before it was saved. Present only when something was redacted",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kinds": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "count",
+              "kinds"
+            ]
           }
         },
         "additionalProperties": true,

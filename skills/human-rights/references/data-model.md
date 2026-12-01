@@ -14,9 +14,10 @@ the same fact into several places.
 | `task-graph.json` | agent (`status` / `verified_evidence` via `hr task`) | tasks |
 | `test-plan.json` | agent (in L0/L1, `hr verify --adhoc` may add tests) | tests |
 | `state.json` | **runtime only** | state, mode, gates, approvals, git/GitHub links, and `hotfix` (null, or the reason in the human's words, who and how, the deferred gates, `review_hours`, `review_started_at`, `due_at`, `reviewed_at`) |
-| `test-results.json` | **runtime only** | `runs`: result, commit_sha, code_tree, dirty, log hash. `base_runs`: the runs of fail-first tests against `state.git.base_sha` (status, `before` as `failure`, `error` or `exit`, exit code, base commit and tree, test file hashes, log). `locks`: per test, the hashes of its `test_files` at the lock, how it was locked (`failed_before` or `first_pass`), and the changes the human accepted. `base_decisions`: what the human decided for a test that passed before the change. A run also keeps `environment` (where it ran) and, while the owner's list is set, `environments` and `target_environment`. `substitute_acceptances`: the human's acceptance of a substitute pass, per run |
+| `test-results.json` | **runtime only** | `runs`: result, commit_sha, code_tree, dirty, log hash. `base_runs`: the runs of fail-first tests against `state.git.base_sha` (status, `before` as `failure`, `error`, `exit` or `environment` (with `env_cause`: `command_not_found`, `setup_failed` or `spawn_failed`; never accepted as the failing run), `worktree_env` (what `worktree.shared_paths` and `worktree.setup_command` did), exit code, base commit and tree, test file hashes, log). `locks`: per test, the hashes of its `test_files` at the lock, how it was locked (`failed_before`, `first_pass`, or `oracle` for a test the oracle author submitted), and the changes the human accepted. `base_decisions`: what the human decided for a test that passed before the change. A run also keeps `environment` (where it ran) and, while the owner's list is set, `environments` and `target_environment`. `substitute_acceptances`: the human's acceptance of a substitute pass, per run |
 | `failures.json` | **runtime only** (classify with `hr failures --classify`) | FAIL-NNN records |
 | `findings.json` | **runtime only** (`hr record-review`, `hr record-agent`, `hr finding accept\|dismiss\|fix`) | reviews of the written code (REV-NNN, bound to a commit and code tree) and all findings of the feature (FND-NNN). A `code-review` finding has kind, file and lines, and for `unused` the `searched` symbol and scope. A `tester` finding has the test, the run and the commit that found it, what the tester `observed` and the `evidence` file with its hash. A finding that fails the triage gate is never written here: `finding_rejected` events in `events.jsonl` count it for `hr metrics`. Each has a `disposition`: `removed`, `reported_again`, `accepted`, `fixed` (with the commit and the re-run) or `not_defect` |
+| `oracle.json` | **runtime only** (`hr oracle-submit`) | what `hr-oracle-author` submitted: when, the digest of the requirements it read, per test the id and a pin of the fields that decide what it proves, and the requirements it skipped with reasons. Plan-check compares the plan against it |
 | `events.jsonl` | **runtime only** | hash-chained event log (tamper evidence) |
 | `logs/` | runtime (git-ignored) | raw test output, and `logs/locks/<sha256>`: the content of each locked test file, for the diff at final approval |
 | `../evidence/<TEST-id>/` | `hr-tester` (git-ignored; hashes are kept in `test-results.json`) | per-step evidence and `report.json` of agent tests |
@@ -138,6 +139,7 @@ Fields for L2 and L3 `command` tests:
 | `test-plan.json` test | `test_files: [..]` | required: paths or globs of the files that decide the result. The runtime locks their content |
 | `test-plan.json` test | `fail_first: false` | opt out of the failing run before the change. Needs `fail_first_reason`. Tests of type `regression` and `static` are exempt without it |
 | `test-plan.json` test | `fail_first_reason` | why the test cannot fail before the change. Rendered next to the test |
+| `test-plan.json` test | `authored_by: "oracle"` | written by `hr-oracle-author` from the requirements alone. Set by `hr oracle-submit`; plan-check refuses it on any other entry and refuses a changed or removed oracle entry |
 
 Field for every test when `verification.environments` is set in the config:
 
@@ -145,6 +147,16 @@ Field for every test when `verification.environments` is set in the config:
 |---|---|---|
 | `test-plan.json` test | `environment` | the environment the test is meant for, one entry of the list. A run that states another is `passed_in_substitute` |
 | `config.yaml` | `verification.environments` | the owner's list of environment names, strongest first. Empty by default: `environment` is then free text |
+
+Fields for secret redaction (see [integration](integration.md#secrets-in-committed-evidence)):
+
+| File | Field | Meaning |
+|---|---|---|
+| `test-results.json` run or base run | `redactions` | `{count, kinds}`: what was redacted from the output, the report or the evidence of this run. Absent when nothing was |
+| `test-results.json` agent run | `unscanned_evidence` | binary evidence files that were not scanned |
+| `findings.json` review | `redactions` | the same, for the reviewer's report |
+| `events.jsonl` event | `redactions` | how many secrets were removed from the event or its run |
+| `config.yaml` | `verification.redact_patterns` | the owner's extra regexes. Empty by default |
 
 The runtime adds `parallel` to `state.json` (integration branch, worktrees, batches), and adds
 `worktree_task` and `concurrency` to each run in `test-results.json`.
