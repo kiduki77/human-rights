@@ -113,9 +113,11 @@ def _result_rows(lang: str, text: str) -> List[Dict[str, Any]]:
             if not tid:
                 continue
             title = re.sub(r"^\[?" + re.escape(tid) + r"\]?\s*", "", r[1].strip(), flags=re.I)
-            criteria = re.sub(r"\s*" + steps_note + r"\s*$", "", r[3])
+            criteria, _, connects = r[3].partition("<br>")
+            criteria = re.sub(r"\s*" + steps_note + r"\s*$", "", criteria)
             out.append({"id": tid, "title": _plain(title), "link": r[0], "reqs": _ids(r[0]), "runner": r[2],
-                        "criteria": criteria, "result": r[4], "result_class": _result_class(lang, r[4]),
+                        "criteria": criteria, "connects": connects.strip(), "result": r[4],
+                        "result_class": _result_class(lang, r[4]),
                         "evidence": r[5], "binding": r[6] if len(r) == 7 else ""})
     return out
 
@@ -576,6 +578,8 @@ def _scope_tree(ob: Outline, m: Dict[str, Any], editable: bool, level: int, spec
         covers = [f"{r} {req_text[r]}" for r in rs] + [f"{a} {ac_text[a]}" for a in naming[x["id"]]]
         fields = [["fld_pass_criteria", crit], ["fld_type", str(d.get("type") or S["none"])],
                   ["fld_how", str(d.get("how") or S["none"])], ["fld_covers", covers or [S["none"]]]]
+        if x.get("connects"):
+            fields.insert(1, ["fld_connects", x["connects"]])
         tester = m["_tester_by_test"].get(x["id"], [])
         ev = _plain(x["evidence"])
         if ev and ev != "-":

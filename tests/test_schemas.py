@@ -15,7 +15,7 @@ from runtime.state.store import INTERNAL_FILES
 
 SCHEMA_OF = {INTERNAL_FILES[key]: name for key, name in SCHEMA_FOR.items()}
 SCHEMA_OF["events.jsonl"] = "event.schema.json"
-NO_SCHEMA = {"redpill.json", "redpill-pool.json"}
+NO_SCHEMA = {"redpill.json", "redpill-pool.json", "grading-sample.json"}
 NOT_FILES = {"logs", "cache"}
 
 

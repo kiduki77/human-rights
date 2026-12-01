@@ -252,6 +252,49 @@ def bound_problems(tid: str, t: Dict[str, Any]) -> List[str]:
     return out
 
 
+CONNECTED_TYPES = ("integration", "e2e")
+
+
+def connection_lists(t: Dict[str, Any]) -> Dict[str, Optional[List[str]]]:
+    """What an integration or e2e test says it connects to for real (`real`) and what it replaces (`replaced`).
+    None is a list the test does not state. A claim by the plan's author: the runtime shows it, it does not check it."""
+    out: Dict[str, Optional[List[str]]] = {}
+    for key in ("real", "replaced"):
+        v = t.get(key)
+        v = [v] if isinstance(v, str) else v
+        out[key] = [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) else None
+    return out
+
+
+def connection_note(lang: str, lists: Dict[str, Optional[List[str]]]) -> str:
+    """The line the results table shows under the pass criteria, or empty when the test states neither list."""
+    from runtime.i18n import t
+
+    if lists.get("real") is None and lists.get("replaced") is None:
+        return ""
+
+    def part(key: str) -> str:
+        names = lists.get(key)
+        text = ", ".join(names) if names else t(lang, "conn_nothing" if names is not None else "conn_not_stated")
+        return t(lang, "conn_" + key, list=text.replace("|", "\\|").replace("\n", " "))
+
+    return f"{part('real')} · {part('replaced')}"
+
+
+def connection_problems(tid: str, t: Dict[str, Any]) -> List[str]:
+    out: List[str] = []
+    for key in ("real", "replaced"):
+        v = t.get(key)
+        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)):
+            out.append(f"{tid}: `{key}` must be a list of names")
+    lists = connection_lists(t)
+    if not out and lists["real"] is None and lists["replaced"] is None:
+        out.append(f"{tid}: an {t.get('type')} test must say what it connects to for real (`real`, for example "
+                   "[\"postgres\", \"http\"]) and what it replaces (`replaced`, for example [\"payment provider\"]). "
+                   "The human approves both lists with the plan. An empty list says there is nothing")
+    return out
+
+
 def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, Any]], strict: bool,
                   bind: bool = False):
     from runtime.verification.evidence import runner_of
@@ -277,6 +320,8 @@ def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, A
                         "or make it an agent test")
         if not t.get("pass_criteria"):
             hard.append(f"{tid}: missing pass_criteria")
+        if strict and t.get("type") in CONNECTED_TYPES:
+            hard += connection_problems(tid, t)
         if strict and t.get("level") == "integration" and t.get("required", True) and not t.get("estimated_seconds"):
             warn.append(f"{tid}: no estimated_seconds - the reviewer cannot see what this plan costs to run")
         if t.get("type") not in TEST_TYPES:

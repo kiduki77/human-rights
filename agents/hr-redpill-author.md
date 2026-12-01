@@ -55,6 +55,8 @@ a candidate that leaves one out.
   be added. It needs `runner: command`, `type` (unit, component, contract, integration, e2e, regression,
   security, safety or performance) and `command`: what is run, written like the commands in `test-plan.json`.
   It also has `title`, `requirement`, `pass_criteria` and, at the final gate, `result`.
+  At L2 and L3 an added `integration` or `e2e` test also needs `real` and `replaced`: lists of what it
+  connects to for real and what it replaces, written like the lists of the real integration tests.
 - A changed row (`mutate`) keeps every other field of the real row, so there is nothing to add to it.
 
 ### Difficulty
@@ -77,6 +79,15 @@ find: the reviewer learns to scan tables for numbers and stops reading. The runt
 such candidate per submission, never as hard, and uses it last. Give the three hard candidates three
 different ways of being wrong, for example one removed row, one decision or assumption, one criterion
 that measures the wrong thing. Do not repeat the ways the brief lists as recently used.
+
+### Kinds the human has missed for real
+
+When the brief lists them, these are kinds of flaw that reached an approval and were not noticed, and that a
+reviewer could have seen. Write more of your candidates in those categories, where this feature's own
+state supports one: they still come from something specific you found in this feature, never from the list. Do
+not write only those. Keep the spread of categories the brief asks for, and keep avoiding the categories it
+lists as recently used, which comes first. The runtime tilts its draw toward these kinds, so a set made only of
+them would show the pattern.
 
 ## Rules
 

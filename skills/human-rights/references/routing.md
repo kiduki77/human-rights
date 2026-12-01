@@ -154,3 +154,22 @@ answers. The runtime refuses to leave `clarifying` until a classification newer 
 
 Moving to a lower mode is allowed, but safety-related approval requirements that already triggered stay.
 Tell the user the new classification and why in one line.
+
+## Sampling ungated decisions
+
+The floor stops under-grading on the paths the owner named. The sample measures it everywhere else. About one
+in N L0 and L1 decisions (`grading_sample.one_in`, default 20) is picked at random.
+
+- **You do not know which one.** The runtime rolls when `hr classify` first leaves a feature at L0 or L1, and
+  records the result in a file you cannot read. Nothing shows it while you work: score every change the same
+  way. Never look for the pick, never ask whether a feature was picked, and never classify again to change
+  your odds (a second classification does not roll again).
+- **It is asked later, not when the change is done.** When a picked feature completes, `hr status` lists it
+  under "ungated decisions to review", and the next approval request names it in "next human decision". Show
+  it to the human together with that request.
+- **Show the decision and the diff.** `hr sample show <FEAT-ID>` prints the six scores with their evidence and
+  the diff of the change. Paste it as it is, then ask the one question: would you have wanted a gate here?
+- **Record the answer, never your own reading.** Only the human's chat message answers:
+  `hr sample answer <FEAT-ID> yes|no --quote "<their words>"`. If the message is ambiguous, ask again.
+- **A "yes" is only counted** as a measured under-grade. It does not change any level. `hr metrics` shows the
+  rate with the number of answers behind it, and `hr sample` lists what is waiting.

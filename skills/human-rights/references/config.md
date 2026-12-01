@@ -25,6 +25,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `redpill.author` | `agent` | `agent`: `hr-redpill-author` writes candidates for each plan, and an approval request waits for them. `builtin`: the runtime's own lists and row alterations, for hosts without sub-agents |
 | `redpill.max_flags` | `3` | A catch made by naming more than this many rows in one approval is recorded as a separate outcome. It is left out of the catch rate and does not move the adaptive level. Naming more rows is still allowed |
 | `redpill.language` | `""` | Language of the scolding (`en`, `ko`); empty follows `docs.language` |
+| `grading_sample.one_in` | `20` | About 1 in N ungated (L0, L1) decisions is picked at random, in code, for the human to check later (see [routing](routing.md#sampling-ungated-decisions)). `0` turns it off. A hand edit of this key is not detected |
 | `docs.language` | `en` | Language of everything humans read under `.human-rights/`: templates (`templates/<lang>/`), rendered tables, red pill plants. `en` or `ko`. The structural checks are language-agnostic |
 | `docs.l0_summary_max_lines` | `15` | Length budget for an L0 `overview.md` |
 | `docs.overview_max_lines` | `120` | Length budget for an L2/L3 `overview.md` |

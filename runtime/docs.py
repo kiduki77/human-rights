@@ -7,6 +7,7 @@ from runtime import redpill
 from runtime.common import fingerprint, write_text_atomic
 from runtime.i18n import lang_of, mark, state_label, t, value
 from runtime.state.store import Feature
+from runtime.verification.plan_check import connection_lists, connection_note
 
 BLOCK_RE = r"<!-- hr:{name}:start -->.*?<!-- hr:{name}:end -->"
 PLACEHOLDER_RE = re.compile(r"\[FILL(?::[^\]]*)?\]")
@@ -387,6 +388,9 @@ def results_block(feature: Feature) -> str:
         criteria = _cell(x.get("pass_criteria"))
         if x.get("steps"):
             criteria += " " + t(lang, "see_steps", n=len(x["steps"]))
+        connects = connection_note(lang, connection_lists(x))
+        if connects:
+            criteria += "<br>" + connects
         result = mark(lang, r["status"])
         if r.get("carried"):
             result += " " + t(lang, "carried", sha=(run.get("commit_sha") or "")[:7])

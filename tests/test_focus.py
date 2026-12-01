@@ -26,7 +26,8 @@ def mutate(block, target, field, replacement, **extra):
 
 DETAILS = {"tasks": {"scope": ["src/command/router.py"], "acceptance": ["Commands reach only the selected vehicle"],
                      "human_review": "optional"},
-           "results": {"type": "integration", "command": "pytest tests/e2e -k smoke"}}
+           "results": {"type": "integration", "command": "pytest tests/e2e -k smoke",
+                     "real": ["GCS backend"], "replaced": ["vehicle link"]}}
 
 
 def add(block, title, **extra):

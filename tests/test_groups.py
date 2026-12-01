@@ -26,7 +26,7 @@ GROUP_PLAN = {
     "tests": [
         {"id": "GTEST-001", "title": "Sign up, log in, reset, log in again", "type": "e2e", "level": "integration",
          "runner": "command", "command": PASS_CMD, "pass_criteria": "exit 0", "children": ["signup", "login", "reset"],
-         "required": True},
+         "real": ["web app", "database"], "replaced": ["mail service"], "required": True},
     ],
 }
 L2_AXES = json.loads(L3_AXES)
