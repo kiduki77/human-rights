@@ -127,6 +127,16 @@ applies: [routing](routing.md#floor-paths-the-owner-always-gates).
 
 The file supports YAML comments if your team wants to annotate its own policy. The runtime ignores them.
 
+## Policy
+
+`.human-rights/policy.yaml` extends the floor into a change boundary: `paths` (the floor's rules), `triggers`,
+`deny_paths` and `limits` (`max_files`, `max_code_lines`, `max_deleted_test_files`, `allow_new_dependencies`).
+It is optional, and `floor.yaml` keeps working next to it (stricter level wins). It is owner-only for the same
+reason as the floor: it is changed with `hr policy set|unset|add|remove --quote`, recorded in
+`.human-rights/policy.seal`, and the hook denies the agent's edits. After an edit by hand the owner runs
+`hr policy accept`. An unknown section or limit name is an error, not a rule that silently does not apply.
+Commit both files. How it applies: [routing](routing.md#boundary-policy-limits-forbidden-paths-triggers).
+
 ## Intent memory
 
 What the owner decided and wants kept across features is not in `config.yaml` either. It is in

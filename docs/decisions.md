@@ -1024,3 +1024,49 @@ is still one record and one command.
 - **Left out:** a path that is only in `scope.modules` is not a boundary here, because modules are names and
   not files. The sequential attribution can charge a task with a stray commit made between two tasks outside
   the workflow. The refusal is not logged as an event, so `hr metrics` does not count it.
+## A change boundary beyond the floor (issue 52)
+
+- **The floor lists paths. The boundary also limits how much an agent may change.** `.human-rights/policy.yaml`
+  holds four sections: `paths` (the floor's rules, same meaning), `triggers` (paths that raise the mode, named as
+  boundaries such as migrations or public API files), `deny_paths` (globs no agent edits without a human
+  override) and `limits` (`max_files`, `max_code_lines`, `max_deleted_test_files`, `allow_new_dependencies`).
+  An agent at L0 or L1 could touch dozens of files, add dependencies or delete tests with nothing stopping it,
+  because the floor only reads paths.
+- **Default chosen for now (open question in the issue): both files stay supported.** `floor.yaml` is not
+  migrated and not deprecated. When both exist the rules are combined, and for one glob the stricter level
+  wins. To move over, the owner runs `hr policy add paths <glob> <level> --quote` for each rule and then
+  `hr floor remove`. Nothing forces it.
+- **Default chosen for now (open question in the issue): the numbers stop the agent as early as possible.**
+  They are checked on `hr task <id> verified`, and again on every transition from `verifying_tasks` on
+  (`integrating`, final approval, merge), because the numbers only grow and a later step can cross a limit. A
+  breach refuses the step and lists the numbers, like the floor. The hotfix path defers approvals, not this.
+- **Default chosen for now (open question in the issue): only the owner loosens it.** The policy has its own
+  seal (`policy.seal`, a hash of the parsed policy) and the same protection as the floor: every change
+  (`hr policy set|unset|add|remove|accept`) is a quoted human command, the hook denies the agent's writes to
+  both files, and `hr classify` and every transition from `executing` refuse while the file and the record
+  disagree. Tightening needs the owner too, as for the floor, so the rule has no exceptions to remember.
+- **Default chosen for now (open question in the issue): a `deny_paths` override is one quoted command for one
+  feature.** `hr policy override <glob> --quote` records `{pattern, by, quote}` in that feature's state and in a
+  `policy_override` event. It covers only the paths the glob names, only that feature, and does not touch the
+  policy file. Declared paths count as well as the diff, as for the floor, so a forbidden path is found before
+  the edit when the agent declares it.
+- **Default chosen for now (open question in the issue): a trigger raises the mode.** It does what the floor does:
+  `hr classify` raises an L0 or L1 feature to the trigger's level, and L2 and L3 bring the design gate, so the
+  human approves. The reason names a "boundary trigger". Triggers and `paths` run the same code and differ in
+  intent only.
+- **How the numbers are counted.** From `size.py`: files are changed, added and deleted files of kind code and
+  tests (lock files are not counted: dependencies have their own rule). `max_code_lines` is added plus removed
+  lines in code files, not tests. `max_deleted_test_files` is test files with status deleted.
+  `allow_new_dependencies: false` refuses a new name in any manifest. A changed manifest that `size.py` cannot
+  read counts as a possible new dependency, which is the safe reading. Limits set on a change that cannot be
+  measured (no git, no start commit) refuse, because an unmeasurable change is not inside a limit.
+- **The check is one function and one call per path.** `policy.boundary_problems` does the whole check;
+  `policy.enforce` wraps it for `hr task ... verified` (one line in `cmd_task`), and the transition guard calls
+  it once. It reads `size.totals`, the whole-change numbers without the per-task rows. In `cmd_task` it runs
+  before the task's own scope check (issue 41), as a separate call, so the two gates stay independent: the
+  boundary is the owner's limit on the whole change, the scope check is the plan's limit on one task.
+- **Left out:** no edit-time block. `deny_paths` is checked at `verified` and later, not on each Write, so an
+  agent can still write a forbidden file and is stopped at the next gate. A PreToolUse check would need the
+  hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
+  so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
+  `.human-rights/` (excluded from every diff).

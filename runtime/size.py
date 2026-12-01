@@ -349,18 +349,36 @@ def dependencies(root: Path, base: str, head: Optional[str], files: Files, cfg: 
     return {"added": added, "removed": removed, "locked": locked, "unread": unread}
 
 
-def measure(feature: Feature) -> Optional[Dict[str, Any]]:
+def _collect(feature: Feature) -> Optional[Tuple[Dict[str, Any], Dict[str, Any], Optional[str], Files, Dict[str, List[str]]]]:
     st = feature.state()
     fp = fingerprint(feature.ws.root)
     base = (st.get("git") or {}).get("base_sha")
     if not fp.get("git") or not base:
         return None
-    root = feature.ws.root
     head = None if fp.get("dirty") else fp["commit_sha"]
-    total = _diff(root, base, head)
+    total = _diff(feature.ws.root, base, head)
     if total is None:
         return None
-    cfg = settings(feature.ws.config())
+    return st, fp, head, total, settings(feature.ws.config())
+
+
+def totals(feature: Feature) -> Optional[Dict[str, Any]]:
+    """The numbers for the whole change only, without the per-task rows (the boundary policy reads these)."""
+    got = _collect(feature)
+    if got is None:
+        return None
+    st, fp, head, total, cfg = got
+    base = (st.get("git") or {}).get("base_sha")
+    return {"total": tally(total, cfg), "dependencies": dependencies(feature.ws.root, base, head, total, cfg)}
+
+
+def measure(feature: Feature) -> Optional[Dict[str, Any]]:
+    got = _collect(feature)
+    if got is None:
+        return None
+    st, fp, head, total, cfg = got
+    root = feature.ws.root
+    base = (st.get("git") or {}).get("base_sha")
     tasks = [] if st.get("kind") == "group" or st.get("mode") in ("L0", "L1") else _attribute(
         feature, st, base, fp["commit_sha"], total, cfg)
     used: Set[str] = set()

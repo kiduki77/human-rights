@@ -112,17 +112,17 @@ LATE_STATES = FLOOR_STATES[1:]
 
 
 def _floor_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
-    from runtime.routing import floor
+    from runtime.routing import floor, policy
     from runtime.routing.router import MODES, floor_level
 
     if target not in FLOOR_STATES:
         return []
     ws = feature.ws
-    tampered = floor.problem(ws, st)
+    tampered = floor.problem(ws, st) or policy.problem(ws, st)
     if tampered:
         return [tampered]
     declared = (st.get("routing") or {}).get("declared_paths") or []
-    hits = floor.hits(floor.load(ws), floor.touched(ws, st, declared))
+    hits = policy.hits(ws, st, declared)
     top = floor_level(hits)
     mode = st.get("mode")
     if not top or (mode in MODES and MODES.index(top) <= MODES.index(mode)):
@@ -130,8 +130,15 @@ def _floor_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[s
     worst = [h for h in hits if h["level"] == top]
     named = "; ".join(f"`{h['pattern']}` ({h['level']}): {', '.join(h['paths'][:5])}" for h in worst)
     paths = ",".join(p for h in worst for p in h["paths"][:10])
-    return [f"[floor] the owner requires at least {top} for {named}, but this feature is {mode}. Re-run "
+    tag = "floor" if all(not h.get("source") for h in worst) else "policy"
+    return [f"[{tag}] the owner requires at least {top} for {named}, but this feature is {mode}. Re-run "
             f"`hr classify --axes ... --paths \"{paths}\"` so the floor applies"]
+
+
+def _boundary_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
+    from runtime.routing import policy
+
+    return policy.boundary_problems(feature, st) if target in LATE_STATES else []
 
 
 def _history_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
@@ -232,6 +239,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
                         "least) and run `hr classify` before moving on")
 
     problems += _floor_problems(feature, st, target)
+    problems += _boundary_problems(feature, st, target)
     problems += _history_problems(feature, st, target)
     problems += _intent_problems(feature, st, target)
     if (target in LATE_STATES and st["required_gates"].get("design") and not deferred

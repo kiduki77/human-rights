@@ -66,6 +66,14 @@ class Repo:
         ws = Workspace(self.root)
         floor.seal(ws, floor.load(ws), {"by": "owner", "via": "cli"})
 
+    def policy(self, text: str) -> None:
+        from runtime.routing import policy
+        from runtime.state.store import Workspace
+
+        self.write(".human-rights/policy.yaml", text)
+        ws = Workspace(self.root)
+        policy.seal(ws, policy.load(ws), {"by": "owner", "via": "cli"})
+
     def commit(self, msg: str) -> str:
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", msg, "--allow-empty")
