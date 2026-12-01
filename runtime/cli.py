@@ -181,7 +181,7 @@ def cmd_new(ws: Workspace, args) -> int:
 
 
 def cmd_classify(ws: Workspace, args) -> int:
-    from runtime import sample
+    from runtime import intent, sample
     from runtime.routing import floor
     from runtime.routing.router import apply_route, route
 
@@ -195,6 +195,7 @@ def cmd_classify(ws: Workspace, args) -> int:
     tampered = floor.problem(ws, st, history=True)
     if tampered:
         raise GateError(tampered)
+    intent.refuse_if_changed(ws, st)
     hits = floor.hits(floor.load(ws), floor.touched(ws, st, declared))
     result = route(_read_json_arg(args.axes), flags, ws.config(), hits)
     old_probe = (st.get("routing") or {}).get("probe")
@@ -203,6 +204,7 @@ def cmd_classify(ws: Workspace, args) -> int:
     probe = _probe(args, old_probe)
     st["routing"]["probe"] = probe
     st["routing"]["floor_seal"] = (floor.read_seal(ws) or {}).get("rules_sha256")
+    st["routing"]["intent_seal"] = intent.seal_sha(ws)
     st["size"] = _size_record(args.size, args.size_reason)
     f.save_state(st)
     sample.on_classified(f)
@@ -220,6 +222,7 @@ def cmd_classify(ws: Workspace, args) -> int:
         print("  - no search for other places that use what this changes was recorded (`--concept`, `--searched`, "
               "`--consumers`)")
     _print_size(st)
+    _print_intent(ws, declared, [args.concept] if args.concept else [], quiet=True)
     return 0
 
 
@@ -318,11 +321,12 @@ def cmd_start(ws: Workspace, args) -> int:
 
 def _status_data(f: Feature) -> Dict[str, Any]:
     from runtime import groups, hotfix, redpill, sample
-    from runtime.approvals.gates import design_status, final_status
+    from runtime.approvals.gates import design_parts, design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
     from runtime.verification import environments, evidence, failures, fidelity
 
     st = f.state()
+    ds = design_status(f, st)
     fp = fingerprint(f.ws.root)
     req = f.requirements()
     tasks = f.task_graph().get("tasks", [])
@@ -342,7 +346,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "mode": st.get("mode"),
         "required_gates": st["required_gates"],
         "gate_reasons": sorted({g["reason"] for g in st.get("gate_reasons", [])}),
-        "design_approval": design_status(f, st),
+        "design_approval": {**ds, "parts": design_parts(ds)},
         "final_approval": final_status(f, st, fp),
         "open_questions": [q for q in req.get("open_questions", []) if q.get("status", "open") == "open"],
         "tasks": {"total": len(tasks), "by_status": _count(t.get("status", "planned") for t in tasks)},
@@ -361,12 +365,16 @@ def _status_data(f: Feature) -> Dict[str, Any]:
     }
 
 
+_PARTS = {"both": "intent approved, plan approved", "intent_only": "intent approved (plan not required here)"}
+
+
 def _format_status(d: Dict[str, Any]) -> str:
     def ap(required: bool, s: Dict[str, Any]) -> str:
         if not required:
             return "not required"
         if s["valid"]:
-            return f"approved ({s['approval']['approver']})"
+            parts = s.get("parts")
+            return f"approved ({s['approval']['approver']})" + (f", {_PARTS[parts]}" if parts else "")
         return "pending"
 
     g = d["git"]
@@ -525,6 +533,8 @@ def cmd_transition(ws: Workspace, args) -> int:
     if f.id != before:
         print(f"{before} is now {f.id}  ({f.dir})")
     print(f"{f.id}: -> {st['state']}")
+    if st["state"] == "completed":
+        _suggest_intent(ws, f)
     _after_child(ws, f, st)
     return 0
 
@@ -554,6 +564,12 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     f = _feature(ws, args)
     st = f.state()
     res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
+    from runtime import oracle
+
+    o_hard, o_warn = oracle.plan_problems(f)
+    res["hard_fail"] += o_hard
+    res["warnings"] += o_warn
+    res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
         _print_json(res)
@@ -567,6 +583,7 @@ def cmd_plan_check(ws: Workspace, args) -> int:
 
 
 def cmd_task(ws: Workspace, args) -> int:
+    from runtime import scope
     from runtime.verification import evidence
     from runtime.verification.plan_check import TASK_STATUSES
 
@@ -588,6 +605,7 @@ def cmd_task(ws: Workspace, args) -> int:
         fp = fingerprint(code_root(f, st, task["id"]))
         if not lenient and (not fp["git"] or fp["dirty"]):
             raise GateError("verified needs test evidence on committed code (commit, then re-run `hr verify --task`)")
+        scope.enforce(f, st, task, code_root(f, st, task["id"]))
         tests = evidence.required_tests(f.test_plan(), task_id=task["id"], graph=graph)
         if not tests:
             raise GateError(f"{task['id']}: no required tests are linked to this task")
@@ -639,6 +657,15 @@ def _print_base(r: Dict[str, Any]) -> int:
         print(f"[BASE] {r['test_id']}  not run before the change: {r['note']}")
         return 1
     where = f"commit {r['base_sha'][:10]}, test files from the current tree"
+    if r.get("before") == "environment":
+        cause = {"command_not_found": "command not found", "setup_failed": "the worktree setup failed",
+                 "spawn_failed": "the command could not start"}.get(r.get("env_cause"), "environment error")
+        print(f"[BASE-ENV] {r['test_id']}  environment error before the change: {cause} (exit={r['exit_code']}, "
+              f"{where})  log={r['log_ref']}")
+        print("        This says nothing about the test, so it is not accepted as a failing run. Fix the environment: "
+              "`worktree.setup_command` and `worktree.shared_paths` in .human-rights/config.yaml say how a fresh "
+              "worktree gets its dependencies (.venv, node_modules, build/). Then run `hr verify` again.")
+        return 1
     if r["status"] == "passed":
         print(f"[BASE-PASS] {r['test_id']}  passes before the change ({where})  log={r['log_ref']}")
         print("        This test is not accepted as evidence. The human decides in chat: it is a regression test "
@@ -918,6 +945,34 @@ def cmd_test_brief(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_oracle_brief(ws: Workspace, args) -> int:
+    from runtime import oracle
+
+    b = oracle.brief(_feature(ws, args))
+    if args.json:
+        _print_json(b)
+    else:
+        print(b["prompt"])
+    return 0
+
+
+def cmd_oracle_submit(ws: Workspace, args) -> int:
+    from runtime import oracle
+
+    f = _feature(ws, args)
+    res = oracle.submit(f, _read_json_arg(args.source if args.source == "-" else "@" + args.source))
+    for t in res["tests"]:
+        print(f"{t['id']} {t['title']} ({t['type']}; {', '.join(t['requirement_ids'])}): added to the test plan, "
+              f"test files locked")
+    for s in res["skipped"]:
+        print(f"{s['requirement_id']}: skipped by the author: {s['reason']}")
+    if res["uncovered"]:
+        print("must-requirements with no oracle test (the implementer's own tests cover them): "
+              + ", ".join(res["uncovered"]))
+    print(f"{len(res['tests'])} tests accepted")
+    return 0
+
+
 def cmd_record_agent(ws: Workspace, args) -> int:
     from runtime.verification import runner
 
@@ -1035,7 +1090,9 @@ def cmd_approve(ws: Workspace, args) -> int:
         rec = gates.approve_design(f, st, by, args.scope or "", args.note or "", proof)
         redpill.record_decision(f, "design", by, named, True)
         f.save_state(st)
-        print(f"design approval recorded: {by} via {who['via']} | bundle {rec['bundle_hash'][:12]}")
+        print(f"design approval recorded: {by} via {who['via']} | bundle {rec['bundle_hash'][:12]} | "
+              f"intent {rec['intent_hash'][:12]}" + (f" plan {rec['plan_hash'][:12]}" if "plan" in rec["parts"]
+                                                      else " (plan not required here)"))
         machine.transition(f, "executing", "design approved", actor=f"human:{by}")
         print("state -> executing")
     else:
@@ -1334,8 +1391,10 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
+        from runtime import oracle
+
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"]]
+                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -1460,6 +1519,18 @@ def cmd_schedule(ws: Workspace, args) -> int:
     return 0
 
 
+def _print_env(rec: Dict[str, Any]) -> None:
+    from runtime.verification import worktree_env
+
+    line = worktree_env.describe(rec.get("env"))
+    if line:
+        print(f"  environment: {line}")
+    setup = (rec.get("env") or {}).get("setup") or {}
+    if setup and setup.get("exit_code") != 0:
+        print("  [SETUP FAILED] the worktree has no working environment: fix `worktree.setup_command` in "
+              ".human-rights/config.yaml")
+
+
 def cmd_worktree(ws: Workspace, args) -> int:
     from runtime.scheduler import worktrees
 
@@ -1489,6 +1560,7 @@ def cmd_worktree(ws: Workspace, args) -> int:
         rec = worktrees.create(f, st, args.task_id)
         f.save_state(st)
         print(f"{args.task_id}: worktree {rec['path']} on {rec['branch']}")
+        _print_env(rec)
         return 0
     if args.wt_cmd == "merge":
         rec = worktrees.merge(f, st, args.task_id)
@@ -1763,6 +1835,130 @@ def cmd_floor(ws: Workspace, args) -> int:
     return 0
 
 
+def _print_intent(ws: Workspace, paths: List[str], concepts: List[str], kinds: Optional[List[str]] = None,
+                  quiet: bool = False) -> None:
+    from runtime import intent
+    from runtime.i18n import lang_of, t
+
+    lang = lang_of(ws)
+    rows = intent.relevant(intent.load(ws), paths, concepts, kinds)
+    if not rows:
+        if not quiet:
+            print(t(lang, "intent_none"))
+        return
+    print(t(lang, "intent_relevant"))
+    for e in rows:
+        print(f"  [{t(lang, 'intent_kind_' + e['kind'])}] {e['id']}: {e['text']}")
+        extra = [f"{t(lang, 'intent_why')} {e['why']}"]
+        for key, label in (("checks", "intent_checks"), ("rejected", "intent_rejected")):
+            if e.get(key):
+                extra.append(f"{t(lang, label)}: {', '.join(e[key])}")
+        if e.get("provenance"):
+            extra.append(f"{t(lang, 'intent_from')} {e['provenance']}")
+        print("      " + " | ".join(extra))
+
+
+def _suggest_intent(ws: Workspace, f: Feature) -> None:
+    """Name the human's decisions in a finished feature that could outlive it. Writes nothing."""
+    from runtime import intent
+    from runtime.i18n import lang_of, t
+
+    try:
+        rows = intent.promotable(intent.load(ws), f.requirements(), f.id)
+    except HRError:
+        return
+    if not rows:
+        return
+    lang = lang_of(ws)
+    print(t(lang, "intent_suggest", id=f.id))
+    for r in rows:
+        print("  " + t(lang, "intent_suggest_row", ref=r["ref"], question=r["question"], answer=r["answer"]))
+
+
+def _show_intent_entry(e: Dict[str, Any]) -> None:
+    print(f"{e['id']}  {e['text']}" + ("  (archived)" if e.get("archived") else ""))
+    for key in ("paths", "concepts", "checks", "rejected", "provenance", "superseded_by"):
+        if e.get(key):
+            print(f"    {key}: {', '.join(e[key]) if isinstance(e[key], list) else e[key]}")
+
+
+def cmd_intent(ws: Workspace, args) -> int:
+    from runtime import human, intent
+
+    ws.require_init()
+    store = intent.load(ws)
+    action = args.action
+    split = intent.split_list
+    fid = ws.active_feature_id()
+    if action in ("list", "relevant"):
+        tampered = intent.problem(ws, history=True)
+        kinds = [intent.check_kind(args.target)] if args.target else None
+        if tampered and not args.json:
+            print(tampered)
+        if action == "relevant":
+            paths, concepts = split(args.paths, "path"), split(args.concept, "concept")
+            if args.json:
+                rows = intent.relevant(store, paths, concepts, kinds, everything=args.paths is None and args.concept is None)
+                _print_json({"problem": tampered, "entries": rows})
+            else:
+                _print_intent(ws, paths, concepts, kinds)
+            return 0
+        shown = kinds or list(intent.KINDS)
+        if args.json:
+            _print_json({"problem": tampered, **{k: store[k] for k in shown}})
+            return 0
+        if not intent.has_entries(store):
+            print("no intent recorded yet. The owner adds an entry with `hr intent promote <kind> --text \"...\"`.")
+        for kind in shown:
+            for eid, e in store[kind]["active"].items():
+                _show_intent_entry({"id": eid, **e})
+            if args.archived:
+                for eid, e in store[kind]["archived"].items():
+                    _show_intent_entry({"id": eid, "archived": True, **e})
+        return 0
+    if action == "accept":
+        who = human.resolve(ws, args.by, args.quote)
+        intent.seal(ws, store, who)
+        if fid:
+            ws.resolve(fid).emit("intent_changed", actor=f"human:{who['by']}", action="accept",
+                                 **human.proof_fields(who))
+        counts = ", ".join(f"{len(store[k]['active'])} {k}" for k in intent.KINDS)
+        print(f"intent: accepted as it is now ({counts}) | decided by {who['by']} via {who['via']}")
+        return 0
+    intent.refuse_if_changed(ws, ws.resolve(fid).state() if fid else None)
+    if action == "remove":
+        if not args.target:
+            raise HRError("hr intent remove <ID> --quote \"<words>\"")
+        who = human.resolve(ws, args.by, args.quote)
+        kind = intent.remove(ws, store, args.target, who)
+        change = {"action": "remove", "kind": kind, "id": args.target}
+        verb = f"{args.target} moved to archived in {kind}.yaml (nothing is deleted)"
+    else:
+        if not args.target or not args.text:
+            raise HRError("hr intent promote <invariants|decisions|preferences|delegation> --text \"...\" "
+                          "[--paths a,b] [--concept x,y] [--checks t1,t2] [--rejected a,b] [--from FEAT-NNN/DEC-NNN] "
+                          "[--supersedes ID]")
+        kind = intent.check_kind(args.target)
+        for flag, owner in (("checks", "invariants"), ("rejected", "preferences")):
+            if getattr(args, flag) and kind != owner:
+                raise HRError(f"--{flag} belongs to {owner} entries")
+        fields = {"text": intent.clean(args.text), "paths": split(args.paths, "path"),
+                  "concepts": split(args.concept, "concept"), "checks": split(args.checks, "check"),
+                  "rejected": split(args.rejected, "alternative"),
+                  "provenance": intent.check_provenance(args.source or intent.short_id(fid) or "owner")}
+        who = human.resolve(ws, args.by, args.quote)
+        eid = intent.promote(ws, store, kind, fields, who, args.supersedes)
+        change = {"action": "promote", "kind": kind, "id": eid, "supersedes": args.supersedes}
+        verb = f"{eid} added to {kind}.yaml" + (f"; {args.supersedes} archived (superseded)" if args.supersedes else "")
+        if kind == "invariants" and not fields["checks"]:
+            verb += ". No check is named: add `--checks <test>` when a test guards it"
+    intent.seal(ws, intent.load(ws), who)
+    if fid:
+        ws.resolve(fid).emit("intent_changed", actor=f"human:{who['by']}", **change, **human.proof_fields(who))
+    print(f"intent: {verb} | decided by {who['by']} via {who['via']}")
+    return 0
+
+
 def _print_sample(ws: Workspace, item: Dict[str, Any]) -> None:
     from runtime.i18n import lang_of, t
     from runtime.routing.router import AXES, AXIS_LABELS
@@ -1951,6 +2147,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("test-brief", cmd_test_brief, "work order for hr-tester to run an agent test (steps, pass criteria, evidence)")
     sp.add_argument("test_id")
     sp.add_argument("--json", action="store_true")
+    sp = add("oracle-brief", cmd_oracle_brief, "work order for hr-oracle-author: the requirements and the test conventions, nothing of the design (L2, L3; needs oracle.enabled)")
+    sp.add_argument("--json", action="store_true")
+    sp = add("oracle-submit", cmd_oracle_submit, "[hr-oracle-author only] submit black-box tests: they join the test plan and their files are locked")
+    sp.add_argument("--from", dest="source", required=True, metavar="FILE", help="JSON file, or - for stdin")
     sp = add("record-agent", cmd_record_agent, "record an agent-run test from the tester's report (per-step evidence required)")
     sp.add_argument("test_id")
     sp.add_argument("--report", help="report.json path (default: the test's evidence directory)")
@@ -2089,6 +2289,21 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     sp.add_argument("--json", action="store_true")
+    sp = add("intent", cmd_intent, "[promote/remove/accept are human decisions: --by, or --quote from chat] what the owner decided that outlives a feature: invariants, decisions, preferences, delegation",
+             feature=False)
+    sp.add_argument("action", nargs="?", choices=("list", "relevant", "promote", "remove", "accept"), default="list")
+    sp.add_argument("target", nargs="?", metavar="KIND|ID", help="list/relevant/promote: invariants, decisions, preferences or delegation; remove: an entry id")
+    sp.add_argument("--paths", help="relevant: comma-separated files you will touch; promote: globs the entry applies to")
+    sp.add_argument("--concept", "--concepts", dest="concept", help="relevant: what the change is about; promote: tags (comma-separated)")
+    sp.add_argument("--text", help="promote: what holds, was decided, was preferred, or may be decided without asking")
+    sp.add_argument("--checks", help="promote invariants: tests that guard it (comma-separated)")
+    sp.add_argument("--rejected", help="promote preferences: the alternatives turned down (comma-separated)")
+    sp.add_argument("--from", dest="source", help="promote: FEAT-NNN or FEAT-NNN/DEC-NNN (default: the active feature, or owner)")
+    sp.add_argument("--supersedes", metavar="ID", help="promote: archive this active entry as superseded by the new one")
+    sp.add_argument("--archived", action="store_true", help="list: also show archived entries")
+    sp.add_argument("--json", action="store_true")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     sp = add("floor", cmd_floor, "[add/remove/accept are human decisions: --by, or --quote from chat] paths that always need at least a level",
              feature=False)
     sp.add_argument("action", nargs="?", choices=("list", "add", "remove", "accept"), default="list")

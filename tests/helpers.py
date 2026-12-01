@@ -112,10 +112,18 @@ L3_AXES = json.dumps({
 })
 
 
-def install_example_plan(repo: Repo, fail_tests=(), fail_first: bool = False) -> Path:
+def install_example_plan(repo: Repo, fail_tests=(), fail_first: bool = False, task_files: bool = False) -> Path:
+    """`task_files` adds `src/<task id>.py` to each task's `scope.paths`, for tests that implement every task by
+    writing that one file (the runtime refuses a change outside the task's declared paths)."""
     fdir = repo.feature_dir()
     for name in ("requirements.json", "task-graph.json"):
         shutil.copy(EXAMPLE / ".internal" / name, fdir / ".internal" / name)
+    if task_files:
+        gpath = fdir / ".internal" / "task-graph.json"
+        graph = json.loads(gpath.read_text(encoding="utf-8"))
+        for t in graph["tasks"]:
+            t["scope"]["paths"].append(f"src/{t['id'].lower()}.py")
+        gpath.write_text(json.dumps(graph, indent=2), encoding="utf-8")
     plan = json.loads((EXAMPLE / ".internal" / "test-plan.json").read_text(encoding="utf-8"))
     for t in plan["tests"]:
         if t.get("command"):

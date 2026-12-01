@@ -31,6 +31,7 @@ routing:
   design_gate_modes: [L2, L3]
   final_gate_modes: [L3]
   l2_design_gate_min_arch: 2
+  intent_only_modes: []
 
 github:
   enabled: auto
@@ -49,6 +50,10 @@ scheduler:
   max_parallel_tasks: 3
   worktree_root: ""
 
+worktree:
+  setup_command: ""
+  shared_paths: []
+
 groups:
   max_active_children: 1
 
@@ -63,6 +68,10 @@ redpill:
   author: agent
   max_flags: 3
   language: ""
+
+oracle:
+  enabled: false
+  modes: [L2, L3]
 
 grading_sample:
   one_in: 20
@@ -95,6 +104,8 @@ agents:
   tester_effort: high
   redpill_author_model: sonnet
   redpill_author_effort: high
+  oracle_author_model: sonnet
+  oracle_author_effort: high
 """
 
 AGENT_ROLES = {
@@ -104,20 +115,25 @@ AGENT_ROLES = {
     "task_worker": "hr-task-worker",
     "tester": "hr-tester",
     "redpill_author": "hr-redpill-author",
+    "oracle_author": "hr-oracle-author",
 }
 AGENT_PRESETS = {
     "balanced": {"investigator": ("sonnet", "medium"), "plan_reviewer": ("opus", "high"),
                  "code_reviewer": ("opus", "high"), "task_worker": ("sonnet", "high"),
-                 "tester": ("sonnet", "high"), "redpill_author": ("sonnet", "high")},
+                 "tester": ("sonnet", "high"), "redpill_author": ("sonnet", "high"),
+                 "oracle_author": ("sonnet", "high")},
     "quality": {"investigator": ("opus", "medium"), "plan_reviewer": ("opus", "high"),
                 "code_reviewer": ("opus", "high"), "task_worker": ("opus", "high"),
-                "tester": ("opus", "high"), "redpill_author": ("opus", "high")},
+                "tester": ("opus", "high"), "redpill_author": ("opus", "high"),
+                "oracle_author": ("opus", "high")},
     "economy": {"investigator": ("haiku", ""), "plan_reviewer": ("sonnet", "high"),
                 "code_reviewer": ("sonnet", "high"), "task_worker": ("sonnet", "medium"),
-                "tester": ("sonnet", "medium"), "redpill_author": ("sonnet", "medium")},
+                "tester": ("sonnet", "medium"), "redpill_author": ("sonnet", "medium"),
+                "oracle_author": ("sonnet", "medium")},
     "inherit": {"investigator": ("inherit", ""), "plan_reviewer": ("inherit", ""),
                 "code_reviewer": ("inherit", ""), "task_worker": ("inherit", ""),
-                "tester": ("inherit", ""), "redpill_author": ("inherit", "")},
+                "tester": ("inherit", ""), "redpill_author": ("inherit", ""),
+                "oracle_author": ("inherit", "")},
 }
 MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable", "inherit")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")

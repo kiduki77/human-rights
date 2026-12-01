@@ -134,6 +134,15 @@ def _floor_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[s
             f"`hr classify --axes ... --paths \"{paths}\"` so the floor applies"]
 
 
+def _intent_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
+    from runtime import intent
+
+    if target not in FLOOR_STATES:
+        return []
+    tampered = intent.problem(feature.ws, st)
+    return [tampered] if tampered else []
+
+
 def _recheck_problems(feature: Feature, st: Dict[str, Any]) -> List[str]:
     from runtime.common import fingerprint
 
@@ -214,6 +223,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
                         "least) and run `hr classify` before moving on")
 
     problems += _floor_problems(feature, st, target)
+    problems += _intent_problems(feature, st, target)
     if (target in LATE_STATES and st["required_gates"].get("design") and not deferred
             and not design_status(feature, st)["valid"]):
         problems.append("the design gate is required but has no valid approval - it became required after execution "
@@ -223,7 +233,9 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
     req = feature.requirements()
     if target == "awaiting_design_approval" or (target == "executing" and mode in ("L2", "L3")):
         pc = check_plan(req, feature.task_graph(), feature.test_plan(), mode or "L3", environments.of(feature))
-        problems += [f"[plan hard-fail] {p}" for p in pc["hard_fail"]]
+        from runtime import oracle
+
+        problems += [f"[plan hard-fail] {p}" for p in pc["hard_fail"] + oracle.plan_problems(feature)[0]]
         if (target == "awaiting_design_approval" or (target == "executing" and deferred))                 and not (feature.dir / "design.md").exists():
             problems.append("design.md is missing" + (" (a hotfix still writes it: the later review reads it)" if deferred else ""))
 
