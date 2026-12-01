@@ -1149,3 +1149,45 @@ is still one record and one command.
   a transition cannot say which worktree caused the breach; and `policy.boundary_problems` measures the
   integration checkout, so a limit crossed only inside a worktree shows once its work is merged. No rollback of
   the feature branch, and no automatic delete of the `hr/failed/*` branches.
+## Autonomy profiles over the existing settings (issue 57)
+
+- **A profile is a preset, not a mechanism.** `autonomy.profile` in `config.yaml` is `plan-reviewed` (default),
+  `risk-autonomous` or `intent-driven`. `Workspace.config()` writes the profile in force into the loaded config
+  (`runtime/autonomy.py`, one table of presets over `routing.intent_only_modes`, `routing.final_gate_modes` and
+  `oracle.*`), so the router, the design gate and the oracle read what they always read. `plan-reviewed` changes
+  nothing. A permissive profile owns the keys it names while it is in force.
+- **What each one sets.** `risk-autonomous`: intent-only design approval for L2 and L3 (the plan part is the
+  agent's, inside `policy.yaml` limits) and a final gate for L2 and L3, because the human gives up reading the
+  plan and keeps the result. `intent-driven`: the same intent-only approval, no final gate, and the oracle author
+  required at L2 and L3 (independent tests; the code review at L2 and L3 and fail-first already run in every
+  profile). A flagged feature still has both gates and both parts, as before.
+- **Floor and policy paths keep a human.** In the two permissive profiles a floor or policy path at `L2` or `L3`
+  adds sticky design and final gates at `hr classify`. Without that, a floor rule would raise the mode and the
+  profile would then remove every gate the mode brings, and the rule would stop putting a human in front of the
+  change. Under `plan-reviewed` the router is unchanged.
+- **Default chosen for now (open question in the issue): loosening needs the owner.** `hr autonomy set
+  risk-autonomous|intent-driven` is a quoted human command (one line in `HUMAN_ONLY_COMMANDS` and in the `SKILL.md`
+  rule 1 list), like `redpill off`. It writes `config.yaml`, `autonomy.seal` (profile, who, when, how, quote), one
+  line in `autonomy-log.jsonl` and an `autonomy_changed` event on the active feature. A stricter profile needs no
+  quote and is recorded the same way. The hook only sees the target, so it asks for a quote for any move to a
+  permissive profile by name, and the runtime decides by the sealed profile.
+- **The seal is a cap, not a mismatch alarm.** The floor and the policy refuse to go on when the file and the
+  seal disagree. The profile does not: the profile in force is the stricter of `config.yaml` and the seal, and no
+  seal means `plan-reviewed`. An agent that edits `autonomy.profile`, or deletes or garbles the seal, changes
+  nothing but the notes (`hr autonomy` and `hr classify` say what was ignored). A stricter edit takes effect, and
+  the agent can undo its own tightening only up to what the owner sealed. The hook denies writes to the seal and
+  the log. A hand edit of `routing.*` is not detected, as before.
+- **Needs a boundary.** A permissive profile is in force only while the owner's sealed `policy.yaml` sets at least
+  one `limits` entry; `hr autonomy set` refuses without it, and a profile already set drops back to
+  `plan-reviewed` (with a note) when the limits go. `deny_paths` alone does not bound how much an agent changes.
+- **Default chosen for now (open question in the issue): `/hrs:init`.** It lists `plan-reviewed` first as the
+  default, never preselects or recommends another, and says in one or two lines what each gives up (the same
+  text as `hr autonomy`). `hr init` has no flag for it: a permissive choice is made with `hr autonomy set --quote`
+  after the human confirms it in a chat message, because an `AskUserQuestion` answer is not a captured message.
+- **A feature in flight.** The final gate is stored at classification, so a feature keeps its gates until
+  `hr classify` runs again (the command says so). The intent-only setting is read at each check, so it applies
+  at once, as for `routing.intent_only_modes`.
+- **Left out:** per-path or per-mode profiles, and anything that releases a gate at run time when "all checks
+  pass" beyond not requiring it (an approval that is not required is not asked for, and the integration checks
+  still gate `ready_to_merge`). `rollback.enabled` (issue 54) is a candidate for the permissive presets and is not
+  read here.

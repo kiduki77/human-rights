@@ -29,6 +29,7 @@ Read the human's latest message and map it:
 | gives up on a drill ("정답 보여줘") | `hr redpill reveal --quote "<words>"` |
 | turns drills on ("레드필 켜줘, 5번에 한 번") | `hr redpill on --one-in 5 --quote "<words>"` |
 | turns drills off ("레드필 꺼줘, 오늘 배포해야 해") | `hr redpill off --reason "<their reason, in their words>" --quote "<words>"` |
+| lets the agent work more on its own ("플랜은 에이전트가 알아서 해도 돼", "only ask me about intent") | `hr autonomy set risk-autonomous\|intent-driven --quote "<words>"`. Say first what that profile gives up (`hr autonomy`). A stricter profile (`hr autonomy set plan-reviewed`) needs no quote. See [config](config.md#autonomy-profiles) |
 
 Rules:
 
