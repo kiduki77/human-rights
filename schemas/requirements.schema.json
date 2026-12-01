@@ -118,6 +118,38 @@
           },
           "reason": {
             "type": "string"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ (decisions.yaml, invariants.yaml) that this item replaces. Needs decided_by user or group: a human decided it. Plan check refuses until it is said; the owner changes the store with hr intent promote --supersedes"
+          },
+          "consistent_with": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ that this item is about and keeps to. Plan check requires supersedes or consistent_with when the item is about what such an entry covers"
           }
         },
         "additionalProperties": true,
@@ -218,6 +250,47 @@
           "target": {
             "type": "string",
             "description": "the value or range it must stay within; required at L2 and L3"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ (decisions.yaml, invariants.yaml) that this item replaces. Needs decided_by user or group: a human decided it. Plan check refuses until it is said; the owner changes the store with hr intent promote --supersedes"
+          },
+          "consistent_with": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ that this item is about and keeps to. Plan check requires supersedes or consistent_with when the item is about what such an entry covers"
+          },
+          "decided_by": {
+            "enum": [
+              "user",
+              "default",
+              "code",
+              "group"
+            ],
+            "description": "who decided it. Only needed with supersedes: user or group"
           }
         },
         "additionalProperties": true,
@@ -254,6 +327,47 @@
           "clarified_from": {
             "type": "string",
             "description": "the words of the request this was clarified from, and how"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ (decisions.yaml, invariants.yaml) that this item replaces. Needs decided_by user or group: a human decided it. Plan check refuses until it is said; the owner changes the store with hr intent promote --supersedes"
+          },
+          "consistent_with": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ that this item is about and keeps to. Plan check requires supersedes or consistent_with when the item is about what such an entry covers"
+          },
+          "decided_by": {
+            "enum": [
+              "user",
+              "default",
+              "code",
+              "group"
+            ],
+            "description": "who decided it. Only needed with supersedes: user or group"
           }
         },
         "additionalProperties": true,
@@ -290,6 +404,47 @@
           "clarified_from": {
             "type": "string",
             "description": "the words of the request this was clarified from, and how"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ (decisions.yaml, invariants.yaml) that this item replaces. Needs decided_by user or group: a human decided it. Plan check refuses until it is said; the owner changes the store with hr intent promote --supersedes"
+          },
+          "consistent_with": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]+-\\d+$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]+-\\d+$"
+                }
+              }
+            ],
+            "description": "ids of active entries of .human-rights/intent/ that this item is about and keeps to. Plan check requires supersedes or consistent_with when the item is about what such an entry covers"
+          },
+          "decided_by": {
+            "enum": [
+              "user",
+              "default",
+              "code",
+              "group"
+            ],
+            "description": "who decided it. Only needed with supersedes: user or group"
           }
         },
         "additionalProperties": true,
@@ -367,6 +522,28 @@
         "concept",
         "searched"
       ]
+    },
+    "intent_waivers": {
+      "type": "array",
+      "description": "L2 and L3: global invariants of .human-rights/intent/ that match this change and have no test in covers_intent. The human approves a waiver with the design",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^INV-\\d+$"
+          },
+          "reason": {
+            "type": "string",
+            "description": "why no test is needed; the human reads it"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true,

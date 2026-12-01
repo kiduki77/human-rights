@@ -211,6 +211,21 @@ any others.
 - If the repository's CI runs the full suite on every push, say so in the rationale and keep the local
   plan targeted.
 
+### Tests behind the owner's invariants (`covers_intent`)
+
+At L2 and L3, plan-check matches the paths of the feature (`--paths`, the tasks' `scope.paths`) and the concepts it
+names (`--concept`, `impact.concept`, `searched`) against `.human-rights/intent/invariants.yaml`. Each invariant
+that matches needs a test of this plan that would fail if it broke:
+
+- Put the invariant's id in that test's `covers_intent`: `"covers_intent": ["INV-001"]`. A test that is
+  `static`, or `required: false`, does not count. A test whose `command` contains one of the entry's `checks`
+  counts without it.
+- When no test is wanted, write the waiver in `requirements.json`: `"intent_waivers": [{"id": "INV-001",
+  "reason": "..."}]`. The human reads it in the "read closely" list and on the review page, and approving the design
+  accepts it. A waiver without a reason, or for an id that is not in the store, is refused.
+- An id that is not an active entry is refused, so a typo does not count as coverage. See
+  [intent](intent.md#conflicts-and-drift).
+
 ### Other rules
 
 - `level: "task"`: per-task unit, component, or contract tests. `level: "integration"`: feature-level

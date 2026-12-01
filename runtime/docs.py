@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List
 
-from runtime import redpill
+from runtime import drift, redpill
 from runtime.common import fingerprint, write_text_atomic
 from runtime.i18n import lang_of, mark, state_label, t, value
 from runtime.state.store import Feature
@@ -565,6 +565,7 @@ def focus_block(feature: Feature, text: str) -> str:
                 add("assumed_" + risk, row[0], row[1], t(lang, "focus_assumed", risk=row[2]))
     flags = (feature.state().get("routing") or {}).get("flags") or []
     lines = [f"- `{f}` ({value(lang, 'flag', f)}): {t(lang, 'focus_flag')}" for f in ALL_FLAGS if f in flags]
+    lines += ["- " + x for x in drift.focus_lines(feature, lang)]
     ranked = sorted(found.items(), key=lambda kv: kv[1]["rank"])
     total = len(lines) + len(ranked)
     if not total:

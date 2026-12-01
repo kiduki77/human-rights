@@ -54,6 +54,12 @@ Proposed defaults: keep the existing MAVLink library; show a toast when a 5th ve
     became this item, `clarified_from`: the words of the request and how you read them.
   - The lists are optional at L2 and required at L3. At L3 a list with no items says why in
     `constraints_none_reason`, `invariants_none_reason` or `forbidden_none_reason`; the human reads the reason.
+- Check the decisions and the three lists above against what the owner decided, once the store has entries
+  (`hr intent relevant --paths ... --concept ...`). When a decision or an item is about what an active entry of
+  `decisions.yaml` or `invariants.yaml` covers, plan-check refuses until it says which it is: `consistent_with:
+  ["CD-001"]`, or `supersedes: "CD-001"` when it replaces the entry. Superseding is the human's call: ask them,
+  and set `decided_by` to `user` only after they said so in chat. You never edit the store. See
+  [intent](intent.md#conflicts-and-drift).
 - Bump `revision` on every change. Changing it after design approval invalidates the approval; that is
   intended.
 - `requirements.md` is the readable form of this JSON. Note the same revision in it.

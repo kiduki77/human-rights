@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import Any, Dict, List, Optional
 
-from runtime import hotfix, redpill, sample, triage
+from runtime import drift, hotfix, redpill, sample, triage
 from runtime.common import fingerprint
 from runtime.state.store import Feature, Workspace
 
@@ -152,6 +152,7 @@ def feature_metrics(feature: Feature) -> Dict[str, Any]:
         "redpill": redpill.stats(feature),
         "grading_sample": sample.stats([feature]),
         "findings_triage": triage.counts(evs),
+        "intent_drift": drift.drift_of(feature, evs),
     }
 
 
@@ -171,6 +172,17 @@ def hotfix_totals(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         "reviews_without_drills": sum(h["drills_skipped"] for h in found),
         "mean_review_wait_s": round(sum(waits) / len(waits), 1) if waits else None,
     }
+
+
+def drift_totals(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The drift rate: the share of features that broke a global invariant (a test that guards one failed) or had to
+    revise one (the owner superseded an entry in the feature). `linked` counts the features that had a test guarding
+    a global invariant, so a rate of 0 over none can be told from a rate of 0 over many."""
+    found = [r["intent_drift"] for r in rows if r.get("intent_drift")]
+    drifted = sum(1 for d in found if d["drifted"])
+    return {"features": len(rows), "linked": sum(1 for d in found if d["linked"]), "drifted": drifted,
+            "broke": sum(1 for d in found if d["broke"]), "revised": sum(1 for d in found if d["revised"]),
+            "rate": round(drifted / len(rows), 3) if rows else None}
 
 
 def aggregate(ws: Workspace) -> Dict[str, Any]:
@@ -205,6 +217,7 @@ def aggregate(ws: Workspace) -> Dict[str, Any]:
         "redpill": redpill.progress(ws),
         "grading_sample": sample.workspace_stats(ws),
         "findings_triage": triage.merge([r["findings_triage"] for r in rows]),
+        "intent_drift": drift_totals(rows),
         "rows": rows,
     }
 
@@ -222,3 +235,14 @@ def fmt_duration(s: Optional[float]) -> str:
 
 def fmt_visibility(v: Dict[str, float]) -> str:
     return f"{v['yes']:.0f} visible at approval, {v['no']:.0f} not visible, {v['unknown']:.0f} unknown"
+
+
+def fmt_drift(d: Dict[str, Any]) -> str:
+    rate = "-" if d["rate"] is None else f"{d['rate']:.0%}"
+    return (f"drift rate {rate} ({d['drifted']} of {d['features']} features: {d['broke']} broke a global invariant, "
+            f"{d['revised']} revised one; {d['linked']} had a test guarding one)")
+
+
+def fmt_feature_drift(d: Dict[str, Any]) -> str:
+    return (f"{d['linked']} guarded by a test  |  broke: {', '.join(d['broke']) or 'none'}  |  "
+            f"revised: {', '.join(d['revised']) or 'none'}")

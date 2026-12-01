@@ -188,6 +188,14 @@
               "type": "string"
             },
             "description": "Group checks only: keys of the features this check exercises together."
+          },
+          "covers_intent": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]+-\\d+$"
+            },
+            "description": "L2 and L3: ids of global invariants of .human-rights/intent/ (INV-001) this test would fail on if they broke. Counts toward the coverage plan check requires of each invariant that matches the change; a static test does not count"
           }
         },
         "additionalProperties": true,

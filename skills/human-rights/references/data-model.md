@@ -138,6 +138,9 @@ Fields for L2 and L3 `command` tests:
 |---|---|---|
 | `test-plan.json` test | `test_files: [..]` | required: paths or globs of the files that decide the result. The runtime locks their content |
 | `test-plan.json` test | `fail_first: false` | opt out of the failing run before the change. Needs `fail_first_reason`. Tests of type `regression` and `static` are exempt without it |
+| `test-plan.json` test | `covers_intent: ["INV-001"]` | L2 and L3: the global invariants of `.human-rights/intent/` this test would fail on if they broke. Plan-check needs one real test (not `static`, not `required: false`) per matching invariant, or a waiver ([intent](intent.md#conflicts-and-drift)) |
+| `requirements.json` | `intent_waivers: [{id, reason}]` | L2 and L3: a matching global invariant no test covers, and why. The human approves it with the design |
+| `requirements.json` decision, constraint, invariant, forbidden item | `supersedes`, `consistent_with` | ids of active entries of `decisions.yaml` or `invariants.yaml`: the item replaces the entry (needs `decided_by: user` or `group`), or agrees with it. Plan-check requires one of them when the item is about what the entry covers |
 | `test-plan.json` test | `fail_first_reason` | why the test cannot fail before the change. Rendered next to the test |
 | `test-plan.json` test | `authored_by: "oracle"` | written by `hr-oracle-author` from the requirements alone. Set by `hr oracle-submit`; plan-check refuses it on any other entry and refuses a changed or removed oracle entry |
 
