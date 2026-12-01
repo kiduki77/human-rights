@@ -20,15 +20,17 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from runtime.common import EXCLUDED_DIRS, HRError, canonical, code_tree, now, run_shell, sha256_bytes
 from runtime.state.store import Feature
+from runtime.verification import worktree_env
 
 BIND_MODES = ("L2", "L3")
 EXEMPT_TYPES = ("regression", "static")
 SNAPSHOT_MAX = 512 * 1024
 DIFF_LINES = 60
+NOT_FOUND = (127, 9009)
 PYTEST = re.compile(r"(?:^|[\s/\\])(?:py\.test|pytest)(?:\.exe)?(?=\s|$)|-m\s+pytest\b")
 SKIP_PARTS = {".git", "__pycache__", *EXCLUDED_DIRS}
 
@@ -149,7 +151,15 @@ def locked_content(feature: Feature, sha: Optional[str]) -> Optional[bytes]:
 
 # ---- the failing run before the change -------------------------------------------------------------------------
 
-def classify(command: str, rc: int) -> Dict[str, Any]:
+def classify(command: str, rc: Optional[int], cause: Optional[str] = None) -> Dict[str, Any]:
+    """How a run before the change ended. An environment error (the command or interpreter is not there, or the
+    worktree setup failed) says nothing about the test, so it is kept apart from every kind of failure. It is
+    never accepted as the failing run. `cause` is `setup_failed` or `spawn_failed`, known by the caller. The
+    exit codes 127 (POSIX command not found) and 9009 (Windows) are read here. No test framework is named."""
+    if cause is None and rc in NOT_FOUND:
+        cause = "command_not_found"
+    if cause:
+        return {"status": "error", "before": "environment", "cause": cause}
     if rc == 0:
         return {"status": "passed", "before": None}
     if rc == 124:
@@ -170,7 +180,8 @@ def base_runs(results: Dict[str, Any], test: Dict[str, Any]) -> List[Dict[str, A
 def proof_state(results: Dict[str, Any], test: Dict[str, Any], root: Optional[Path],
                 run: Optional[Dict[str, Any]] = None) -> str:
     """ok: a failing run before the change, with these test files, at an earlier code state.
-    none, stale (the files changed since that run), passed (it passes before the change), same_code."""
+    none, stale (the files changed since that run), passed (it passes before the change), environment (the run
+    hit an environment error, so it proves nothing), same_code."""
     runs = base_runs(results, test)
     if not runs:
         return "none"
@@ -179,6 +190,8 @@ def proof_state(results: Dict[str, Any], test: Dict[str, Any], root: Optional[Pa
         return "stale"
     if last.get("status") == "passed":
         return "passed"
+    if last.get("before") == "environment":
+        return "environment"
     if run is not None and run.get("code_tree") and run.get("code_tree") == last.get("code_tree"):
         return "same_code"
     return "ok"
@@ -186,13 +199,27 @@ def proof_state(results: Dict[str, Any], test: Dict[str, Any], root: Optional[Pa
 
 def needs_base(feature: Feature, test: Dict[str, Any], root: Path, force: bool) -> bool:
     runs = base_runs(feature.test_results(), test)
-    if force or not runs:
+    if force or not runs or runs[-1].get("before") == "environment":
         return True
     return runs[-1].get("files") != current_hashes(root, test)
 
 
 def _git(root: Path, *args: str) -> "subprocess.CompletedProcess":
     return subprocess.run(["git", *args], cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def _run_base(command: str, tree: Path, timeout: int,
+              prep: Dict[str, Any]) -> Tuple[Optional[int], bytes, float, Optional[str]]:
+    """Run the test in the prepared tree: exit code, output, seconds and the cause of an environment error."""
+    if not prep["ok"]:
+        setup = prep["setup"]
+        text = f"[human-rights] worktree.setup_command failed (exit={setup['exit_code']}): {setup['command']}\n"
+        return setup["exit_code"], (text + setup["output_tail"]).encode("utf-8"), setup["duration_s"], "setup_failed"
+    try:
+        rc, output, dur = run_shell(command, tree, timeout)
+    except OSError as exc:
+        return None, f"[human-rights] the command could not be started: {exc}\n".encode("utf-8"), 0.0, "spawn_failed"
+    return rc, output, dur, None
 
 
 def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment: str,
@@ -214,6 +241,7 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
         return {"test_id": test["id"], "status": "base_unavailable",
                 "note": f"git could not check out the starting commit {base[:10]}: "
                         + added.stderr.decode("utf-8", errors="replace").strip()[-200:]}
+    prep: Optional[Dict[str, Any]] = None
     try:
         base_tree = code_tree(tree)
         blobs = read_files(src, patterns(test))
@@ -222,10 +250,12 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
                 dest = tree / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(data)
+        prep = worktree_env.prepare(root, tree, feature.ws.config().get("worktree"), timeout)
         started = now()
-        rc, output, dur = run_shell(test["command"], tree, timeout)
+        rc, output, dur, cause = _run_base(test["command"], tree, timeout, prep)
         finished = now()
     finally:
+        worktree_env.release(tree, prep)
         _git(root, "worktree", "remove", "--force", str(tree))
         _git(root, "worktree", "prune")
         shutil.rmtree(scratch, ignore_errors=True)
@@ -233,10 +263,12 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
     rid = f"BASE-{len(results.get('base_runs', [])) + 1:04d}"
     feature.logs_dir.mkdir(parents=True, exist_ok=True)
     log = feature.logs_dir / f"{rid}-{test['id']}.log"
+    setup_line = worktree_env.describe(prep)
     header = (f"# {test['id']} {test['command']}\n# before the change: commit {base[:10]}, test files from the "
-              f"current tree. exit={rc} started={started}\n").encode()
+              f"current tree. exit={rc} started={started}\n"
+              + (f"# worktree: {setup_line}\n" if setup_line else "")).encode()
     log.write_bytes(header + output)
-    verdict = classify(test["command"], rc)
+    verdict = classify(test["command"], rc, cause)
     run = {
         "run_id": rid, "test_id": test["id"], "spec": spec_hash(test), "status": verdict["status"],
         "before": verdict["before"], "exit_code": rc, "base_sha": base, "code_tree": base_tree,
@@ -245,11 +277,15 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
         "log_ref": log.relative_to(root).as_posix(), "log_sha256": sha256_bytes(header + output),
         "output_tail": output.decode("utf-8", errors="replace")[-1500:], "started_at": started, "finished_at": finished,
     }
+    if verdict.get("cause"):
+        run["env_cause"] = verdict["cause"]
+    if worktree_env.record(prep):
+        run["worktree_env"] = worktree_env.record(prep)
     results.setdefault("base_runs", []).append(run)
     feature.save("test_results", results)
     feature.emit("base_test_finished", test_id=test["id"], status=run["status"], before=run["before"],
                  exit_code=rc, base_sha=base, run_id=rid, files=run["files"], artifact_ref=run["log_ref"])
-    if run["status"] != "passed":
+    if run["status"] != "passed" and run["before"] != "environment":
         ensure_lock(feature, test, blobs, rid, "failed_before")
     return run
 
@@ -402,6 +438,8 @@ def binding_cell(lang: str, test: Dict[str, Any], results: Dict[str, Any], root:
                 d["choice"] if d else "", "bind_passed_before")))
         elif state == "stale":
             lines.append(t(lang, "bind_changed"))
+        elif state == "environment":
+            lines.append(t(lang, "bind_environment", cause=t(lang, "env_cause_" + str(runs[-1].get("env_cause")))))
         else:
             lines.append(t(lang, "bind_must"))
     else:
@@ -410,6 +448,8 @@ def binding_cell(lang: str, test: Dict[str, Any], results: Dict[str, Any], root:
             lines.append(t(lang, "bind_exempt_reason", reason=esc(ex.get("reason") or "-")))
         else:
             lines.append(t(lang, "bind_exempt_" + str(ex.get("kind") or "regression")))
+    if test.get("authored_by") == "oracle":
+        lines.insert(0, t(lang, "bind_oracle"))
     files = patterns(test)
     lines.append(t(lang, "bind_files", files=", ".join(f"`{esc(f)}`" for f in files)) if files else t(lang, "bind_files_none"))
     return "<br>".join(lines)

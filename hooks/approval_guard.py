@@ -28,6 +28,7 @@ INTERNAL_FILES = [
     r"events\.jsonl",
     r"review-rounds\.json",
     r"redpill(?:-pool)?\.json",
+    r"oracle\.json",
     r"grading-sample\.json",
     r"logs[/\\]",
 ]

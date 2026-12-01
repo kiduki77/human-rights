@@ -320,11 +320,12 @@ def cmd_start(ws: Workspace, args) -> int:
 
 def _status_data(f: Feature) -> Dict[str, Any]:
     from runtime import groups, hotfix, redpill, sample
-    from runtime.approvals.gates import design_status, final_status
+    from runtime.approvals.gates import design_parts, design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
     from runtime.verification import environments, evidence, failures, fidelity
 
     st = f.state()
+    ds = design_status(f, st)
     fp = fingerprint(f.ws.root)
     req = f.requirements()
     tasks = f.task_graph().get("tasks", [])
@@ -344,7 +345,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "mode": st.get("mode"),
         "required_gates": st["required_gates"],
         "gate_reasons": sorted({g["reason"] for g in st.get("gate_reasons", [])}),
-        "design_approval": design_status(f, st),
+        "design_approval": {**ds, "parts": design_parts(ds)},
         "final_approval": final_status(f, st, fp),
         "open_questions": [q for q in req.get("open_questions", []) if q.get("status", "open") == "open"],
         "tasks": {"total": len(tasks), "by_status": _count(t.get("status", "planned") for t in tasks)},
@@ -363,12 +364,16 @@ def _status_data(f: Feature) -> Dict[str, Any]:
     }
 
 
+_PARTS = {"both": "intent approved, plan approved", "intent_only": "intent approved (plan not required here)"}
+
+
 def _format_status(d: Dict[str, Any]) -> str:
     def ap(required: bool, s: Dict[str, Any]) -> str:
         if not required:
             return "not required"
         if s["valid"]:
-            return f"approved ({s['approval']['approver']})"
+            parts = s.get("parts")
+            return f"approved ({s['approval']['approver']})" + (f", {_PARTS[parts]}" if parts else "")
         return "pending"
 
     g = d["git"]
@@ -558,6 +563,12 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     f = _feature(ws, args)
     st = f.state()
     res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
+    from runtime import oracle
+
+    o_hard, o_warn = oracle.plan_problems(f)
+    res["hard_fail"] += o_hard
+    res["warnings"] += o_warn
+    res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
         _print_json(res)
@@ -571,6 +582,7 @@ def cmd_plan_check(ws: Workspace, args) -> int:
 
 
 def cmd_task(ws: Workspace, args) -> int:
+    from runtime import scope
     from runtime.verification import evidence
     from runtime.verification.plan_check import TASK_STATUSES
 
@@ -592,6 +604,7 @@ def cmd_task(ws: Workspace, args) -> int:
         fp = fingerprint(code_root(f, st, task["id"]))
         if not lenient and (not fp["git"] or fp["dirty"]):
             raise GateError("verified needs test evidence on committed code (commit, then re-run `hr verify --task`)")
+        scope.enforce(f, st, task, code_root(f, st, task["id"]))
         tests = evidence.required_tests(f.test_plan(), task_id=task["id"], graph=graph)
         if not tests:
             raise GateError(f"{task['id']}: no required tests are linked to this task")
@@ -629,6 +642,15 @@ def _print_base(r: Dict[str, Any]) -> int:
         print(f"[BASE] {r['test_id']}  not run before the change: {r['note']}")
         return 1
     where = f"commit {r['base_sha'][:10]}, test files from the current tree"
+    if r.get("before") == "environment":
+        cause = {"command_not_found": "command not found", "setup_failed": "the worktree setup failed",
+                 "spawn_failed": "the command could not start"}.get(r.get("env_cause"), "environment error")
+        print(f"[BASE-ENV] {r['test_id']}  environment error before the change: {cause} (exit={r['exit_code']}, "
+              f"{where})  log={r['log_ref']}")
+        print("        This says nothing about the test, so it is not accepted as a failing run. Fix the environment: "
+              "`worktree.setup_command` and `worktree.shared_paths` in .human-rights/config.yaml say how a fresh "
+              "worktree gets its dependencies (.venv, node_modules, build/). Then run `hr verify` again.")
+        return 1
     if r["status"] == "passed":
         print(f"[BASE-PASS] {r['test_id']}  passes before the change ({where})  log={r['log_ref']}")
         print("        This test is not accepted as evidence. The human decides in chat: it is a regression test "
@@ -902,6 +924,34 @@ def cmd_test_brief(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_oracle_brief(ws: Workspace, args) -> int:
+    from runtime import oracle
+
+    b = oracle.brief(_feature(ws, args))
+    if args.json:
+        _print_json(b)
+    else:
+        print(b["prompt"])
+    return 0
+
+
+def cmd_oracle_submit(ws: Workspace, args) -> int:
+    from runtime import oracle
+
+    f = _feature(ws, args)
+    res = oracle.submit(f, _read_json_arg(args.source if args.source == "-" else "@" + args.source))
+    for t in res["tests"]:
+        print(f"{t['id']} {t['title']} ({t['type']}; {', '.join(t['requirement_ids'])}): added to the test plan, "
+              f"test files locked")
+    for s in res["skipped"]:
+        print(f"{s['requirement_id']}: skipped by the author: {s['reason']}")
+    if res["uncovered"]:
+        print("must-requirements with no oracle test (the implementer's own tests cover them): "
+              + ", ".join(res["uncovered"]))
+    print(f"{len(res['tests'])} tests accepted")
+    return 0
+
+
 def cmd_record_agent(ws: Workspace, args) -> int:
     from runtime.verification import runner
 
@@ -1016,7 +1066,9 @@ def cmd_approve(ws: Workspace, args) -> int:
         rec = gates.approve_design(f, st, by, args.scope or "", args.note or "", proof)
         redpill.record_decision(f, "design", by, named, True)
         f.save_state(st)
-        print(f"design approval recorded: {by} via {who['via']} | bundle {rec['bundle_hash'][:12]}")
+        print(f"design approval recorded: {by} via {who['via']} | bundle {rec['bundle_hash'][:12]} | "
+              f"intent {rec['intent_hash'][:12]}" + (f" plan {rec['plan_hash'][:12]}" if "plan" in rec["parts"]
+                                                      else " (plan not required here)"))
         machine.transition(f, "executing", "design approved", actor=f"human:{by}")
         print("state -> executing")
     else:
@@ -1314,8 +1366,10 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
+        from runtime import oracle
+
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"]]
+                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -1440,6 +1494,18 @@ def cmd_schedule(ws: Workspace, args) -> int:
     return 0
 
 
+def _print_env(rec: Dict[str, Any]) -> None:
+    from runtime.verification import worktree_env
+
+    line = worktree_env.describe(rec.get("env"))
+    if line:
+        print(f"  environment: {line}")
+    setup = (rec.get("env") or {}).get("setup") or {}
+    if setup and setup.get("exit_code") != 0:
+        print("  [SETUP FAILED] the worktree has no working environment: fix `worktree.setup_command` in "
+              ".human-rights/config.yaml")
+
+
 def cmd_worktree(ws: Workspace, args) -> int:
     from runtime.scheduler import worktrees
 
@@ -1469,6 +1535,7 @@ def cmd_worktree(ws: Workspace, args) -> int:
         rec = worktrees.create(f, st, args.task_id)
         f.save_state(st)
         print(f"{args.task_id}: worktree {rec['path']} on {rec['branch']}")
+        _print_env(rec)
         return 0
     if args.wt_cmd == "merge":
         rec = worktrees.merge(f, st, args.task_id)
@@ -2055,6 +2122,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("test-brief", cmd_test_brief, "work order for hr-tester to run an agent test (steps, pass criteria, evidence)")
     sp.add_argument("test_id")
     sp.add_argument("--json", action="store_true")
+    sp = add("oracle-brief", cmd_oracle_brief, "work order for hr-oracle-author: the requirements and the test conventions, nothing of the design (L2, L3; needs oracle.enabled)")
+    sp.add_argument("--json", action="store_true")
+    sp = add("oracle-submit", cmd_oracle_submit, "[hr-oracle-author only] submit black-box tests: they join the test plan and their files are locked")
+    sp.add_argument("--from", dest="source", required=True, metavar="FILE", help="JSON file, or - for stdin")
     sp = add("record-agent", cmd_record_agent, "record an agent-run test from the tester's report (per-step evidence required)")
     sp.add_argument("test_id")
     sp.add_argument("--report", help="report.json path (default: the test's evidence directory)")

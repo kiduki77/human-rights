@@ -299,7 +299,9 @@ plan you approve. Changing any of it later invalidates the approval.
 - At L2 and L3 a script test of new behaviour must fail before the change. `hr verify` runs it in a temporary
   worktree of the commit the feature started from, with the test files of the current tree, and records that run.
   A later pass counts only after a failing run. An error there (the module does not exist yet) counts as failing
-  and is shown as "failed before: error", apart from "failed before: assertion/failure". A test that passes
+  and is shown as "failed before: error", apart from "failed before: assertion/failure". A missing tool or a
+  failed worktree setup (`worktree.setup_command`, `worktree.shared_paths`) is an environment error, not a failing
+  test, and is never accepted as the failing run. A test that passes
   before the change is reported and not accepted: you decide whether it is a regression test (re-type it, a plan
   change) or does not test the change (the test is fixed). `regression` and `static` tests are exempt. Any other
   test sets `fail_first: false` only with a reason, and you read the reason next to the test.
@@ -627,6 +629,7 @@ tables are generated from recorded evidence by `hr render`, never typed by the a
 | `github` | `enabled: auto`, `issue_modes: [L2, L3]`, `draft_pr_modes: [L2, L3]`, `auto_merge: false` |
 | `verification` | `max_same_failure_retries: 3`, `default_timeout_seconds: 900`, `max_parallel_tests: 4` |
 | `scheduler` | `max_parallel_tasks: 3`, `worktree_root` (default: sibling `<repo>.hr-worktrees/`) |
+| `worktree` | `setup_command: ""`, `shared_paths: []`: how a fresh worktree gets `.venv`, `node_modules`, `build/` |
 | `redpill` | `enabled: false`, `one_in: 10`, `difficulty: adaptive`, `author: agent`, `max_flags: 3`, `gates: [design, final]` |
 | `docs` | `language: en`, `l0_summary_max_lines: 15`, `overview_max_lines: 120`, `prose_check: error` |
 | `groups` | `max_active_children: 1` |
@@ -661,7 +664,7 @@ human-rights/
 ├── skills/<command>/     /hrs:init, new, status, list, resume, review, approve, verify,
 │                         redpill, metrics, abort
 ├── agents/               hr-investigator, hr-plan-reviewer, hr-code-reviewer, hr-task-worker,
-│                         hr-tester, hr-redpill-author
+│                         hr-tester, hr-redpill-author, hr-oracle-author
 ├── hooks/                approval guard (PreToolUse), active-feature reminder (SessionStart),
 │                         chat decision capture (UserPromptSubmit)
 ├── runtime/              the hr CLI: routing/, state/, approvals/, verification/, scheduler/,
