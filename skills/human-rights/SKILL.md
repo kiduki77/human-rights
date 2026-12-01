@@ -35,7 +35,8 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    `base-pass`,
    `sample answer`,
    `redpill on|off|reveal`,
-   `hotfix start|review`;
+   `hotfix start|review`,
+   `policy set|unset|add|remove|override|accept`;
    `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
    never retype its comments. The runtime checks the quote against the message a hook captured from the
@@ -147,6 +148,10 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    Pass `--paths` with the files you expect to touch. The owner may have marked paths that always need a
    higher level (`.human-rights/floor.yaml`); the runtime raises the mode when your paths, or later the diff, hit
    one, whatever you scored. You cannot change that file. See the floor in [routing](references/routing.md).
+   The owner may also set a change boundary (`.human-rights/policy.yaml`): limits on files, code lines, deleted
+   test files and new dependencies, forbidden paths, and boundary triggers. `hr task ... verified` and every later
+   transition are refused with `[policy]` when the change crosses one. Stop and show it to the human; you cannot
+   change that file either. See [routing](references/routing.md#boundary-policy-limits-forbidden-paths-triggers).
    For L2 and L3, **decide the size in the same command**: `--size single|compound --size-reason "..."`.
    Compound means the request holds two or more results that can each be verified and shipped on their
    own. See [splitting](references/splitting.md). A request that is plainly compound (a specification

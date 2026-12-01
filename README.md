@@ -277,7 +277,7 @@ from the agent's description of what happened.
 <tr>
 <td valign="top"><b>A test must be able to fail</b><br>At L2 and L3 a script test of new behaviour runs first against the commit the feature started from. Its pass counts only after that run failed.</td>
 <td valign="top"><b>Test code is bound</b><br>A test names the files that decide its result. Edit one after the test passed, and final approval lists the diff and waits for your decision.</td>
-<td valign="top"><b>Paths you mark are always gated</b><br>List paths in <code>.human-rights/floor.yaml</code> with a minimum level. A change that touches one is raised to it in code, whatever the agent scored. Only you change the list (<code>hr floor add</code>).</td>
+<td valign="top"><b>Paths you mark are always gated</b><br>List paths in <code>.human-rights/floor.yaml</code> with a minimum level. A change that touches one is raised to it in code, whatever the agent scored. Only you change the list (<code>hr floor add</code>). <code>policy.yaml</code> adds limits on files, lines, deleted tests and new dependencies, and forbidden paths.</td>
 </tr>
 </table>
 
@@ -321,7 +321,7 @@ plan you approve. Changing any of it later invalidates the approval.
 
 ### Human decisions, in chat
 
-Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, answers on sampled ungated decisions, and changes to the path floor belong to you.
+Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, answers on sampled ungated decisions, and changes to the path floor and the change boundary (`policy.yaml`) belong to you.
 You make them by saying so in chat:
 
 ```text
@@ -585,6 +585,8 @@ state of the feature. Records that were not visible at approval do not count.
 ├── config.yaml                 repository policy
 ├── floor.yaml                  (optional) paths that always need at least a level, owner-only
 ├── floor.seal                  what the floor was at the owner's last decision
+├── policy.yaml                 (optional) change boundary: limits, forbidden paths, triggers, owner-only
+├── policy.seal                 what the policy was at the owner's last decision
 ├── redpill-log.jsonl           every red pill on, off and setting change: who, when, why
 ├── active.json                 the active feature
 ├── templates/                  (optional) your team's report templates

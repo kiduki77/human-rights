@@ -19,6 +19,9 @@ refuses a decision that does not run at a terminal (exit `3`).
 | `floor` | anyone | list the owner's floor rules and, with an active feature, the touched paths each rule hits |
 | `floor add <glob> <L0\|L1\|L2\|L3> --quote "<words>"` / `floor remove <glob> --quote "<words>"` | **human decision** | change `.human-rights/floor.yaml` and record it in `floor.seal`; prints what changed and who decided |
 | `floor accept --quote "<words>"` | **human decision** | record `floor.yaml` as it is now, after the owner edited it by hand or when `[floor]` reports a change nobody recorded |
+| `policy [-f FEAT-ID]` | anyone | list the owner's boundary policy (limits, forbidden paths, triggers, paths) and, for the active feature, whether it is inside the boundary |
+| `policy set <limit> <value>` / `policy unset <limit>` / `policy add <paths\|triggers\|deny_paths> <glob> [level]` / `policy remove <section> <glob>` / `policy accept --quote "<words>"` | **human decision** | change `.human-rights/policy.yaml` and record it in `policy.seal`; `accept` records a file the owner edited by hand |
+| `policy override <glob> [-f FEAT-ID] --quote "<words>"` | **human decision** | let one feature edit paths a `deny_paths` rule forbids; the policy file does not change |
 | `size single\|compound --reason "..."` | agent | record the size decision without scoring axes |
 | `split-check [--json]` | agent | split quality hard gate for a group: features, order, shared decisions, exclusions, group checks |
 | `start [-f group\|feature] [--json]` | agent | start the next waiting feature of a group (dependencies done, one at a time) and print its brief |
