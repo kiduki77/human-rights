@@ -648,6 +648,255 @@ few of them. The choices below are the owner's.
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
 
 
+## Findings that rest on a guess are rejected before the human sees them (issue 45)
+
+- **Every finding in `findings.json` blocks final approval, so a weak one costs the human time.** A reviewer or
+  tester that reports "might fail if ..." or "appears unused" with nothing behind it makes the human dismiss
+  noise. `hr record-review` and `hr record-agent` now run a triage gate before anything is recorded.
+- **The gate is deterministic and checks three things.** (1) The `what` of a finding may not say what could
+  happen: a short word list in `runtime/triage.py`, English and Korean, checked in both whatever
+  `docs.language` is ("might", "may fail", "could theoretically", "possibly", "probably", "I think",
+  "appears unused"; "수도 있", "것 같", "아마", "이론적으로", "추정"). Text inside quotation marks or backticks is
+  skipped, because a reviewer who copies an error message that says "might" is giving evidence, and
+  `observed`, `evidence` and `searched` are not scanned at all. The list is short on purpose: a word that is
+  also plain observation ("could not connect", "보입니다") is not on it. (2) An `unused` finding of the code
+  review carries `searched` with the `symbol` and the `scope` it searched. (3) A tester finding is an object
+  with `what`, `observed` and an `evidence` file, a non-empty file under the test's evidence directory, the
+  rule steps already follow. A bare sentence is refused.
+- **A refused report records nothing.** The runtime prints each reason, and the sub-agent drops the weak lead or
+  supplies what it lacks and writes the report again. This is how `record-review` already treated a
+  finding without lines, and how `record-agent` treats a step without evidence. A report where only some
+  findings are weak is refused whole, so a good finding is never recorded beside one that rests on a guess
+  without the agent having seen the reasons.
+- **The checks cannot tell a true guess from a true finding.** A reviewer can still write "nothing imports this
+  module" and be wrong, and a `searched` field is the reviewer's claim, as the integration lists are the
+  plan author's. The gate removes the findings that say they are guesses and the ones with no trace of a
+  search or an observation, not the ones that are wrong. Whether the search was honest is left to the human who
+  sees the finding, and now sees the `searched` scope and the tester's `observed` and evidence next to it.
+- **Rejections are counted.** Each rejected finding writes a `finding_rejected` event (reviewer kind,
+  position in the report, reason codes, the first 200 characters of `what`). `hr metrics` shows, per
+  code review and per tester, rejected, recorded and the share rejected, for one feature and for `--all`. The
+  rate is a noise measure. A report refused and written again counts its rejected findings each time it is
+  refused, because each time the sub-agent produced them. The events are never shown to the human on the
+  review page.
+- **Default chosen for now (open question in the issue): rejected findings are counted.** `hr metrics`
+  reports the rejection rate per reviewer kind. The owner can drop the counting without touching the gate.
+- **Default chosen for now (open question in the issue): no `needs_investigation` state.** The gate stays
+  binary. A finding is recorded and blocks final approval until it is disposed of, or it is rejected with
+  reasons. A third state would let a weak lead stay on the page with no owner and no deadline.
+- **Left out:** rejections are not shown in `verification.md` or on the review page, and the word lists are not
+  configurable in `config.yaml`. `docs.allowed_phrases` is about filler wording and is not reused here.
+## History feeds routing risk (issue 58)
+
+The routing thresholds started as heuristics, and the metrics said where things went wrong but never changed a
+grade. A module that keeps failing should not be scored from scratch each time.
+
+- **The runtime adds 1 to `risk`; the agent has no say.** `hr classify` reads the event logs of the other
+  features, finds the modules the touched paths fall in, and adds 1 to the effective `risk` when one of them
+  triggers. There is no flag to skip it, and the axes the agent sends are stored unchanged beside the effective
+  score. The bump is once, however many modules trigger, and never above 3. It stacks with the +1 for an
+  unconfirmed low-confidence axis only up to 3. Nothing lowers a score from history. The numbers go in
+  `routing.reasons` (the classify output, `state.json`, the `classified` event), so the human sees why a change
+  that looked small got a design gate.
+- **A module is the top-level path prefix, or the first two segments under `src/`, `lib/`, `app/` or
+  `packages/`.** Plain and predictable, and it needs no configuration for the common layouts. A file at the top of
+  the repository, and `.human-rights/`, have no module. A feature counts toward every module it touches, so a wide
+  feature spreads its incidents across modules. A finished feature keeps its touched paths in a
+  `touched_recorded` event, so a later rebase or squash cannot lose them. Older features use their declared paths
+  and the diff to the last head seen.
+- **Count all escaped defects and intent mismatches, whatever their visibility at approval.** The review-miss
+  numbers measure the reviewer's attention and keep counting only what was visible. This measures where things go
+  wrong, so a defect nobody could have seen in review still says the module is risky.
+- **Triggers: one escaped defect or intent mismatch, or three rework rounds, in the last 90 days.** Rework is entries
+  to `rework_required`. Failures are reported in `hr metrics --by-path` and do not trigger, because a retried test
+  is the process working. Older records stop counting at the window edge, so a module that has been quiet is not
+  penalized forever. The thresholds are in `config.yaml` (`routing_history`).
+- **A module needs at least 5 completed features before its history counts.** With fewer, one bad feature would
+  decide the grade. The classify output still prints a line when the history would have applied, so the human sees
+  what is being ignored. Only completed features count toward the sample. Incidents and rework count from any
+  feature but the one being classified, which does not count itself.
+- **The bump is checked again from `executing` onward.** An agent that does not declare `--paths` has no touched
+  paths at the first classification. A transition from `executing` onward is refused with `[history]` when the
+  touched paths now fall in a module whose history applies and the last classification did not, as the floor
+  guard does for the floor. The check compares modules, not scores, so a history that eased since is not a reason
+  to block.
+- **A clean streak is a suggestion in `hr metrics --by-path`, as text only.** Ten completed features in a row, each
+  with no incident, no rework and verification coverage of 0.8 or more, in a module that does not trigger. The text
+  says the owner may consider relaxing its gate policy. Nothing reads it back: there is no code path that lowers a
+  score or removes a gate from history, so only the owner changes a policy.
+
+**Default chosen for now (open question in the issue):** minimum sample of 5 completed features per module,
+configurable (`routing_history.min_features`).
+**Default chosen for now (open question in the issue):** decay window of 90 days for incidents and rework,
+configurable (`routing_history.window_days`).
+**Default chosen for now (open question in the issue):** the bump is +1 to `risk`, at most, recorded in
+`routing.reasons` with the numbers; the clean-streak suggestion is text in `hr metrics` only.
+**Default chosen for now (open question in the issue):** a module is the top-level prefix, or two segments under a
+common source root; every escaped defect and intent mismatch counts.
+
+- **Left out:** protection of the thresholds. They live in `config.yaml`, which the agent can edit, as
+  `grading_sample.one_in` does, and a hand edit that raises them is not detected. Also left out: failures as a
+  trigger, and a per-module gate policy for the suggestion to point at (the only per-path policy today is the
+  floor).
+## Secrets are redacted before the runtime writes committed evidence (#44)
+
+- **The runtime writes a failing command's output to disk, and most of it is committed.** `test-results.json`
+  (`output_tail`), `findings.json`, `events.jsonl` and `evidence/` hold what a test printed or an agent
+  reported. A key, a Bearer token or a database password in that output would reach git. A pass over the text
+  before it is written is the smallest fix that covers every path, so redaction lives in one module,
+  `runtime/redact.py`, and each writer calls it.
+- **Redaction comes before hashing, everywhere a hash is stored.** The log hash, the evidence hash and the
+  base-run log hash are taken over the redacted bytes, so a hash always matches the file on disk. A text
+  evidence file is rewritten in place first, then hashed. `output_tail` is cut from the redacted output, so a
+  secret split by the cut cannot leak.
+- **The set is conservative, and a false positive costs more than it looks.** A redacted line hides what the
+  human or the next agent needs to read. A pattern needs a shape (a known key prefix, an `Authorization`
+  header, a URL with a password, a key block) or a secret-looking name before the value. A bare hex string is
+  never redacted, so a commit SHA or a content hash survives, and a test pins this. A value that is a
+  placeholder, a reference (`os.environ[...]`, `get_token()`) or shorter than six characters is left alone. The
+  name must end in the keyword: `max_tokens=4096` and `token_type: bearer` are not secrets.
+- **The owner adds patterns, and a bad one stops the run.** `verification.redact_patterns` takes regexes. A
+  group named `secret` limits the replacement to that group. An invalid regex is refused before anything is
+  written, because skipping it would write the secret the owner meant to catch. The one exception is `emit`,
+  which falls back to the built-in set so that an event is never lost. The fallback config reader now splits a
+  flow list on commas outside quotes, so a regex like `'[0-9]{2,4}'` survives without PyYAML.
+- **The locked copies of test files are not redacted.** A lock must equal the real file, or `hr verify` would
+  report a change that did not happen. They sit under the git-ignored logs directory.
+- **Events are redacted for every string field except `quote`.** The human's words are the proof of an
+  approval, so they are stored as said. Everything else in an event (a task note, a reason, an artifact
+  reference) is agent-written text and goes through the pass. The count is added to the event as `redactions`
+  and the hash chain is taken over the redacted record.
+- **A count per run, only when something was removed.** `redactions: {count, kinds}` is on the run (and the
+  base run, and the review). No key means none were found. The CLI prints it. The count is of distinct matches
+  in what was stored: a report file that is redacted in place is not counted a second time for its fields.
+- **Default chosen for now (open question in the issue): binary evidence is not inspected.** A screenshot or a
+  recording is not scanned, and `hr record-agent` prints one line saying so and lists the files as
+  `unscanned_evidence`. A file is binary by suffix (images, video, audio, PDF, archives), by a NUL byte, or by
+  not decoding as UTF-8. Reading pixels needs OCR, which is a dependency and still unreliable.
+- **Default chosen for now (open question in the issue): the full logs under `.internal/logs/` are redacted
+  too.** They are git-ignored, but they are the file people paste when they ask for help. The cost is that the
+  raw output is gone: a developer who needs it runs the command again.
+- **Default chosen for now (open question in the issue): counts are recorded per run.** One total per run and a
+  split by kind, not one per field.
+- **Left out:** state files the human writes (`requirements.json`, `task-graph.json`, `test-plan.json`) and
+  the Markdown documents. They are not captured output. A command in the plan that contains a secret is stored
+  as written in the plan, and only the log header copy of it is redacted. Detection of a secret by entropy is
+  not done: it fires on hashes and IDs, which is the false positive this change avoids.
+## Repository-wide intent memory (issue 50)
+
+- **A decision, preference or invariant outlives its feature in `.human-rights/intent/`.** Four files
+  (`invariants`, `decisions`, `preferences`, `delegation`) and `intent.seal`, git-tracked. The agent reads them
+  and never writes them. The pattern is the floor's: the files hold the owner's words, a hash of the parsed
+  content is the record, and the hook denies the agent's writes. Like the floor, it is not a security boundary.
+- **The seal is the floor's, over four files.** `hr intent promote|remove|accept` write `intent.seal` (a hash
+  per file and one over all of them). `hr classify` and every transition from `executing` on are refused with
+  `[intent]` while a file and the seal disagree, naming the file. Both missing where a store existed is caught
+  from the state of the feature and the git history, as for the floor. A hand edit needs one `hr intent accept`.
+  `promote` and `remove` are refused until then, so a new entry never records a change nobody decided.
+- **The files are read by the parser that reads `floor.yaml` and `config.yaml`, so there is no new dependency.**
+  That reader has no block lists, so an entry is a mapping and a list is inline (`["a", "b"]`). The runtime
+  writes the files, quotes every value, and replaces `"` with `'` and `\` with `/` in text. List items cannot
+  hold commas. An unknown field is refused, so a typo does not drop a constraint. A test checks that PyYAML and
+  the small reader see the same entries.
+- **`invariants.yaml` has a small schema for later readers (issues 51 and 53).** `id` (the key), `text`, `paths`
+  (globs), `concepts` (tags), `checks` (test refs), `provenance`. The same fields serve the other three files;
+  `checks` is for invariants and `rejected` for preferences. It is documented in `references/intent.md`, and
+  `hr intent relevant --json` prints parsed entries so a reader does not parse YAML.
+- **Entries are found by path glob or concept tag.** A directory covers what is under it. A concept matches as a
+  whole word in the phrase given, so `ui` does not match `build`. An entry with neither applies everywhere.
+  `hr classify` prints the entries that match its `--paths` and `--concept`, so the agent loads them at
+  `triaging` and `clarifying` without a step it could skip; the skill also tells it to run
+  `hr intent relevant` before it asks.
+- **Default chosen for now (open question in the issue): keeping it small.** Entries are never deleted
+  silently. A superseded entry gets `superseded_by` and the quote and moves to `archived:` in the same file; a
+  removed one moves there with `removed: true`. `hr intent relevant` and `list` print active entries only
+  (`list --archived` shows the rest). Ids are never reused. Pruning by age or count was not built: it would
+  drop a decision the owner never chose to drop. If the files grow too long to read, that is the next question.
+- **Default chosen for now (open question in the issue): promotion.** The runtime never writes to the store by
+  itself. At `completed` it prints the decisions the human made in the feature (`decided_by` user or group)
+  that no entry cites yet, with their `FEAT-NNN / DEC-NNN` reference, and nothing else. The agent asks the human;
+  `hr intent promote ... --quote` is the only way in. Decisions the agent made by default or from the code are
+  not suggested. Left out: suggesting preferences that were never a recorded decision.
+- **Left out: a link to `requirements.json` invariants and any check that a named test exists.** `checks` is
+  the owner's claim, shown and not run. Running them, and blocking a plan that touches an invariant's paths
+  without its check, belong to the issues that read this store.
+## Test authoring apart from implementation (#43)
+
+- **An independent agent writes the black-box tests from the requirements (#43).** `test-plan.json` entries were
+  written by the conversation that designs and implements the feature, so a strong implementer's main failure is a
+  weak test that fits the code. With `oracle.enabled`, `hr oracle-brief` gives `hr-oracle-author` the requirements and
+  the repository's test conventions, and it submits tests with `hr oracle-submit`. The runtime adds them to
+  `test-plan.json` as command tests (`level: integration`, `authored_by: oracle`), so every existing rule (fail
+  first, locks, results table, final approval) applies unchanged. A new gate was not needed.
+- **Default chosen for now (open question in the issue): what the author sees.** The brief holds `requirements.json`
+  without `impact` (it names code locations and task IDs), the paths of existing test files and test configuration
+  found by glob, the `scripts.test` of `package.json`, and the test commands in `test-plan.json` of completed
+  features. It never holds `design.md`, `task-graph.json` or the implementation. The agent is told not to read
+  them, and it has no brief that points at them. The runtime cannot stop a tool call, so this is a rule for the
+  agent and a property of the brief, not an enforced wall. Repository invariants have a place in the brief
+  (`oracle.repository_invariants`, empty now). The store is built in #50 and nothing here depends on it.
+- **Default chosen for now (open question in the issue): which tests it writes.** Only `integration`, `e2e` and
+  `contract`, written from requirements and acceptance criteria. Unit tests that need symbols the design chooses
+  stay with the implementer. A requirement with no interface callable from outside goes in `skipped` with a
+  reason, and plan-check warns about it, so the human sees which requirements have no oracle test.
+- **Default chosen for now (open question in the issue): marking.** `authored_by: oracle` on the entry, shown as a
+  line in the existing "Fail first, test files" cell of the results table. No new column or block, so `hr view`
+  and red pill plants (which copy that cell from a real row) are unaffected.
+- **Default chosen for now (open question in the issue): locking.** The files are locked at submit, with the same
+  `ensure_lock` as fail-first and first-pass locks (`via: oracle`), before any code exists. The base run then
+  fails as usual. A later change shows as a diff at final approval and needs `hr test-change accept`. The lock is
+  taken at submit, not at the first run, because the point is that nothing the implementer does can come before it.
+- **The planner cannot rewrite what the oracle wrote.** `oracle.json` keeps a pin of each entry's title, type,
+  level, runner, requirements, command, test files, pass criteria, `real`, `replaced`, `environment` and
+  `fail_first`. Plan-check refuses a changed or removed oracle entry, and `authored_by: oracle` on any other entry.
+  `task_ids`, `resources`, `covers` and the other fields stay open, because linking tests to tasks is the
+  planner's work. `fail_first: false` is allowed to the author, with a reason, and is shown to the human.
+- **Resubmission is allowed until the feature first enters `executing`.** After that the files are locked and a
+  new submission would replace the lock, so it is refused.
+- **Default chosen for now (open question in the issue): rollout.** Opt-in, `oracle.enabled: false` by default,
+  `oracle.modes: [L2, L3]`. Making it the default for L3 is a later step. With it on, plan-check refuses a plan
+  with no submission, at `awaiting_design_approval` and `executing`, and in `hr plan-check`.
+- **Left out:** any check that the author did not read the design, and any check that a test is good. The lock
+  shows that a test was not weakened. It does not show that it was right. A changed requirement after the
+  submission is a warning, not a refusal, because the author cannot be asked again once implementation has begun.
+## The design approval has an intent part and a plan part (issue 47)
+
+The premise: as agents get better, the human needs to approve what is wanted and how it is checked, not every change
+to the internal design or to how the work is cut into tasks. One hash over all four files sent the feature back to
+`planning` for an edit of `design.md` that changed neither. The files are now grouped into two parts. The approval
+is still one record and one command.
+
+- **The parts.** Intent is all of `requirements.json` and `test-plan.json`. Plan is `design.md` and the plan fields
+  of `task-graph.json`. The intent hash covers the whole of `requirements.json`, so a field added to it later
+  (invariants, constraints) is part of intent without a change here.
+- **`hr approve design` approves both.** The record keeps the hash of every artifact, plus `intent_hash`,
+  `plan_hash` and `parts` (the parts that were required when it was approved). There is no separate command for one
+  part, so no new human-only command and no new way to approve half a design by accident.
+- **Default is as before.** `routing.intent_only_modes` is empty, so L2 and L3 require both parts. Whether the plan
+  part is required is read when the approval is checked, not stored, so changing the setting applies to approvals
+  that already exist. The hashes of all artifacts are always kept, so tightening it again loses nothing.
+- **A flag keeps both.** A feature with a safety or approval flag (a sticky gate reason) requires both parts in every
+  mode. Intent-only is for work the owner has already said is lower risk.
+- **Old approvals keep working.** An approval with one `bundle_hash` is read by its per-artifact hashes, which it
+  already holds: each part is valid while its files match. A valid old approval counts as both parts. Nothing in
+  `state.json` is rewritten.
+- **What invalidates what.** A change to a required part invalidates the whole design approval, cascades to the final
+  approval, and moves the state back to `planning`, as before. A change to the plan part when it is not required
+  does nothing: the approval stays, and the final approval is still bound to the code tree.
+- **Shown.** `hr status` and `overview.md` say "intent approved, plan approved", or "intent approved (plan not
+  required here)". The review page puts the same words after the approval date in its final-review lead. Nothing
+  else on the page changed.
+- **Hotfix and drills are untouched.** A deferred review calls the same function and records the same parts. Red
+  pill drills still fire at `hr approve design` through the same hook, and a drill never changes an approval hash.
+- **Default chosen for now (open question in the issue):** any change to `test-plan.json` still invalidates the
+  intent approval, including adding a test. The verification contract is part of what the human approved. Letting
+  a tighter test through without a new approval is a separate decision for the owner.
+- **Default chosen for now (open question in the issue):** `overview.md` and the review page show which parts are
+  approved, in the words above. The review page change is one clause in an existing line.
+- **Left out:** selecting intent-only by path. `routing.intent_only_modes` selects by mode only; the issue says "modes
+  or paths", and a path rule needs a decision on what to do when a change touches both kinds of path. Also left
+  out: approving one part alone, and a separate record per part.
+
 ## Worktrees get their untracked dependencies, and environment errors are not failing tests (issue 42)
 
 - **A fresh worktree has none of the untracked directories a repository needs to run its tests.** `fail_first`

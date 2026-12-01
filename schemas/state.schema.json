@@ -202,6 +202,51 @@
             "hits",
             "raised_from"
           ]
+        },
+        "history": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "modules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "settings": {
+              "type": "object"
+            },
+            "triggered": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/module_history"
+              }
+            },
+            "ignored": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/module_history"
+              }
+            },
+            "risk_before": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "risk_after": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "bump": {
+              "enum": [
+                0,
+                1
+              ]
+            }
+          }
         }
       }
     },
@@ -524,5 +569,41 @@
     "state",
     "required_gates",
     "approvals"
-  ]
+  ],
+  "$defs": {
+    "module_history": {
+      "type": "object",
+      "properties": {
+        "module": {
+          "type": "string"
+        },
+        "completed": {
+          "type": "integer"
+        },
+        "escaped_defects": {
+          "type": "number"
+        },
+        "intent_mismatches": {
+          "type": "number"
+        },
+        "rework_rounds": {
+          "type": "integer"
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "incidents",
+              "rework"
+            ]
+          }
+        }
+      },
+      "required": [
+        "module",
+        "completed",
+        "triggers"
+      ]
+    }
+  }
 }

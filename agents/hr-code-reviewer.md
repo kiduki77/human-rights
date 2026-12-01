@@ -42,6 +42,22 @@ one that points outside the changed files, and a duplicate that names no existin
 Not findings: style, naming, formatting, missing tests, bugs, and how you would have written it. If you
 see a defect, it is not yours to report here.
 
+### What the runtime refuses
+
+A finding must rest on what you read or searched, not on what could be true. `hr record-review` checks
+this before anything is recorded, and refuses the whole report with the reasons:
+
+- **Guesses.** A `what` that says what could happen is refused: "might", "may fail", "could
+  theoretically", "possibly", "probably", "I think", "appears unused", and their Korean equivalents
+  ("것 같다", "수도 있다", "아마", "이론적으로", "쓰이지 않는 듯하다"). Say what the code is and what you
+  found. Words inside quotation marks or backticks are not checked, so quote the code or text you read.
+- **`unused` without a search.** An `unused` finding carries `"searched": {"symbol": "<the name>",
+  "scope": "<where you searched>"}`. Search for the name across the repository first, tests included
+  ("used only by its own tests" is unused). "Appears unused" with no search is a guess.
+
+A refused finding is counted in `hr metrics` as reviewer noise. If you cannot back a lead with a line
+you read or a search you ran, drop it. A report with no findings is fine.
+
 The work order may list findings that are already recorded. Do not report those again.
 
 No finding is a valid result. Do not look for something to report so that the review seems thorough.

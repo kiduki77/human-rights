@@ -19,6 +19,7 @@ HUMAN_ONLY_COMMANDS = [
     r"redpill\s+(?:on|off|reveal)",
     r"hotfix\s+(?:start|review)",
     r"policy\s+(?:set|unset|add|remove|override|accept)",
+    r"intent\s+(?:promote|remove|accept)",
 ]
 INTERNAL_FILES = [
     r"state\.json",
@@ -28,6 +29,7 @@ INTERNAL_FILES = [
     r"events\.jsonl",
     r"review-rounds\.json",
     r"redpill(?:-pool)?\.json",
+    r"oracle\.json",
     r"grading-sample\.json",
     r"logs[/\\]",
 ]
@@ -41,6 +43,9 @@ PROTECTED = re.compile(
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")
 POLICY = re.compile(r"\.(?:human-rights|workflow)[/\\]+policy\.(?:yaml|seal)")
+INTENT = re.compile(
+    r"\.(?:human-rights|workflow)[/\\]+intent[/\\]+(?:(?:invariants|decisions|preferences|delegation)\.yaml|intent\.seal)"
+)
 SECRET = re.compile(r"redpill(?:-pool)?\.json")
 SAMPLE = re.compile(r"grading-sample\.json")
 QUOTE = re.compile(r"\s--quote(?:\s|=)")
@@ -66,6 +71,12 @@ POLICY_MESSAGE = (
     "files, lines, deleted tests and new dependencies, forbidden paths, boundary triggers) and the record of the "
     "owner's last decision, and the agent cannot change them. The owner changes the policy in chat through "
     "`hr policy set|unset|add|remove|accept ... --quote \"<their words>\"`."
+)
+INTENT_MESSAGE = (
+    "human-rights: the files under .human-rights/intent/ and intent.seal belong to the owner. They hold the "
+    "invariants, decisions, preferences and delegations that outlive a feature, and the agent cannot change them. "
+    "Read them with `hr intent relevant`. The owner changes them in chat through "
+    "`hr intent promote|remove|accept ... --quote \"<their words>\"`."
 )
 
 
@@ -114,6 +125,8 @@ def main() -> None:
             deny(FLOOR_MESSAGE)
         if POLICY.search(cmd) and WRITE_HINT.search(cmd):
             deny(POLICY_MESSAGE)
+        if INTENT.search(cmd) and WRITE_HINT.search(cmd):
+            deny(INTENT_MESSAGE)
         sys.exit(0)
 
     if tool in ("Read", "Grep") and SECRET.search(str(inp.get("file_path") or inp.get("path") or "")):
@@ -131,6 +144,8 @@ def main() -> None:
             deny(FLOOR_MESSAGE)
         if POLICY.search(path.replace("\\", "/")):
             deny(POLICY_MESSAGE)
+        if INTENT.search(path.replace("\\", "/")):
+            deny(INTENT_MESSAGE)
         if PROTECTED.search(path.replace("\\", "/")):
             deny(
                 "human-rights: this file is written only by the hr runtime (single state writer). "

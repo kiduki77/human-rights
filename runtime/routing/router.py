@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from runtime.common import HRError
+from runtime.i18n import t
 
 AXES = ("ambiguity", "scope", "architecture", "risk", "verification", "dependency")
 AXIS_LABELS = {
@@ -66,13 +67,37 @@ def floor_level(hits) -> Optional[str]:
     return max((h["level"] for h in hits), key=MODES.index, default=None)
 
 
-def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_hits=()) -> Dict[str, Any]:
+def _history_bump(eff: Dict[str, int], history: Optional[Dict[str, Any]], lang: str):
+    """The history of the touched modules adds 1 to `risk`, once, to at most 3. It never lowers a score."""
+    if history is None:
+        return None, []
+    before = eff["risk"]
+    notes: List[str] = []
+    if history["triggered"]:
+        eff["risk"] = min(3, before + 1)
+        notes.append(t(lang, "history_risk_raised", before=before, after=eff["risk"]) if eff["risk"] > before
+                     else t(lang, "history_risk_capped", score=before))
+        notes += [t(lang, "history_module", **_numbers(h, history)) for h in history["triggered"]]
+    notes += [t(lang, "history_ignored", **_numbers(h, history)) for h in history["ignored"]]
+    return {**history, "risk_before": before, "risk_after": eff["risk"], "bump": eff["risk"] - before}, notes
+
+
+def _numbers(h: Dict[str, Any], history: Dict[str, Any]) -> Dict[str, Any]:
+    cfg = history["settings"]
+    return {"module": h["module"], "defects": h["escaped_defects"], "mismatches": h["intent_mismatches"],
+            "rework": h["rework_rounds"], "days": cfg["window_days"], "done": h["completed"],
+            "min": cfg["min_features"], "t_inc": cfg["incidents"], "t_rw": cfg["rework_rounds"]}
+
+
+def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_hits=(),
+          history: Optional[Dict[str, Any]] = None, lang: str = "en") -> Dict[str, Any]:
     axes = validate_axes(axes)
     unknown = [f for f in flags if f not in ALL_FLAGS]
     if unknown:
         raise HRError(f"unknown flags: {', '.join(unknown)} (allowed: {', '.join(ALL_FLAGS)})")
 
     eff = {k: _effective(v) for k, v in axes.items()}
+    history, history_notes = _history_bump(eff, history, lang)
     reasons: List[str] = []
     high = [k for k, v in eff.items() if v >= 2]
 
@@ -88,6 +113,7 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
     else:
         mode = "L0"
         reasons.append("all axes 0: direct change")
+    reasons.extend(history_notes)
 
     gates: List[Dict[str, Any]] = []
     safety = [f for f in flags if f in SAFETY_FLAGS]
@@ -131,6 +157,7 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
         "gates": gates,
         "reasons": reasons,
         "floor": {"hits": list(floor_hits), "raised_from": raised_from},
+        "history": history,
     }
 
 
@@ -149,7 +176,7 @@ def apply_route(state: Dict[str, Any], result: Dict[str, Any], ts: str) -> List[
         notes.append("A safety flag was already triggered; staying at L3 (never auto-released).")
         mode = "L3"
     state["mode"] = mode
-    state["routing"] = {k: result[k] for k in ("axes", "effective_scores", "flags", "reasons", "floor")}
+    state["routing"] = {k: result[k] for k in ("axes", "effective_scores", "flags", "reasons", "floor", "history")}
     state["routing"]["classified_at"] = ts
     if prev_mode != mode:
         state.setdefault("mode_history", []).append({"from": prev_mode, "to": mode, "at": ts})

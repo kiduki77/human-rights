@@ -77,6 +77,40 @@ always need at least a given level in `.human-rights/floor.yaml`:
   and records them. `hr floor add|remove` are refused until then, so that a new rule does not record a changed
   file along with it.
 
+## History: modules that went wrong before
+
+The floor is the owner's list. The history is what the event logs say. When the paths a feature touches fall in a
+module with recent trouble, `hr classify` adds 1 to the effective `risk` score. Nothing here is an input from
+you, and no flag skips it.
+
+- **Module.** The first path segment (`services/billing/api.py` is `services`). When the first segment is a common
+  source root (`src`, `lib`, `app`, `packages`), the first two (`src/auth/login.py` is `src/auth`). A file at the
+  top of the repository, and `.human-rights/`, belong to no module. A feature counts toward every module it
+  touches. The paths are the same union the floor uses (declared with `--paths`, the diff since the start commit,
+  uncommitted files). A finished feature keeps its paths in a `touched_recorded` event.
+- **When it applies.** The module has at least `routing_history.min_features` (5) completed features, and in the
+  last `routing_history.window_days` (90) days it has at least `routing_history.incidents` (1) escaped defects or
+  intent mismatches, or at least `routing_history.rework_rounds` (3) rework rounds (entries to
+  `rework_required`). Older incidents and rework do not count. With fewer completed features the history is
+  not used, and the classify output says so when it would otherwise have applied. The feature being classified does
+  not count itself.
+- **What it does.** `risk` + 1, once however many modules trigger, never above 3, and it stacks with the +1 for an
+  unconfirmed low-confidence axis only up to 3. Nothing lowers a score. `axes` keeps the score you gave;
+  `effective_scores.risk` has the bump. The mode follows the normal rules: `risk` 1 to 2 turns L1 into L2 and its design
+  gate, `risk` 2 to 3 turns L2 into L3.
+- **Where you see it.** Every classify prints a line `risk raised 1 -> 2 by the history of the paths touched` and one
+  line per module with the numbers behind it. Show those lines to the human with the mode. They are also in
+  `routing.reasons`, `routing.history` (`risk_before`, `risk_after`, the evidence) and the `classified` event.
+- **Every defect counts here.** This measures where things go wrong, not what the reviewer saw, so all escaped
+  defects and intent mismatches count, whatever `--visible-at-approval` says. The review-miss numbers in
+  `hr metrics` keep their own definition.
+- **Guard.** From `executing` onward, a transition is refused with `[history]` when the touched paths now fall in
+  a module whose history applies and the last classification did not (the paths were not declared, or an incident
+  was recorded since). Run `hr classify` again with `--paths`.
+- **Thresholds** are in `config.yaml` ([config](config.md)). `hr metrics --by-path` lists each module with the counts,
+  which ones raise risk, and, for a module with a long clean run, a suggestion in text that the owner consider
+  relaxing its gate policy. That suggestion changes nothing: relaxing is the owner's decision.
+
 ## Boundary policy: limits, forbidden paths, triggers
 
 The floor raises the level for paths. `.human-rights/policy.yaml` also limits how much an agent may change, and

@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import Any, Dict, List, Optional
 
-from runtime import hotfix, redpill, sample
+from runtime import hotfix, redpill, sample, triage
 from runtime.common import fingerprint
 from runtime.state.store import Feature, Workspace
 
@@ -151,6 +151,7 @@ def feature_metrics(feature: Feature) -> Dict[str, Any]:
         "hotfix": hotfix.stats(st),
         "redpill": redpill.stats(feature),
         "grading_sample": sample.stats([feature]),
+        "findings_triage": triage.counts(evs),
     }
 
 
@@ -203,6 +204,7 @@ def aggregate(ws: Workspace) -> Dict[str, Any]:
         "hotfix": hotfix_totals(rows),
         "redpill": redpill.progress(ws),
         "grading_sample": sample.workspace_stats(ws),
+        "findings_triage": triage.merge([r["findings_triage"] for r in rows]),
         "rows": rows,
     }
 

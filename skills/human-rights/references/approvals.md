@@ -132,10 +132,26 @@ Design approval needed. Review: .human-rights/features/FEAT-001-multi-drone/over
    back to that stage. On approval, the runtime moves the feature to `executing`. Confirm with `hr status`,
    then continue.
 
+### Design approval: intent and plan
+
 Design approval is bound to the hashes of the plan files: `requirements.json`, the plan fields of
 `task-graph.json`, `test-plan.json`, and `design.md`. Changing any of them after approval invalidates the
 approval and moves the state back to `planning`. If a change is needed, make it, show what changed, and
 get re-approval. Never hide decisions outside the plan files to avoid invalidation.
+
+The files fall into two parts, each with its own hash in the approval record:
+
+- **intent**: all of `requirements.json` (requirements, decisions, impact, and whatever else the file
+  holds) and `test-plan.json`, the verification contract. Adding a test changes it, so it needs re-approval.
+- **plan**: `design.md` and the plan fields of `task-graph.json`.
+
+`hr approve design` approves both. By default L2 and L3 require both parts, as before. The owner can list modes
+in `routing.intent_only_modes` ([config](config.md)). For those modes only the intent part is required: the
+agent can change the internal design or the task decomposition during execution without sending the feature
+back to `planning`, as long as `requirements.json` and `test-plan.json` stay the same. A safety or approval flag
+keeps both parts required. `hr status` and `overview.md` say which parts hold: "intent approved, plan
+approved" or "intent approved (plan not required here)". The review page repeats it under the approval date.
+An approval recorded before the split has one bundle hash; it counts as both parts while every file still matches.
 
 ## Requesting final approval (`awaiting_final_approval`)
 

@@ -661,7 +661,8 @@ class ViewFinalTest(unittest.TestCase):
         r.hr("impact", "--recheck", "--searched", "target_system")
         from helpers import code_review
 
-        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         self.assertEqual(code_review(r, [finding])[0], 0)
         self.assertEqual(r.hr("transition", "awaiting_final_approval")[0], 0)
         r.hr("render")

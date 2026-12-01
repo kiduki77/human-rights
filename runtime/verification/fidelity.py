@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from runtime import redact
 from runtime.common import EXCLUDED_DIRS, HRError, canonical, code_tree, now, run_shell, sha256_bytes
 from runtime.state.store import Feature
 from runtime.verification import worktree_env
@@ -267,16 +268,18 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
     header = (f"# {test['id']} {test['command']}\n# before the change: commit {base[:10]}, test files from the "
               f"current tree. exit={rc} started={started}\n"
               + (f"# worktree: {setup_line}\n" if setup_line else "")).encode()
-    log.write_bytes(header + output)
+    logged, tail, counts = redact.for_feature(feature).log(header, output)
+    log.write_bytes(logged)
     verdict = classify(test["command"], rc, cause)
     run = {
         "run_id": rid, "test_id": test["id"], "spec": spec_hash(test), "status": verdict["status"],
         "before": verdict["before"], "exit_code": rc, "base_sha": base, "code_tree": base_tree,
         "files": hashes(blobs), "worktree_task": job.get("worktree_task"), "environment": environment,
         "recorded_by": "runner", "command": test["command"], "duration_s": round(dur, 2),
-        "log_ref": log.relative_to(root).as_posix(), "log_sha256": sha256_bytes(header + output),
-        "output_tail": output.decode("utf-8", errors="replace")[-1500:], "started_at": started, "finished_at": finished,
+        "log_ref": log.relative_to(root).as_posix(), "log_sha256": sha256_bytes(logged),
+        "output_tail": tail, "started_at": started, "finished_at": finished,
     }
+    redact.stamp_counts(run, counts)
     if verdict.get("cause"):
         run["env_cause"] = verdict["cause"]
     if worktree_env.record(prep):
@@ -284,7 +287,8 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
     results.setdefault("base_runs", []).append(run)
     feature.save("test_results", results)
     feature.emit("base_test_finished", test_id=test["id"], status=run["status"], before=run["before"],
-                 exit_code=rc, base_sha=base, run_id=rid, files=run["files"], artifact_ref=run["log_ref"])
+                 exit_code=rc, base_sha=base, run_id=rid, files=run["files"], artifact_ref=run["log_ref"],
+                 **redact.event_fields(run))
     if run["status"] != "passed" and run["before"] != "environment":
         ensure_lock(feature, test, blobs, rid, "failed_before")
     return run
@@ -448,6 +452,8 @@ def binding_cell(lang: str, test: Dict[str, Any], results: Dict[str, Any], root:
             lines.append(t(lang, "bind_exempt_reason", reason=esc(ex.get("reason") or "-")))
         else:
             lines.append(t(lang, "bind_exempt_" + str(ex.get("kind") or "regression")))
+    if test.get("authored_by") == "oracle":
+        lines.insert(0, t(lang, "bind_oracle"))
     files = patterns(test)
     lines.append(t(lang, "bind_files", files=", ".join(f"`{esc(f)}`" for f in files)) if files else t(lang, "bind_files_none"))
     return "<br>".join(lines)

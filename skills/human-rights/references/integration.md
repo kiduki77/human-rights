@@ -20,6 +20,16 @@
    `source: tester`, the test and the run that found them. They appear in `verification.md` under the test
    and in the findings table. Each one needs a disposition before final approval, see
    [Tester findings](#tester-findings).
+   A finding is checked before it is recorded (the triage gate). It is an object: `what`, `observed` (the
+   output or text the tester saw) and `evidence` (a non-empty file under the test's evidence directory, the
+   rule that applies to steps). The runtime refuses the whole report, records nothing and prints the
+   reasons if a finding lacks one of them, is a bare sentence, or says what could happen instead of what
+   was seen ("might", "could theoretically", "possibly", "I think", and the Korean "것 같다", "수도 있다",
+   "아마", "이론적으로"; words inside quotation marks or backticks are not checked). Give the reasons to
+   the tester and have it drop the weak leads or add the evidence. Never write the evidence or the report
+   yourself. There is no "needs investigation" state: a finding is recorded and blocks final approval, or
+   it is rejected. `hr metrics` shows the share rejected per tester and per code reviewer as a noise
+   measure.
 4. Human tests (`[HUMAN]`) come last, only when every script and agent test passes on the current code;
    the runtime refuses an earlier pass. Show the steps and their pass criteria from `verification.md`, and
    ask the human to report the result in chat. Record their reply:
@@ -40,7 +50,11 @@
    request. It reports three kinds of finding, each with a file and lines: a change that no requirement,
    task or recorded failure explains, code that repeats something the repository has, and code that nothing
    uses. The runtime refuses a report that does not list every changed file as read, and a finding that
-   points outside the changed files. Never write or edit the report yourself. Without sub-agents, do the
+   points outside the changed files. It also refuses the whole report, with the reasons, for a finding
+   that says what could happen instead of what the reviewer read ("might", "appears unused", and the Korean
+   "것 같다", "수도 있다"), and for an `unused` finding without `searched` (`{"symbol": ..., "scope": ...}`).
+   Pass the reasons to the reviewer and have it drop the lead or back it. Never write or edit the report
+   yourself. Without sub-agents, do the
    review in a fresh pass from the same work order.
    Each finding (`FND-NNN`) needs one of two outcomes before final approval:
    - **Remove the code.** That is a change like any other: commit it, and the results that cover it become
@@ -102,6 +116,11 @@ test data or a mocked module that the test imports can change without a trace, a
 or a human has no file to bind. Name the helper files that hold assertions. The locked copy proves a file is
 unchanged, not that the test is good.
 
+A test written by the oracle author (`authored_by: oracle`) is locked when it is submitted, before the design is
+approved and before any code exists. The rules above then apply from the start: the first run of the test against the
+starting commit is the failing run, and a later change to its files is listed at final approval. Treat a request to
+change one of these files as the human's decision, not yours.
+
 ## Environments
 
 The owner can list the environments in `.human-rights/config.yaml`, strongest first:
@@ -127,6 +146,37 @@ in the `hr:substitutes` block. It is not `passed`, and nothing is hidden by the 
 
 Show the human what was not checked in the planned environment, and what could differ there. Do not describe a
 simulator pass as a hardware pass. Without a list, `environment` stays a free-text note and nothing changes.
+
+## Secrets in committed evidence
+
+A failing command, a log or a tester's report can contain an API key, a Bearer token, a cookie or a database
+password, and `test-results.json`, `findings.json`, `events.jsonl` and `evidence/` are committed. The runtime
+redacts before it writes, and you do not need to do anything for it to apply:
+
+- Command output (the log under `.internal/logs/`, `output_tail`, base runs), the tester's and the reviewer's
+  reports (`observed`, `findings`, `what`), a manual note, the text evidence files a step names, and the text of
+  every event. A match becomes `[REDACTED:<kind>]`. Kinds: `private_key`, `url_credentials`, `bearer_token`,
+  `basic_auth`, `auth_header`, `cookie`, `aws_access_key`, `github_token`, `api_key`, `jwt`, `secret` (a value
+  after `PASSWORD=`, `TOKEN:`, `API_KEY=` and similar names), `custom`.
+- The set is conservative. A long hex string (a commit SHA, a content hash) is never redacted, and neither is a
+  value that is a placeholder, a reference or too short (`token_type: bearer`, `password = os.environ[...]`).
+- A run records how many it removed in `redactions` (`{count, kinds}`), and `hr verify` prints it. No key means
+  none were found. The event of that run carries the count.
+- A hash stored for a log or an evidence file is taken over the redacted bytes, so it matches the file on disk. A
+  text evidence file is rewritten in place.
+- Binary evidence (a screenshot, a recording) is not inspected. `hr record-agent` lists those files in
+  `unscanned_evidence` and prints a reminder: look at them before you commit. Do not capture a screen that shows
+  a secret.
+- The locked copies of test files are not redacted: a lock must equal the real file.
+- Redaction is a safety net, not a guarantee. A secret in a shape no pattern knows passes through. The owner adds
+  patterns in `config.yaml`, as single-quoted regexes. A group named `secret` limits the replacement to that group:
+
+```
+verification:
+  redact_patterns: ['ACME-[0-9]{4}', 'session=(?P<secret>[a-z0-9]+)']
+```
+
+An invalid pattern stops `hr verify` and the record commands before anything is written.
 
 ## Tester findings
 

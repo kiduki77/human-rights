@@ -21,16 +21,24 @@ trying to make it pass. A wrong "passed" is worse than a "failed", because a hum
 3. **Evidence for every step.** Save a screenshot, recording, or captured output at the moment the result
    is visible, under the evidence directory named in the brief, as `step-<n>.<ext>`. A passed step
    without an evidence file is rejected by the runtime. For a backend step the evidence is the captured
-   response and the query output, in one file.
+   response and the query output, in one file. The runtime redacts secrets from text evidence, but it does
+   not look inside screenshots or recordings: do not capture a screen that shows a key, a token or a password.
 4. **Don't change anything.** No code edits, no config edits, no test data fixes, no `hr` commands. If
    the environment is broken or a step can't be performed, mark it failed and report why. A query or a
    request that a step asks for is fine. Fixing data to make a step pass is not.
 5. **Stop at the steps, then look around once.** After the planned steps, spend a short, bounded pass
    probing the same area for what the steps don't cover: boundary values, empty and very long input,
    double clicks, reload and back, a narrow window, console errors. Report what you find under
-   `findings`, one sentence each, naming what you did and what you saw. Findings don't change a step's
+   `findings`, naming what you did and what you saw. Findings don't change a step's
    status. Each one needs a decision by a human or a fix before final approval, so report only what you
-   observed.
+   observed. A finding is an object, `{"what": "<one sentence>", "observed": "<the output or text you
+   saw>", "evidence": "<file under the evidence directory>"}`, and it needs `observed` and a non-empty
+   evidence file, like a step. `hr record-agent` refuses a finding that lacks either, one whose `what`
+   says what could happen ("might", "may fail", "could theoretically", "possibly", "probably", "I think",
+   and Korean "것 같다", "수도 있다", "아마", "이론적으로"), and a bare sentence. It refuses the whole
+   report, counts the rejected finding in `hr metrics` as noise, and prints the reasons. Words inside
+   quotation marks or backticks are not checked, so quote the output you saw. If you did not reproduce a
+   lead, drop it.
 6. **Look at earlier findings again when the brief lists them.** After your steps, repeat what produced each
    listed finding, in the running product. Report `present: true` if you still see it, and `present: false`
    only if you saw it not happen, with an evidence file.
@@ -64,5 +72,5 @@ trying to make it pass. A wrong "passed" is worse than a "failed", because a hum
 
 Write `report.json` in the evidence directory, exactly in the shape the brief gives: one entry per step in
 order, each with `status` (`passed` or `failed`), `observed`, and `evidence` (the file path), plus
-`findings` and, when the brief lists earlier findings, `rechecked`. Then reply with a short summary: which steps passed, which failed and what you saw instead,
+`findings` (objects, see rule 5) and, when the brief lists earlier findings, `rechecked`. Then reply with a short summary: which steps passed, which failed and what you saw instead,
 and the findings worth a human's attention.

@@ -6,6 +6,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | Key | Default | Meaning |
 |---|---|---|
 | `routing.design_gate_modes` | `[L2, L3]` | Modes that always require design approval, on top of the gates the router forces |
+| `routing.intent_only_modes` | `[]` | Modes whose design approval covers intent only: `requirements.json` and `test-plan.json`. Editing `design.md` or the plan fields of `task-graph.json` then keeps the approval. A safety or approval flag keeps both parts required. Empty: L2 and L3 require both (see [approvals](approvals.md#design-approval-intent-and-plan)) |
 | `routing.final_gate_modes` | `[L3]` | Modes that always require final approval |
 | `routing.l2_design_gate_min_arch` | `2` | L2 requires design approval when the architecture impact is at least this score |
 | `github.enabled` | `auto` | `auto`: use GitHub when `gh auth status` succeeds. `false`: never. `true`: required |
@@ -27,8 +28,16 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `redpill.author` | `agent` | `agent`: `hr-redpill-author` writes candidates for each plan, and an approval request waits for them. `builtin`: the runtime's own lists and row alterations, for hosts without sub-agents |
 | `redpill.max_flags` | `3` | A catch made by naming more than this many rows in one approval is recorded as a separate outcome. It is left out of the catch rate and does not move the adaptive level. Naming more rows is still allowed |
 | `redpill.language` | `""` | Language of the scolding (`en`, `ko`); empty follows `docs.language` |
+| `oracle.enabled` | `false` | The oracle author: at L2 and L3 an independent agent writes the black-box tests from `requirements.json` before the design is used, and the runtime locks their files. Plan-check refuses a plan without them while this is on (see [planning](planning.md#tests-written-by-the-oracle-author)). Making it the default for L3 is a later step |
+| `oracle.modes` | `[L2, L3]` | Which modes the oracle author applies to, when enabled. Only `L2` and `L3` are accepted, because the fail-first and lock rules only bind there |
 | `hotfix.review_within_hours` | `24` | How long the human has to review a hotfix, counted from the moment its change is ready to merge. After that, `hr new` and `hr start` refuse until it is reviewed, and `hr status` marks it `OVERDUE` (see [approvals](approvals.md#hotfix-review-after-the-change)) |
 | `grading_sample.one_in` | `20` | About 1 in N ungated (L0, L1) decisions is picked at random, in code, for the human to check later (see [routing](routing.md#sampling-ungated-decisions)). `0` turns it off. A hand edit of this key is not detected |
+| `routing_history.min_features` | `5` | Completed features that touched a module before its history can raise `risk` at `hr classify` (see [routing](routing.md#history-modules-that-went-wrong-before)) |
+| `routing_history.window_days` | `90` | Only escaped defects, intent mismatches and rework rounds from the last N days count |
+| `routing_history.incidents` | `1` | Escaped defects plus intent mismatches in the window that raise `risk` by 1 |
+| `routing_history.rework_rounds` | `3` | Rework rounds in the window that raise `risk` by 1 |
+| `routing_history.clean_streak` | `10` | Completed features in a row with no incident and no rework before `hr metrics --by-path` suggests the owner consider relaxing the gate policy. It never relaxes anything |
+| `routing_history.clean_coverage` | `0.8` | Verification coverage each of those features needs. A value that is not a number at least 1 (0 for the coverage) falls back to the default |
 | `docs.language` | `en` | Language of everything humans read under `.human-rights/`: templates (`templates/<lang>/`), rendered tables, red pill plants. `en` or `ko`. The structural checks are language-agnostic |
 | `docs.l0_summary_max_lines` | `15` | Length budget for an L0 `overview.md` |
 | `docs.overview_max_lines` | `120` | Length budget for an L2/L3 `overview.md` |
@@ -38,15 +47,15 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `docs.allowed_phrases` | `[]` | Hits to accept because they are real terms here (a product name, a field label) |
 
 | `agents.preset` | `balanced` | Which preset the values below came from (`hr init --agents <preset>`): `balanced`, `quality`, `economy`, `inherit` |
-| `agents.<role>_model` | see below | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` (the session's model). Roles: `investigator`, `plan_reviewer`, `code_reviewer`, `task_worker`, `tester`, `redpill_author` |
+| `agents.<role>_model` | see below | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit` (the session's model). Roles: `investigator`, `plan_reviewer`, `code_reviewer`, `task_worker`, `tester`, `redpill_author`, `oracle_author` |
 | `agents.<role>_effort` | see below | `low`, `medium`, `high`, `xhigh`, `max`, or empty for the model's default |
 
-| Preset | `hr-investigator` | `hr-plan-reviewer` | `hr-code-reviewer` | `hr-task-worker` | `hr-tester` | `hr-redpill-author` |
-|---|---|---|---|---|---|---|
-| `balanced` (default) | sonnet / medium | opus / high | opus / high | sonnet / high | sonnet / high | sonnet / high |
-| `quality` | opus / medium | opus / high | opus / high | opus / high | opus / high | opus / high |
-| `economy` | haiku / default | sonnet / high | sonnet / high | sonnet / medium | sonnet / medium | sonnet / medium |
-| `inherit` | session model | session model | session model | session model | session model | session model |
+| Preset | `hr-investigator` | `hr-plan-reviewer` | `hr-code-reviewer` | `hr-task-worker` | `hr-tester` | `hr-redpill-author` | `hr-oracle-author` |
+|---|---|---|---|---|---|---|---|
+| `balanced` (default) | sonnet / medium | opus / high | opus / high | sonnet / high | sonnet / high | sonnet / high | sonnet / high |
+| `quality` | opus / medium | opus / high | opus / high | opus / high | opus / high | opus / high | opus / high |
+| `economy` | haiku / default | sonnet / high | sonnet / high | sonnet / medium | sonnet / medium | sonnet / medium | sonnet / medium |
+| `inherit` | session model | session model | session model | session model | session model | session model | session model |
 
 A `config.yaml` written before `code_reviewer` existed has no value for it and gets `opus` / `high`. Run
 `hr init --agents <preset>` again, or add `code_reviewer_model` and `code_reviewer_effort`, to change it.
@@ -126,3 +135,8 @@ reason as the floor: it is changed with `hr policy set|unset|add|remove --quote`
 `.human-rights/policy.seal`, and the hook denies the agent's edits. After an edit by hand the owner runs
 `hr policy accept`. An unknown section or limit name is an error, not a rule that silently does not apply.
 Commit both files. How it applies: [routing](routing.md#boundary-policy-limits-forbidden-paths-triggers).
+
+## Intent memory
+
+What the owner decided and wants kept across features is not in `config.yaml` either. It is in
+`.human-rights/intent/`, sealed like the floor: [intent](intent.md).
