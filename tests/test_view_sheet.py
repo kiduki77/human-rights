@@ -421,7 +421,7 @@ class FinalSheetTest(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        fdir = install_example_plan(r)
+        fdir = install_example_plan(r, task_files=True)
         path = fdir / ".internal" / "task-graph.json"
         graph = json.loads(path.read_text(encoding="utf-8"))
         graph["tasks"][3]["scope"]["paths"] = ["src/task-004.py"]
@@ -440,7 +440,8 @@ class FinalSheetTest(unittest.TestCase):
         r.hr("transition", "integrating")
         r.hr("verify", "--level", "all")
         r.hr("impact", "--recheck", "--searched", "target_system")
-        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         self.assertEqual(code_review(r, [finding])[0], 0)
         r.hr("render")
         self.fdir = r.feature_dir()
@@ -490,6 +491,7 @@ class FinalSheetTest(unittest.TestCase):
         main = main_of(self.page())
         self.assertIn('<div class="cap">Approved design</div><blockquote>Approved on ', main)
         self.assertRegex(main, r"Approved on \d{4}-\d{2}-\d{2} by alice")
+        self.assertIn("intent approved, plan approved", main)
         self.assertNotIn("Approved design ·", main)
 
     def test_each_requirement_with_the_result_of_its_tests(self):

@@ -39,6 +39,27 @@
             "items": {
               "type": "string"
             }
+          },
+          "redactions": {
+            "type": "object",
+            "description": "secrets redacted from what this run or report wrote, before it was saved. Present only when something was redacted",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kinds": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "count",
+              "kinds"
+            ]
           }
         },
         "required": [
@@ -94,6 +115,23 @@
           "existing": {
             "type": "string"
           },
+          "searched": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "symbol",
+              "scope"
+            ]
+          },
           "disposition": {
             "type": [
               "object",
@@ -141,6 +179,21 @@
             "type": "string"
           },
           "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_sha256": {
             "type": [
               "string",
               "null"

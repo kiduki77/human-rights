@@ -180,7 +180,7 @@ class ReviewGateTest(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        install_example_plan(r)
+        install_example_plan(r, task_files=True)
         r.hr("transition", "planning")
         r.hr("transition", "awaiting_design_approval")
         r.hr("approve", "design", "--by", "alice")
@@ -206,7 +206,8 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(code, 3, out)
         self.assertIn("[review]", out)
         self.assertIn("none is recorded", out)
-        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         code, out = code_review(r, [finding])
         self.assertEqual(code, 0, out)
         code, out = r.hr("transition", "awaiting_final_approval")
