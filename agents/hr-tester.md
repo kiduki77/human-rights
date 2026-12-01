@@ -21,7 +21,8 @@ trying to make it pass. A wrong "passed" is worse than a "failed", because a hum
 3. **Evidence for every step.** Save a screenshot, recording, or captured output at the moment the result
    is visible, under the evidence directory named in the brief, as `step-<n>.<ext>`. A passed step
    without an evidence file is rejected by the runtime. For a backend step the evidence is the captured
-   response and the query output, in one file.
+   response and the query output, in one file. The runtime redacts secrets from text evidence, but it does
+   not look inside screenshots or recordings: do not capture a screen that shows a key, a token or a password.
 4. **Don't change anything.** No code edits, no config edits, no test data fixes, no `hr` commands. If
    the environment is broken or a step can't be performed, mark it failed and report why. A query or a
    request that a step asks for is fine. Fixing data to make a step pass is not.

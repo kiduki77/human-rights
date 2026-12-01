@@ -648,6 +648,50 @@ few of them. The choices below are the owner's.
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
 
 
+## Secrets are redacted before the runtime writes committed evidence (#44)
+
+- **The runtime writes a failing command's output to disk, and most of it is committed.** `test-results.json`
+  (`output_tail`), `findings.json`, `events.jsonl` and `evidence/` hold what a test printed or an agent
+  reported. A key, a Bearer token or a database password in that output would reach git. A pass over the text
+  before it is written is the smallest fix that covers every path, so redaction lives in one module,
+  `runtime/redact.py`, and each writer calls it.
+- **Redaction comes before hashing, everywhere a hash is stored.** The log hash, the evidence hash and the
+  base-run log hash are taken over the redacted bytes, so a hash always matches the file on disk. A text
+  evidence file is rewritten in place first, then hashed. `output_tail` is cut from the redacted output, so a
+  secret split by the cut cannot leak.
+- **The set is conservative, and a false positive costs more than it looks.** A redacted line hides what the
+  human or the next agent needs to read. A pattern needs a shape (a known key prefix, an `Authorization`
+  header, a URL with a password, a key block) or a secret-looking name before the value. A bare hex string is
+  never redacted, so a commit SHA or a content hash survives, and a test pins this. A value that is a
+  placeholder, a reference (`os.environ[...]`, `get_token()`) or shorter than six characters is left alone. The
+  name must end in the keyword: `max_tokens=4096` and `token_type: bearer` are not secrets.
+- **The owner adds patterns, and a bad one stops the run.** `verification.redact_patterns` takes regexes. A
+  group named `secret` limits the replacement to that group. An invalid regex is refused before anything is
+  written, because skipping it would write the secret the owner meant to catch. The one exception is `emit`,
+  which falls back to the built-in set so that an event is never lost. The fallback config reader now splits a
+  flow list on commas outside quotes, so a regex like `'[0-9]{2,4}'` survives without PyYAML.
+- **The locked copies of test files are not redacted.** A lock must equal the real file, or `hr verify` would
+  report a change that did not happen. They sit under the git-ignored logs directory.
+- **Events are redacted for every string field except `quote`.** The human's words are the proof of an
+  approval, so they are stored as said. Everything else in an event (a task note, a reason, an artifact
+  reference) is agent-written text and goes through the pass. The count is added to the event as `redactions`
+  and the hash chain is taken over the redacted record.
+- **A count per run, only when something was removed.** `redactions: {count, kinds}` is on the run (and the
+  base run, and the review). No key means none were found. The CLI prints it. The count is of distinct matches
+  in what was stored: a report file that is redacted in place is not counted a second time for its fields.
+- **Default chosen for now (open question in the issue): binary evidence is not inspected.** A screenshot or a
+  recording is not scanned, and `hr record-agent` prints one line saying so and lists the files as
+  `unscanned_evidence`. A file is binary by suffix (images, video, audio, PDF, archives), by a NUL byte, or by
+  not decoding as UTF-8. Reading pixels needs OCR, which is a dependency and still unreliable.
+- **Default chosen for now (open question in the issue): the full logs under `.internal/logs/` are redacted
+  too.** They are git-ignored, but they are the file people paste when they ask for help. The cost is that the
+  raw output is gone: a developer who needs it runs the command again.
+- **Default chosen for now (open question in the issue): counts are recorded per run.** One total per run and a
+  split by kind, not one per field.
+- **Left out:** state files the human writes (`requirements.json`, `task-graph.json`, `test-plan.json`) and
+  the Markdown documents. They are not captured output. A command in the plan that contains a secret is stored
+  as written in the plan, and only the log header copy of it is redacted. Detection of a secret by entropy is
+  not done: it fires on hashes and IDs, which is the false positive this change avoids.
 ## Repository-wide intent memory (issue 50)
 
 - **A decision, preference or invariant outlives its feature in `.human-rights/intent/`.** Four files

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from runtime import redact
 from runtime.common import GateError, HRError, find_repo_root, fingerprint, now
 from runtime.state.store import Feature, Workspace, new_state
 
@@ -635,6 +636,20 @@ def _next_test_id(plan: Dict[str, Any]) -> str:
     return f"TEST-{(max(nums) + 1 if nums else 1):03d}"
 
 
+def _redaction_line(run: Dict[str, Any], what: str) -> str:
+    red = run.get("redactions") or {}
+    if not red.get("count"):
+        return ""
+    kinds = ", ".join(f"{k} x{n}" for k, n in red["kinds"].items())
+    return f"redacted {red['count']} secret(s) from {what} before saving ({kinds})"
+
+
+def _print_redactions(run: Dict[str, Any], what: str) -> None:
+    line = _redaction_line(run, what)
+    if line:
+        print("        " + line)
+
+
 def _print_base(r: Dict[str, Any]) -> int:
     from runtime.verification import fidelity
 
@@ -657,9 +672,11 @@ def _print_base(r: Dict[str, Any]) -> int:
               "(re-type it in test-plan.json, a plan change), or it does not test the change (fix the test).")
         print(f"        Record the decision with `hr base-pass {r['test_id']} regression|fix-test --quote "
               "\"<their words>\"`.")
+        _print_redactions(r, "the output and log")
         return 1
     print(f"[BASE] {r['test_id']}  failed before the change: {fidelity.how_failed(r)} (exit={r['exit_code']}, "
           f"{where})  log={r['log_ref']}")
+    _print_redactions(r, "the output and log")
     return 0
 
 
@@ -739,6 +756,8 @@ def cmd_verify(ws: Workspace, args) -> int:
             line = line.replace("[PASS]", "[PASS, IN SUBSTITUTE]", 1)
         if r.get("note"):
             line += f"\n        {r['note']}"
+        if _redaction_line(r, "the output and log"):
+            line += "\n        " + _redaction_line(r, "the output and log")
         if r.get("failure"):
             fl = r["failure"]
             line += (f"\n        failure record {fl['id']} ({fl['retry_count']} in a row)"
@@ -851,6 +870,7 @@ def cmd_record_manual(ws: Workspace, args) -> int:
     run = runner.record_manual(f, test, args.result == "passed", who["by"], args.note or "", args.evidence, env,
                                int(cfg.get("max_same_failure_retries", 3)), human.proof_fields(who))
     print(f"{run['run_id']} {test['id']} = {run['status']} (reviewer: {who['by']}, via {who['via']})")
+    _print_redactions(run, "the note and evidence")
     return 0
 
 
@@ -907,7 +927,8 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         f"Overall pass criteria (approved by the human, do not reinterpret): {test.get('pass_criteria')}\n\n"
         f"Steps, in order. Each step passes only if its stated result is observed exactly:\n{steps}\n\n"
         f"For every step save one evidence file (screenshot, recording, or captured output) under {rel}/ "
-        f"named step-<n>.<ext>, taken at the moment the result is visible.\n"
+        f"named step-<n>.<ext>, taken at the moment the result is visible. Do not capture a secret: text evidence "
+        f"is redacted when it is recorded, screenshots and recordings are not inspected.\n"
         f"Then write {rel}/report.json:\n"
         '  {"by": "hr-tester", "steps": [{"status": "passed|failed", "observed": "<what you actually saw>", '
         '"evidence": "<path of the evidence file>"}, ...], "findings": ["<anything wrong you noticed outside the steps>"]}\n'
@@ -967,7 +988,7 @@ def cmd_record_agent(ws: Workspace, args) -> int:
     except json.JSONDecodeError as exc:
         raise HRError(f"report is not valid JSON: {exc}")
     retries = int(ws.config().get("verification", {}).get("max_same_failure_retries", 3))
-    run = runner.record_agent(f, test, report, retries)
+    run = runner.record_agent(f, test, report, retries, report_path)
     for s in run["steps"]:
         print(f"  step {s['n']}: {s['status']}  expect: {s['expect']}  observed: {s['observed']}")
     for fid, x in zip(run["finding_ids"], run["findings"]):
@@ -975,6 +996,9 @@ def cmd_record_agent(ws: Workspace, args) -> int:
     for c in run["rechecked"]:
         print(f"  {c['finding']} re-checked: " + ("still there" if c["present"] else "gone") + f" ({c['observed']})")
     print(f"{run['run_id']} {test['id']} = {run['status']} (evidence: {run['evidence']})")
+    _print_redactions(run, "the report and the text evidence")
+    if run.get("unscanned_evidence"):
+        print("        " + redact.binary_reminder(run["unscanned_evidence"]))
     if run["finding_ids"]:
         print("  each finding needs a disposition before final approval: fixed (`hr finding fix`), or the human "
               "accepts the risk or says it is not a defect (`hr finding accept|dismiss`)")
@@ -1256,10 +1280,11 @@ def cmd_record_review(ws: Workspace, args) -> int:
         report = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise HRError(f"report is not valid JSON: {exc}")
-    res = review.record(f, report)
+    res = review.record(f, report, path)
     rev = res["review"]
     print(f"{rev['id']} recorded at {rev['commit_sha'][:10]}: {len(rev['files_read'])} changed file(s) read, "
           f"{len(res['new'])} finding(s)")
+    _print_redactions(rev, "the report")
     for x in res["new"]:
         print(f"  {x['id']} [{x['kind']}] {review._place(x)}: {x['what']}")
     if res["closed"]:
