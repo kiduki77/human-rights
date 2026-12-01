@@ -473,3 +473,15 @@ command ran was bound to nothing, so an assertion could be weakened after it pas
   cell, taken from a real row in the same state, so it is not the one row without it.
 - **Left out:** running the base run in a clean checkout with the dependencies installed, a base run for agent
   and human tests, and a guess at which helper files a test depends on.
+- **The tester covers backends and desktop apps by guidance, not by new runtime (#13).** `hr-tester` and the
+  planning guide described agent tests as browser work, so a plan rarely held one for a service or a desktop
+  app. A backend test calls the running service from outside and checks the state that results (the record
+  exists, a failed request leaves nothing behind, a repeated request creates no second record), because a
+  response alone proves none of them. A desktop test drives the app through the accessibility tree where
+  there is one, and takes a screenshot where the result is visual. The evidence rule is unchanged: one file
+  per step, taken when the result is visible; for a backend step, the response and the query output. The
+  tester still edits no code and runs no `hr`.
+- **No desktop tool is named as the required one (#13).** None has been tried on Windows yet. The guidance
+  names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
+  on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
+  and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.

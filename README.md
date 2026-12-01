@@ -291,7 +291,7 @@ plan you approve. Changing any of it later invalidates the approval.
 | Run by | For | Evidence |
 |---|---|---|
 | **script** | anything a command can decide | exit code + log, bound to the commit |
-| **agent** (`hr-tester`) | browser end-to-end, UI states, exploratory probing | a result and an evidence file for every approved step; a separate agent from the one that wrote the code |
+| **agent** (`hr-tester`) | browser end-to-end, UI states, a running backend (the state it leaves, not only the response), a desktop app, exploratory probing | a result and an evidence file for every approved step; a separate agent from the one that wrote the code |
 | **human** | what a machine cannot do, with the reason stated | your report in chat, asked for only after every machine test passes |
 
 - Every step of an agent or human test states the result that must be observed. "As expected" doesn't pass plan-check.
