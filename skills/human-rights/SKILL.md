@@ -35,7 +35,8 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    `base-pass`,
    `sample answer`,
    `redpill on|off|reveal`,
-   `hotfix start|review`;
+   `hotfix start|review`,
+   `intent promote|remove|accept`;
    `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
    never retype its comments. The runtime checks the quote against the message a hook captured from the
@@ -146,6 +147,11 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    Pass `--paths` with the files you expect to touch. The owner may have marked paths that always need a
    higher level (`.human-rights/floor.yaml`); the runtime raises the mode when your paths, or later the diff, hit
    one, whatever you scored. You cannot change that file. See the floor in [routing](references/routing.md).
+   **Load what the owner already decided.** `hr classify` prints the entries of `.human-rights/intent/` that
+   match your `--paths` and `--concept`; run `hr intent relevant --paths ... --concept ...` before you ask
+   the user a question at `triaging` or `clarifying`, and do not ask again what an entry already settles.
+   Honor an invariant, or ask the human before departing from it. You cannot change the store. See
+   [intent](references/intent.md).
    For L2 and L3, **decide the size in the same command**: `--size single|compound --size-reason "..."`.
    Compound means the request holds two or more results that can each be verified and shipped on their
    own. See [splitting](references/splitting.md). A request that is plainly compound (a specification

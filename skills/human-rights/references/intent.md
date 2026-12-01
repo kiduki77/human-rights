@@ -1,0 +1,93 @@
+# Intent memory
+
+A feature's decisions, preferences and invariants live in its own folder. When the feature completes, the next
+one starts without them, and the human repeats themselves. `.human-rights/intent/` keeps what the owner wants to
+outlive a feature. It is git-tracked, owner-sealed, and read by the agent before it asks.
+
+## Files
+
+| File | Kind (`hr intent promote <kind>`) | Id | Holds |
+|---|---|---|---|
+| `invariants.yaml` | `invariants` | `INV-001` | what must stay true across features, with the paths it covers and the tests that guard it |
+| `decisions.yaml` | `decisions` | `CD-001` | architectural and policy decisions that apply across features |
+| `preferences.yaml` | `preferences` | `PREF-001` | choices the human made, and the alternatives they rejected |
+| `delegation.yaml` | `delegation` | `DLG-001` | areas where the owner lets the agent decide without asking |
+| `intent.seal` | | | the hash of the four files at the owner's last decision |
+
+Each YAML file is a mapping of entry id to entry. Superseded and removed entries are kept under an `archived:`
+key at the end of the same file. The files are read by the same small YAML reader as `floor.yaml` and
+`config.yaml` (PyYAML when installed), so write them as the runtime does: a list is inline (`["a", "b"]`), a
+text is one quoted line without `"` or `\`.
+
+## Entry schema
+
+```yaml
+INV-001:
+  text: "A session expires 30 minutes after the last request"
+  paths: ["src/auth/**", "src/session.py"]
+  concepts: ["session", "login"]
+  checks: ["tests/test_auth.py::test_expiry"]
+  provenance: "FEAT-003 / DEC-002"
+  quote: "yes, sessions must always expire after 30 minutes"
+  by: "owner"
+  at: "2026-12-01T05:07:29Z"
+archived:
+  INV-000:
+    text: "..."
+    superseded_by: "INV-001"
+    archived_at: "2026-12-01T05:07:29Z"
+    archived_by: "owner"
+    archived_quote: "..."
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | text, required | what holds, was decided, was preferred, or may be decided without asking |
+| `paths` | list of globs | the files it applies to (`src/auth/**`; a directory covers what is under it) |
+| `concepts` | list of tags | what a change is about (`session`, `error handling`); matched as whole words, ignoring case |
+| `checks` | list of test refs, invariants only | the tests that guard it (`path::name`); `hr intent promote invariants` says when none is named |
+| `rejected` | list, preferences only | the alternatives the human turned down |
+| `provenance` | text | `FEAT-NNN / DEC-NNN`, `FEAT-NNN` or `owner` (the active feature when `--from` is not given) |
+| `quote`, `by`, `at` | text | the human's words (chat), who recorded it, when |
+| `superseded_by`, `removed`, `archived_at`, `archived_by`, `archived_quote` | archived entries only | what replaced the entry (or `removed: true`), and who archived it, when, with their words |
+
+An entry with neither `paths` nor `concepts` applies everywhere. An unknown field is refused, so a typo does
+not silently drop a constraint. `hr intent list --json` and `hr intent relevant --json` print the parsed
+entries for tools that read the store.
+
+## Reading it
+
+- `hr classify` prints the active entries that match its `--paths` (the paths you declare) and `--concept`.
+  `hr intent relevant --paths ... --concept ...` prints them on its own: run it at `triaging` and `clarifying`,
+  before you ask the user a question, and do not ask again what an entry already settles.
+- Only active entries are printed. Archived ones are in the file and in `hr intent list --archived`.
+- An invariant is not a suggestion. Plan so it holds, plan the check that guards it into the test plan, or
+  ask the human before departing from it.
+
+## Changing it
+
+Only the owner changes the store, and only through human decisions (`--quote` in chat, or `--by` at a terminal):
+
+- `hr intent promote <kind> --text "..." [--paths ...] [--concept ...] [--checks ...] [--rejected ...]
+  [--from FEAT-NNN/DEC-NNN] [--supersedes ID] --quote "<words>"` adds an entry. `--supersedes` moves the old
+  active entry to `archived:` with `superseded_by` and the quote.
+- `hr intent remove <ID> --quote "<words>"` moves an entry to `archived:` with `removed: true`. Nothing is
+  deleted silently. The owner who wants a line gone edits the file and runs `hr intent accept`.
+- `hr intent accept --quote "<words>"` records the files as they are, after a hand edit or when `[intent]`
+  reports a change nobody recorded.
+
+**Promotion is never automatic.** When a feature reaches `completed`, the runtime prints the decisions the
+human made in it (`decided_by: user` or `group`) that no entry cites yet, with their `FEAT-NNN / DEC-NNN`
+reference, and writes nothing. Tell the human which ones could outlive the feature and ask. Run
+`hr intent promote` only on their reply, with their words as the quote.
+
+## Seal and guard
+
+Like the floor: every promote, remove and accept writes `intent.seal`, a hash of each file's parsed content
+(layout and comments are free). `hr classify` and every transition from `executing` on are refused with
+`[intent]` while the files and the seal disagree, a file is missing, entries have no record, or the store and
+its seal are gone where one existed before (the state of the feature, or the git history, remembers it).
+`hr intent promote|remove` are refused until the owner runs `hr intent accept`. The PreToolUse hook denies the
+agent's writes to the five files, and `intent promote|remove|accept` without `--quote`. Commit the directory.
+Like the floor, this is not a security boundary: an agent that rewrites a file and its seal on purpose gets
+through.

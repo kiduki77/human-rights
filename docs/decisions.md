@@ -646,3 +646,43 @@ few of them. The choices below are the owner's.
   names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
+
+
+## Repository-wide intent memory (issue 50)
+
+- **A decision, preference or invariant outlives its feature in `.human-rights/intent/`.** Four files
+  (`invariants`, `decisions`, `preferences`, `delegation`) and `intent.seal`, git-tracked. The agent reads them
+  and never writes them. The pattern is the floor's: the files hold the owner's words, a hash of the parsed
+  content is the record, and the hook denies the agent's writes. Like the floor, it is not a security boundary.
+- **The seal is the floor's, over four files.** `hr intent promote|remove|accept` write `intent.seal` (a hash
+  per file and one over all of them). `hr classify` and every transition from `executing` on are refused with
+  `[intent]` while a file and the seal disagree, naming the file. Both missing where a store existed is caught
+  from the state of the feature and the git history, as for the floor. A hand edit needs one `hr intent accept`.
+  `promote` and `remove` are refused until then, so a new entry never records a change nobody decided.
+- **The files are read by the parser that reads `floor.yaml` and `config.yaml`, so there is no new dependency.**
+  That reader has no block lists, so an entry is a mapping and a list is inline (`["a", "b"]`). The runtime
+  writes the files, quotes every value, and replaces `"` with `'` and `\` with `/` in text. List items cannot
+  hold commas. An unknown field is refused, so a typo does not drop a constraint. A test checks that PyYAML and
+  the small reader see the same entries.
+- **`invariants.yaml` has a small schema for later readers (issues 51 and 53).** `id` (the key), `text`, `paths`
+  (globs), `concepts` (tags), `checks` (test refs), `provenance`. The same fields serve the other three files;
+  `checks` is for invariants and `rejected` for preferences. It is documented in `references/intent.md`, and
+  `hr intent relevant --json` prints parsed entries so a reader does not parse YAML.
+- **Entries are found by path glob or concept tag.** A directory covers what is under it. A concept matches as a
+  whole word in the phrase given, so `ui` does not match `build`. An entry with neither applies everywhere.
+  `hr classify` prints the entries that match its `--paths` and `--concept`, so the agent loads them at
+  `triaging` and `clarifying` without a step it could skip; the skill also tells it to run
+  `hr intent relevant` before it asks.
+- **Default chosen for now (open question in the issue): keeping it small.** Entries are never deleted
+  silently. A superseded entry gets `superseded_by` and the quote and moves to `archived:` in the same file; a
+  removed one moves there with `removed: true`. `hr intent relevant` and `list` print active entries only
+  (`list --archived` shows the rest). Ids are never reused. Pruning by age or count was not built: it would
+  drop a decision the owner never chose to drop. If the files grow too long to read, that is the next question.
+- **Default chosen for now (open question in the issue): promotion.** The runtime never writes to the store by
+  itself. At `completed` it prints the decisions the human made in the feature (`decided_by` user or group)
+  that no entry cites yet, with their `FEAT-NNN / DEC-NNN` reference, and nothing else. The agent asks the human;
+  `hr intent promote ... --quote` is the only way in. Decisions the agent made by default or from the code are
+  not suggested. Left out: suggesting preferences that were never a recorded decision.
+- **Left out: a link to `requirements.json` invariants and any check that a named test exists.** `checks` is
+  the owner's claim, shown and not run. Running them, and blocking a plan that touches an invariant's paths
+  without its check, belong to the issues that read this store.

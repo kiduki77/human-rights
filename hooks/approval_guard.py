@@ -18,6 +18,7 @@ HUMAN_ONLY_COMMANDS = [
     r"sample\s+answer",
     r"redpill\s+(?:on|off|reveal)",
     r"hotfix\s+(?:start|review)",
+    r"intent\s+(?:promote|remove|accept)",
 ]
 INTERNAL_FILES = [
     r"state\.json",
@@ -39,6 +40,9 @@ PROTECTED = re.compile(
     r"|\.local[/\\]+prompts\.jsonl|redpill-log\.jsonl)"
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")
+INTENT = re.compile(
+    r"\.(?:human-rights|workflow)[/\\]+intent[/\\]+(?:(?:invariants|decisions|preferences|delegation)\.yaml|intent\.seal)"
+)
 SECRET = re.compile(r"redpill(?:-pool)?\.json")
 SAMPLE = re.compile(r"grading-sample\.json")
 QUOTE = re.compile(r"\s--quote(?:\s|=)")
@@ -58,6 +62,12 @@ FLOOR_MESSAGE = (
     "human-rights: floor.yaml and floor.seal belong to the owner. They hold the paths that always need a minimum "
     "level and the record of the owner's last decision, and the agent cannot change them. The owner changes the "
     "floor in chat through `hr floor add|remove|accept ... --quote \"<their words>\"`."
+)
+INTENT_MESSAGE = (
+    "human-rights: the files under .human-rights/intent/ and intent.seal belong to the owner. They hold the "
+    "invariants, decisions, preferences and delegations that outlive a feature, and the agent cannot change them. "
+    "Read them with `hr intent relevant`. The owner changes them in chat through "
+    "`hr intent promote|remove|accept ... --quote \"<their words>\"`."
 )
 
 
@@ -104,6 +114,8 @@ def main() -> None:
             )
         if FLOOR.search(cmd) and WRITE_HINT.search(cmd):
             deny(FLOOR_MESSAGE)
+        if INTENT.search(cmd) and WRITE_HINT.search(cmd):
+            deny(INTENT_MESSAGE)
         sys.exit(0)
 
     if tool in ("Read", "Grep") and SECRET.search(str(inp.get("file_path") or inp.get("path") or "")):
@@ -119,6 +131,8 @@ def main() -> None:
             deny(SAMPLE_MESSAGE)
         if FLOOR.search(path.replace("\\", "/")):
             deny(FLOOR_MESSAGE)
+        if INTENT.search(path.replace("\\", "/")):
+            deny(INTENT_MESSAGE)
         if PROTECTED.search(path.replace("\\", "/")):
             deny(
                 "human-rights: this file is written only by the hr runtime (single state writer). "

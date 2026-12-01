@@ -134,6 +134,15 @@ def _floor_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[s
             f"`hr classify --axes ... --paths \"{paths}\"` so the floor applies"]
 
 
+def _intent_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
+    from runtime import intent
+
+    if target not in FLOOR_STATES:
+        return []
+    tampered = intent.problem(feature.ws, st)
+    return [tampered] if tampered else []
+
+
 def _recheck_problems(feature: Feature, st: Dict[str, Any]) -> List[str]:
     from runtime.common import fingerprint
 
@@ -214,6 +223,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
                         "least) and run `hr classify` before moving on")
 
     problems += _floor_problems(feature, st, target)
+    problems += _intent_problems(feature, st, target)
     if (target in LATE_STATES and st["required_gates"].get("design") and not deferred
             and not design_status(feature, st)["valid"]):
         problems.append("the design gate is required but has no valid approval - it became required after execution "
