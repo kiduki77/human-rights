@@ -6,6 +6,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | Key | Default | Meaning |
 |---|---|---|
 | `routing.design_gate_modes` | `[L2, L3]` | Modes that always require design approval, on top of the gates the router forces |
+| `routing.intent_only_modes` | `[]` | Modes whose design approval covers intent only: `requirements.json` and `test-plan.json`. Editing `design.md` or the plan fields of `task-graph.json` then keeps the approval. A safety or approval flag keeps both parts required. Empty: L2 and L3 require both (see [approvals](approvals.md#design-approval-intent-and-plan)) |
 | `routing.final_gate_modes` | `[L3]` | Modes that always require final approval |
 | `routing.l2_design_gate_min_arch` | `2` | L2 requires design approval when the architecture impact is at least this score |
 | `github.enabled` | `auto` | `auto`: use GitHub when `gh auth status` succeeds. `false`: never. `true`: required |

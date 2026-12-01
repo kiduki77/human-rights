@@ -647,6 +647,43 @@ few of them. The choices below are the owner's.
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
 
+## The design approval has an intent part and a plan part (issue 47)
+
+The premise: as agents get better, the human needs to approve what is wanted and how it is checked, not every change
+to the internal design or to how the work is cut into tasks. One hash over all four files sent the feature back to
+`planning` for an edit of `design.md` that changed neither. The files are now grouped into two parts. The approval
+is still one record and one command.
+
+- **The parts.** Intent is all of `requirements.json` and `test-plan.json`. Plan is `design.md` and the plan fields
+  of `task-graph.json`. The intent hash covers the whole of `requirements.json`, so a field added to it later
+  (invariants, constraints) is part of intent without a change here.
+- **`hr approve design` approves both.** The record keeps the hash of every artifact, plus `intent_hash`,
+  `plan_hash` and `parts` (the parts that were required when it was approved). There is no separate command for one
+  part, so no new human-only command and no new way to approve half a design by accident.
+- **Default is as before.** `routing.intent_only_modes` is empty, so L2 and L3 require both parts. Whether the plan
+  part is required is read when the approval is checked, not stored, so changing the setting applies to approvals
+  that already exist. The hashes of all artifacts are always kept, so tightening it again loses nothing.
+- **A flag keeps both.** A feature with a safety or approval flag (a sticky gate reason) requires both parts in every
+  mode. Intent-only is for work the owner has already said is lower risk.
+- **Old approvals keep working.** An approval with one `bundle_hash` is read by its per-artifact hashes, which it
+  already holds: each part is valid while its files match. A valid old approval counts as both parts. Nothing in
+  `state.json` is rewritten.
+- **What invalidates what.** A change to a required part invalidates the whole design approval, cascades to the final
+  approval, and moves the state back to `planning`, as before. A change to the plan part when it is not required
+  does nothing: the approval stays, and the final approval is still bound to the code tree.
+- **Shown.** `hr status` and `overview.md` say "intent approved, plan approved", or "intent approved (plan not
+  required here)". The review page puts the same words after the approval date in its final-review lead. Nothing
+  else on the page changed.
+- **Hotfix and drills are untouched.** A deferred review calls the same function and records the same parts. Red
+  pill drills still fire at `hr approve design` through the same hook, and a drill never changes an approval hash.
+- **Default chosen for now (open question in the issue):** any change to `test-plan.json` still invalidates the
+  intent approval, including adding a test. The verification contract is part of what the human approved. Letting
+  a tighter test through without a new approval is a separate decision for the owner.
+- **Default chosen for now (open question in the issue):** `overview.md` and the review page show which parts are
+  approved, in the words above. The review page change is one clause in an existing line.
+- **Left out:** selecting intent-only by path. `routing.intent_only_modes` selects by mode only; the issue says "modes
+  or paths", and a path rule needs a decision on what to do when a change touches both kinds of path. Also left
+  out: approving one part alone, and a separate record per part.
 
 ## Worktrees get their untracked dependencies, and environment errors are not failing tests (issue 42)
 
