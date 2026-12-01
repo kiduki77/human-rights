@@ -23,6 +23,7 @@ Read the human's latest message and map it:
 | asks for changes to the plan or the result | apply them: `hr reject <gate> --reason "<summary>" --quote "<words>"`, then re-plan or rework |
 | reports a manual test ("TEST-013 해봤는데 통과, 영상 링크 …") | `hr record-manual TEST-013 passed --quote "<words>" [--evidence <url>]` |
 | releases a block ("이미지 고쳤어, 다시 해봐") | `hr unblock --quote "<words>" --note "<their decision>"` |
+| answers whether a sampled ungated decision needed a gate ("yes, that one should have had a gate", "no, fine") | `hr sample answer <FEAT-ID> yes\|no --quote "<words>"`. Show `hr sample show <FEAT-ID>` first. See [routing](routing.md#sampling-ungated-decisions) |
 | gives up on a drill ("정답 보여줘") | `hr redpill reveal --quote "<words>"` |
 | turns drills on ("레드필 켜줘, 5번에 한 번") | `hr redpill on --one-in 5 --quote "<words>"` |
 | turns drills off ("레드필 꺼줘, 오늘 배포해야 해") | `hr redpill off --reason "<their reason, in their words>" --quote "<words>"` |

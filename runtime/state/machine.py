@@ -11,6 +11,7 @@ STATES = (
     "completed", "blocked", "rework_required", "cancelled", "failed",
 )
 TERMINAL = ("completed", "cancelled", "failed")
+GATE_STATES = ("awaiting_design_approval", "awaiting_final_approval", "awaiting_split_approval")
 
 TRANSITIONS: Dict[str, tuple] = {
     "created": ("triaging", "proposed"),
@@ -333,6 +334,10 @@ def transition(feature: Feature, target: str, reason: str = "", actor: str = "ag
         if groups.place(feature, st):
             st = feature.state()
     _redpill_hooks(feature, prev, target)
+    if target == "completed":
+        from runtime import sample
+
+        sample.on_completed(feature)
     if target == "awaiting_split_approval":
         from runtime import docs
 
@@ -377,13 +382,17 @@ def unblock(feature: Feature, by: str, note: str, proof: Optional[Dict[str, Any]
 def next_human_decision(feature: Feature, st: Dict[str, Any], lang: str = "en") -> Optional[str]:
     from runtime.i18n import t
 
+    from runtime import sample
+
     s = st["state"]
+    ask = sample.pending(feature.ws) if s in GATE_STATES else []
+    extra = " | " + t(lang, "decide_sample", ids=", ".join(ask)) if ask else ""
     if s == "awaiting_design_approval":
-        return t(lang, "decide_design")
+        return t(lang, "decide_design") + extra
     if s == "awaiting_final_approval":
-        return t(lang, "decide_final")
+        return t(lang, "decide_final") + extra
     if s == "awaiting_split_approval":
-        return t(lang, "decide_split")
+        return t(lang, "decide_split") + extra
     if s == "blocked":
         if st.get("block_kind") == "escalation":
             return t(lang, "decide_escalation", reason=st.get("block_reason"))

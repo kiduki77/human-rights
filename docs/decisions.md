@@ -473,3 +473,35 @@ command ran was bound to nothing, so an assertion could be weakened after it pas
   cell, taken from a real row in the same state, so it is not the one row without it.
 - **Left out:** running the base run in a clean checkout with the dependencies installed, a base run for agent
   and human tests, and a guess at which helper files a test depends on.
+
+## Measuring how often the model scores too low
+
+The floor covers the paths the owner named. The rest of the L0 and L1 decisions were never read unless
+something had already gone wrong, so nothing measured under-grading there. The sample asks the human about a
+few of them. The choices below are the owner's.
+
+- **About one in N ungated decisions is picked, N set in `config.yaml` (`grading_sample.one_in`, default 20).**
+  `0` turns it off. The pick is a roll in code, `random.SystemRandom`, once per feature, the first time
+  `hr classify` leaves it at L0 or L1. Classifying again does not roll again, and going up to L2 and back to
+  L1 keeps the first roll. A feature graded L2 or L3 when it completes is not asked.
+- **The model does not learn the pick before it scores and cannot re-roll it.** The roll is written to
+  `.internal/grading-sample.json`, which the guard hook denies the agent to read or write, like the red pill
+  files. No event is written, and `classify`, `status`, `log` and `metrics` print nothing about it, until the
+  feature completes. A feature that was picked and one that was not look the same until then.
+- **The sampled decisions are collected and asked later.** At completion the runtime keeps the six scores with
+  their evidence and the diff of the change (L0 and L1 work may be uncommitted, so the text is stored then, not
+  computed later), and writes `grading_sampled`. The human sees them in `hr status` and in the next-decision
+  line of the next gate (`next_human_decision`), so the work is not interrupted.
+- **The human answers one question: would you have wanted a gate here?** `hr sample show <id>` prints the scores
+  next to the diff. `hr sample answer <id> yes|no --quote` is a human-only chat decision, denied by
+  `approval_guard.py` without a quote, and the quote must come from a message sent after the decision was
+  ready. The answer is final and is logged as `grading_sample_answered` with the quote.
+- **A "yes" is counted as a measured under-grade and does nothing else.** It does not raise the level of
+  similar changes. `hr metrics` reports it with the sample size (`2 of 9 sampled ungated decisions`, and a note
+  while fewer than 20 are answered), per feature and for the workspace. The rate is computed from the event
+  log, not from the hidden file.
+- **Left out:** how small N can be before the rate means anything is not settled. The 20-answer note is a
+  guess to keep a small sample reading as small, not a statistical threshold. A hand edit of
+  `grading_sample.one_in` is not detected, as for `redpill.enabled`. Deleting `grading-sample.json` would
+  allow a new roll, and the hook is the only guard. Each feature is its own decision, so an agent that opens
+  many small features is sampled at the same rate per feature.

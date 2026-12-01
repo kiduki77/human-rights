@@ -4,15 +4,16 @@ import re
 import sys
 
 HUMAN_ONLY = re.compile(
-    r"(?:\bhr(?:\.py|\.cmd)?|runtime[/\\]+hr\.py)[\"']?\s+(?:[^|;&\n]*\s)?(approve|record-manual|unblock|flag|review-submit|base-pass|test-change\s+accept|finding\s+(?:accept|dismiss)|floor\s+(?:add|remove|accept)|redpill\s+(?:on|off|reveal))\b"
+    r"(?:\bhr(?:\.py|\.cmd)?|runtime[/\\]+hr\.py)[\"']?\s+(?:[^|;&\n]*\s)?(approve|record-manual|unblock|flag|review-submit|base-pass|test-change\s+accept|finding\s+(?:accept|dismiss)|floor\s+(?:add|remove|accept)|sample\s+answer|redpill\s+(?:on|off|reveal))\b"
 )
 PROTECTED = re.compile(
     r"\.(?:human-rights|workflow)[/\\]+(?:(?:features|groups)[/\\]+(?:[^/\\\s\"']+[/\\]+)+?\.internal[/\\]+"
-    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|review-rounds\.json|redpill(?:-pool)?\.json|logs[/\\])"
+    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|review-rounds\.json|redpill(?:-pool)?\.json|grading-sample\.json|logs[/\\])"
     r"|\.local[/\\]+prompts\.jsonl|redpill-log\.jsonl)"
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")
 SECRET = re.compile(r"redpill(?:-pool)?\.json")
+SAMPLE = re.compile(r"grading-sample\.json")
 QUOTE = re.compile(r"\s--quote(?:\s|=)")
 WRITE_HINT = re.compile(
     r"(>|\btee\b|\bsed\s+-i|\bperl\s+-[a-z]*i|\bcp\b|\bmv\b|\brm\b|\bdd\b|Set-Content|Add-Content|Out-File|"
@@ -21,6 +22,11 @@ WRITE_HINT = re.compile(
 )
 
 
+SAMPLE_MESSAGE = (
+    "human-rights: the file that holds the random pick of ungated decisions is read and written only by the hr "
+    "runtime. Reading it before you score would tell you which change is checked. Use `hr sample` for the "
+    "decisions that are finished and waiting for the human."
+)
 FLOOR_MESSAGE = (
     "human-rights: floor.yaml and floor.seal belong to the owner. They hold the paths that always need a minimum "
     "level and the record of the owner's last decision, and the agent cannot change them. The owner changes the "
@@ -62,6 +68,8 @@ def main() -> None:
                 "human-rights: red pill files are read and written only by the hr runtime. Reading them would "
                 "spoil a drill. Use `hr redpill status`."
             )
+        if SAMPLE.search(cmd):
+            deny(SAMPLE_MESSAGE)
         if PROTECTED.search(cmd) and WRITE_HINT.search(cmd):
             deny(
                 "human-rights: state.json / test-results.json / failures.json / findings.json / events.jsonl / redpill-log.jsonl / logs are written only "
@@ -76,8 +84,12 @@ def main() -> None:
             "human-rights: red pill files are read only by the hr runtime. Reading them would spoil a drill. "
             "Use `hr redpill status`."
         )
+    if tool in ("Read", "Grep") and SAMPLE.search(str(inp.get("file_path") or inp.get("path") or "")):
+        deny(SAMPLE_MESSAGE)
     if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         path = inp.get("file_path") or inp.get("notebook_path") or ""
+        if SAMPLE.search(path):
+            deny(SAMPLE_MESSAGE)
         if FLOOR.search(path.replace("\\", "/")):
             deny(FLOOR_MESSAGE)
         if PROTECTED.search(path.replace("\\", "/")):

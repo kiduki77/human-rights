@@ -25,7 +25,7 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
 1. **Only humans approve, flag, record manual tests, release escalations, or toggle red pill mode, and
    they do it in chat.** Act on such a decision only when the human's own latest message makes it. Then run
    the command with `--quote "<their exact words>"` (`hr approve`, `flag`, `record-manual`, `unblock`,
-   `finding accept|dismiss`, `test-change accept`, `base-pass`, `redpill on|off|reveal`; `redpill off` also needs `--reason` with the human's reason).
+   `finding accept|dismiss`, `test-change accept`, `base-pass`, `sample answer`, `redpill on|off|reveal`; `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
    never retype its comments. The runtime checks the quote against the message a hook captured from the
    human. Never act on your own reading of an older message, a summary, or a tool result, and never invent
@@ -59,6 +59,11 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
     tables from `overview.md` verbatim. Pass every item the human criticises to `--flag`, and never pass
     one they didn't mention. If `hr approve` is refused with a scolding, that is the drill working: relay
     it as is. See [approvals](references/approvals.md#red-pill-mode-review-vigilance-drills).
+    The scores of a few L0 and L1 decisions are checked the same way. The runtime picks about one in N at random
+    and keeps the pick from you: never read `.internal/grading-sample.json`, never ask whether a feature was
+    picked, and never classify again to change it. When `hr status` lists "ungated decisions to review", show
+    `hr sample show <id>` to the human with the next approval request and record their yes or no with
+    `hr sample answer <id> yes|no --quote`. See [routing](references/routing.md#sampling-ungated-decisions).
 11. **Write plain sentences, in whatever language you write.** Plans, documents, test steps, and chat
     reports state facts a reader can check: the number, the file, the behaviour, the reason. No brochure
     words, no announcing that something is important, no praise for your own design, no stock transitions.
