@@ -154,7 +154,7 @@ commits, test evidence, and failure escalation.
 /hrs:new docs/spec.pptx                   a specification: features traced to its pages
 /hrs:status                               where are we, what do you need from me
 /hrs:resume FEAT-001                      pick up in a new session
-/hrs:review FEAT-001                      the human-facing summary
+/hrs:review FEAT-001                      the summary, and the plan to review in your browser
 /hrs:approve                              approve the gate the feature is waiting on
 /hrs:verify FEAT-001                      run the approved test plan
 /hrs:redpill on 5 hard                    review drills: frequency and difficulty (off / status)
@@ -331,6 +331,44 @@ sent after the gate opened. The agent can't approve on its own: without a quote 
 denies those commands. If you prefer, you can still run them yourself in your own terminal
 (`.human-rights/hr approve design --by alice`). Without a quote the runtime accepts a decision only at a terminal.
 
+### Review in the browser
+
+`hr view --open` (or `/hrs:review`) writes `review.html` next to `overview.md` and opens it. It is one file with
+no network and no libraries, in the language of `docs.language`, and it is git-ignored. It is made for coming back
+to an agent that kept working and reading for a few minutes.
+
+- **One sheet, in the order of the questions you ask.** What is built and what is not. What the agent decided.
+  How we will know it is done. Where it is risky. What is new. Each section shows only the rows that need a
+  judgment, with the evidence under each row: the decision and where it came from, a requirement with its tests
+  and their full pass criteria, a high-risk task with its change boundary and whether a human reviews the code.
+  Rows that need no judgment fold into one line you can open in place. A requirement no test covers says so.
+- **Two words on each row.** "Looks fine" marks it. "Comment" opens a box under the row for what is wrong and how
+  it should change. The left rail shows how far you are, and `j`/`k`, `o`, `c` and `g` move, mark, comment and
+  switch to the structure view.
+- **Structure** (the link at the top) is the plan drawn as a graph: feature, requirements, tasks, tests, with task
+  order as dashed arrows. Drag to pan, scroll to zoom, select a node to light up the path through it, and press
+  Enter to jump to its row. A group gets one lane per feature.
+- **A second review opens on what you asked for.** For each comment, what the agent changed, with the old text
+  struck through and the new one under it (the agent records it with `hr review-respond`). Under it are the rows
+  that changed since your last review and three more picked at random to look at again. The rest fold.
+- **At final approval** the sheet asks: did it come out as approved (each requirement, each test's result on the
+  final commit), what was not confirmed, which findings to settle (code review and tester), and the size of the
+  change. "Copy as final approval" stays off until every decision is made.
+- The bar at the bottom copies what to paste into chat. The filled button is "Copy as change request" when you
+  wrote comments, otherwise "Copy as approval":
+
+```text
+[hrs review FEAT-001 plan:3fa9c21b]
+- TEST-010 (pass criteria): checks nothing about vehicle B => name the vehicle that must get no command
+- REQ-002: wording is vague
+verdict: changes
+```
+
+The agent runs `hr review-submit --quote "<the first line>"`. The runtime reads the block from your latest
+message, refuses it if the plan has changed or no gate is open, and records each comment as it would a flag
+and the verdict as it would an approval or a change request. A comment on the planted row of a red pill drill
+is a catch, as in chat. The page has no button that approves: a decision still needs your words in chat.
+
 ## Red pill mode
 
 <div align="center">
@@ -362,6 +400,10 @@ A drill is only worth doing if it looks like a real miss, so the runtime refuses
   what you have to compare it with. You are told that after the drill. Work nobody asked for comes as a
   real task that does more than its requirement, with no new ID to give it away.
 - **No repeats.** The kind of flaw and the way it is wrong are recorded, and the next drills differ.
+- **An added row is complete.** The review page shows a card for each task and test: a task with its change
+  boundary, acceptance criteria and human review, a test with its type and command. An added row carries all of
+  these, so its card has the same fields as a real one. The runtime refuses a candidate that lacks one. A
+  changed row keeps the real row's fields, with the changed one shown changed.
 
 On a host without sub-agents, set `redpill.author: builtin` to use the runtime's own lists and row changes.
 
@@ -511,6 +553,7 @@ existed show as unknown.
 ├── features/FEAT-001-multi-drone/          a feature on its own
 │   ├── overview.md             for humans: conclusion, state, rows to read closely, decision needed
 │   ├── requirements.md  design.md  verification.md
+│   ├── review.html             (git-ignored) the plan to review in a browser, from `hr view`
 │   ├── tasks/TASK-001.md ...
 │   ├── details/                evidence you read only when you need it
 │   └── .internal/              machine data

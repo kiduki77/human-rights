@@ -4,11 +4,11 @@ import re
 import sys
 
 HUMAN_ONLY = re.compile(
-    r"(?:\bhr(?:\.py|\.cmd)?|runtime[/\\]+hr\.py)[\"']?\s+(?:[^|;&\n]*\s)?(approve|record-manual|unblock|flag|base-pass|test-change\s+accept|finding\s+(?:accept|dismiss)|floor\s+(?:add|remove|accept)|redpill\s+(?:on|off|reveal))\b"
+    r"(?:\bhr(?:\.py|\.cmd)?|runtime[/\\]+hr\.py)[\"']?\s+(?:[^|;&\n]*\s)?(approve|record-manual|unblock|flag|review-submit|base-pass|test-change\s+accept|finding\s+(?:accept|dismiss)|floor\s+(?:add|remove|accept)|redpill\s+(?:on|off|reveal))\b"
 )
 PROTECTED = re.compile(
     r"\.(?:human-rights|workflow)[/\\]+(?:(?:features|groups)[/\\]+(?:[^/\\\s\"']+[/\\]+)+?\.internal[/\\]+"
-    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|redpill(?:-pool)?\.json|logs[/\\])"
+    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|review-rounds\.json|redpill(?:-pool)?\.json|logs[/\\])"
     r"|\.local[/\\]+prompts\.jsonl|redpill-log\.jsonl)"
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")

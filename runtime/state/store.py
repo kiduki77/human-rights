@@ -32,9 +32,10 @@ hr.cmd
 **/.internal/logs/
 **/.internal/cache/
 **/evidence/
+**/review.html
 """
 
-GITIGNORE_REQUIRED = (".local/", "**/.internal/logs/", "**/.internal/cache/", "**/evidence/")
+GITIGNORE_REQUIRED = (".local/", "**/.internal/logs/", "**/.internal/cache/", "**/evidence/", "**/review.html")
 
 INTERNAL_FILES = {
     "state": "state.json",

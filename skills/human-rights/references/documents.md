@@ -52,6 +52,15 @@ and how often the reviewer has to ask again, not by how thorough they look.
   templates and run `hr render`. The results table shows, per test, who runs it, its pass criteria, and its estimated time.
 - Write in `docs.language` (config), or in the user's language if they ask. Keep IDs, commands and markers as is.
 
+## The review page
+
+`hr view` shows the same rendered tables as a reading sheet and a graph in `review.html`, so it shows what the reader of
+`overview.md` sees, a planted red pill row included. It adds no row and hides none. Which rows are open and which fold
+is decided by rules that read the rendered rows only. Gaps are counted from the
+plan files: a must requirement no test covers, a task no requirement explains. Decisions not made by the user and
+assumptions at medium or high risk come from the rendered decision table, as in the focus block. The page is
+git-ignored and rebuilt on demand, so nothing in it is a record.
+
 ## Templates
 
 `hr scaffold` creates documents from templates: the repo's `.human-rights/templates/` first, then the plugin's.
