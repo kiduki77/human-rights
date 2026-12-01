@@ -3,12 +3,39 @@ import json
 import re
 import sys
 
+# One entry per line, so that features adding a command or a file do not edit the same line.
+HUMAN_ONLY_COMMANDS = [
+    r"approve",
+    r"record-manual",
+    r"unblock",
+    r"flag",
+    r"review-submit",
+    r"base-pass",
+    r"substitute\s+accept",
+    r"test-change\s+accept",
+    r"finding\s+(?:accept|dismiss)",
+    r"floor\s+(?:add|remove|accept)",
+    r"sample\s+answer",
+    r"redpill\s+(?:on|off|reveal)",
+    r"hotfix\s+(?:start|review)",
+]
+INTERNAL_FILES = [
+    r"state\.json",
+    r"test-results\.json",
+    r"failures\.json",
+    r"findings\.json",
+    r"events\.jsonl",
+    r"review-rounds\.json",
+    r"redpill(?:-pool)?\.json",
+    r"grading-sample\.json",
+    r"logs[/\\]",
+]
 HUMAN_ONLY = re.compile(
-    r"(?:\bhr(?:\.py|\.cmd)?|runtime[/\\]+hr\.py)[\"']?\s+(?:[^|;&\n]*\s)?(approve|record-manual|unblock|flag|review-submit|base-pass|substitute\s+accept|test-change\s+accept|finding\s+(?:accept|dismiss)|floor\s+(?:add|remove|accept)|sample\s+answer|redpill\s+(?:on|off|reveal)|hotfix\s+(?:start|review))\b"
+    r"(?:\bhr(?:\.py|\.cmd)?|runtime[/\\]+hr\.py)[\"']?\s+(?:[^|;&\n]*\s)?(" + "|".join(HUMAN_ONLY_COMMANDS) + r")\b"
 )
 PROTECTED = re.compile(
     r"\.(?:human-rights|workflow)[/\\]+(?:(?:features|groups)[/\\]+(?:[^/\\\s\"']+[/\\]+)+?\.internal[/\\]+"
-    r"(?:state\.json|test-results\.json|failures\.json|findings\.json|events\.jsonl|review-rounds\.json|redpill(?:-pool)?\.json|grading-sample\.json|logs[/\\])"
+    r"(?:" + "|".join(INTERNAL_FILES) + r")"
     r"|\.local[/\\]+prompts\.jsonl|redpill-log\.jsonl)"
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")
