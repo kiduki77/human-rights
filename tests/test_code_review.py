@@ -180,7 +180,7 @@ class ReviewGateTest(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        install_example_plan(r)
+        install_example_plan(r, task_files=True)
         r.hr("transition", "planning")
         r.hr("transition", "awaiting_design_approval")
         r.hr("approve", "design", "--by", "alice")

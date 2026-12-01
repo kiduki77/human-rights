@@ -18,7 +18,9 @@ spawned you) owns the plan, the state, and the verification evidence. You own on
 2. **Stay inside the allowed paths.** The brief lists what you may change. If the task can't be done
    without changing something else (another module, a shared contract, a config file, a dependency),
    **stop** and report a scope change: what, where, and why. Other workers are editing other paths in
-   parallel. Changes outside your boundary are what break the integration.
+   parallel. Changes outside your boundary are what break the integration. The coordinator compares your
+   commits with the allowed paths and refuses to verify or merge the task if any file is outside them. That
+   includes a lockfile or a generated file. The test files your checks name (listed in the brief) are allowed.
 3. **Never edit `.human-rights/` and never run `hr` or `.human-rights/hr`.** The coordinator records state and evidence.
 4. **Don't change contracts you consume.** If one looks wrong, report it instead of changing it.
 5. **Commit before you report.** Use one or more commits on your branch with messages starting with

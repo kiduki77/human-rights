@@ -38,7 +38,10 @@ Each task has `id`, `title`, `purpose`, `responsibility`, `depends_on`, `require
   same paths without a dependency produce a warning. Never run them in parallel.
 - Declare each task's footprint precisely so the scheduler can parallelize it safely: exact
   `scope.paths`, `contracts`, and `resources` (a DB, a port, a device, a SITL rig). Tasks with no paths, or
-  with `parallel_safe: false`, always run alone. See [parallel.md](parallel.md).
+  with `parallel_safe: false`, always run alone. See [parallel.md](parallel.md). The paths are also the
+  boundary the runtime enforces at `verified` and at merge (the task's own `test_files` count as inside, a
+  lockfile does not), and at L2 and L3 a task without them cannot be verified. List every file the task
+  needs, lockfiles and generated files included.
 - `risk: high` requires `human_review: required`.
 - Set `changes_flow` on every task. `true` when the task changes an interface, a message between
   components, or a state machine; its `tasks/TASK-NNN.md` then needs a Mermaid diagram of that interaction.
@@ -123,6 +126,10 @@ it passed. At L2 and L3, two fields on each `command` test deal with that.
   that way. It is recorded and shown as "failed before: error", apart from "failed before:
   assertion/failure", so the human can tell them apart. The runtime separates the two only for pytest
   (exit 1 is a failed test, 2, 3, 4 and 5 are not). For any other runner it records the exit code.
+- An environment error is not an error of the test. The command not found (exit 127, or 9009 on Windows), a
+  shell that cannot start, or a failed `worktree.setup_command` is recorded apart ("environment error"), never
+  accepted as the failing run, and shown to the human as such. A test that needs `.venv`, `node_modules` or a
+  build folder needs them in the temporary worktree: see `worktree.shared_paths` in [config](config.md).
 - Both fields are part of `test-plan.json`, so changing them later is a plan change.
 - Environment the base run needs and the working tree has (an installed virtualenv, `node_modules`, a built
   artifact) is not in the temporary worktree. A run that fails for that reason shows as an error. Read the

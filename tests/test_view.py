@@ -639,7 +639,7 @@ class ViewFinalTest(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        fdir = install_example_plan(r)
+        fdir = install_example_plan(r, task_files=True)
         path = fdir / ".internal" / "task-graph.json"
         graph = json.loads(path.read_text(encoding="utf-8"))
         graph["tasks"][3]["scope"]["paths"] = ["src/task-004.py"]

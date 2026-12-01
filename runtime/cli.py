@@ -571,6 +571,7 @@ def cmd_plan_check(ws: Workspace, args) -> int:
 
 
 def cmd_task(ws: Workspace, args) -> int:
+    from runtime import scope
     from runtime.verification import evidence
     from runtime.verification.plan_check import TASK_STATUSES
 
@@ -592,6 +593,7 @@ def cmd_task(ws: Workspace, args) -> int:
         fp = fingerprint(code_root(f, st, task["id"]))
         if not lenient and (not fp["git"] or fp["dirty"]):
             raise GateError("verified needs test evidence on committed code (commit, then re-run `hr verify --task`)")
+        scope.enforce(f, st, task, code_root(f, st, task["id"]))
         tests = evidence.required_tests(f.test_plan(), task_id=task["id"], graph=graph)
         if not tests:
             raise GateError(f"{task['id']}: no required tests are linked to this task")
@@ -629,6 +631,15 @@ def _print_base(r: Dict[str, Any]) -> int:
         print(f"[BASE] {r['test_id']}  not run before the change: {r['note']}")
         return 1
     where = f"commit {r['base_sha'][:10]}, test files from the current tree"
+    if r.get("before") == "environment":
+        cause = {"command_not_found": "command not found", "setup_failed": "the worktree setup failed",
+                 "spawn_failed": "the command could not start"}.get(r.get("env_cause"), "environment error")
+        print(f"[BASE-ENV] {r['test_id']}  environment error before the change: {cause} (exit={r['exit_code']}, "
+              f"{where})  log={r['log_ref']}")
+        print("        This says nothing about the test, so it is not accepted as a failing run. Fix the environment: "
+              "`worktree.setup_command` and `worktree.shared_paths` in .human-rights/config.yaml say how a fresh "
+              "worktree gets its dependencies (.venv, node_modules, build/). Then run `hr verify` again.")
+        return 1
     if r["status"] == "passed":
         print(f"[BASE-PASS] {r['test_id']}  passes before the change ({where})  log={r['log_ref']}")
         print("        This test is not accepted as evidence. The human decides in chat: it is a regression test "
@@ -1442,6 +1453,18 @@ def cmd_schedule(ws: Workspace, args) -> int:
     return 0
 
 
+def _print_env(rec: Dict[str, Any]) -> None:
+    from runtime.verification import worktree_env
+
+    line = worktree_env.describe(rec.get("env"))
+    if line:
+        print(f"  environment: {line}")
+    setup = (rec.get("env") or {}).get("setup") or {}
+    if setup and setup.get("exit_code") != 0:
+        print("  [SETUP FAILED] the worktree has no working environment: fix `worktree.setup_command` in "
+              ".human-rights/config.yaml")
+
+
 def cmd_worktree(ws: Workspace, args) -> int:
     from runtime.scheduler import worktrees
 
@@ -1471,6 +1494,7 @@ def cmd_worktree(ws: Workspace, args) -> int:
         rec = worktrees.create(f, st, args.task_id)
         f.save_state(st)
         print(f"{args.task_id}: worktree {rec['path']} on {rec['branch']}")
+        _print_env(rec)
         return 0
     if args.wt_cmd == "merge":
         rec = worktrees.merge(f, st, args.task_id)

@@ -154,6 +154,10 @@ def _check_fidelity(feature: Feature, test: Dict[str, Any], run: Dict[str, Any],
                 "passed": "the test also passes before the change, so this pass is not accepted as evidence. "
                           "The human decides: it is a regression test (re-type it in the plan), or it does not test "
                           "the change (fix the test). Record it with `hr base-pass`",
+                "environment": "the run before the change hit an environment error, not a failing test, so this pass "
+                               "is not accepted. Fix the environment (`worktree.setup_command` and "
+                               "`worktree.shared_paths` in .human-rights/config.yaml) and run `hr verify` "
+                               "again",
                 "same_code": "the run before the change and this run are the same code, so the pass is not accepted",
             }[state]
     else:
