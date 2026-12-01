@@ -173,6 +173,7 @@ Fields for secret redaction (see [integration](integration.md#secrets-in-committ
 | `events.jsonl` event | `redactions` | how many secrets were removed from the event or its run |
 | `config.yaml` | `verification.redact_patterns` | the owner's extra regexes. Empty by default |
 
-The runtime adds `parallel` to `state.json` (integration branch, worktrees, batches), and adds
+The runtime adds `parallel` to `state.json` (integration branch, worktrees, batches; each worktree also
+keeps its `checkpoint` and its `rollbacks`), `checkpoint` (the feature's last verified commit), and adds
 `worktree_task` and `concurrency` to each run in `test-results.json`.
 

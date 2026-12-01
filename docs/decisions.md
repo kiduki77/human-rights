@@ -720,7 +720,7 @@ those of the current code, without reading the code.
   the tests as sub-rows like a requirement, and a gap line when none is a real test. They also take part in the
   comments of a second review round. The block is not in the required blocks of `hr doc-check`, so a feature
   whose `overview.md` predates it still passes.
-- **Red pill does not plant into the bounds block.** A planted row there would have to read like a real
+- **Red pill does not plant into the bounds block (changed by issue 59: it may change or drop a row).** A planted row there would have to read like a real
   constraint, and the agent that writes plants does not know what the code must keep, so it would be the row
   that stands out, or a false claim the human might approve. The table is not in `GATE_BLOCKS`, so nothing is
   planted into it. The other direction holds too: no planted row in the results, tasks, steps or decisions tables
@@ -1150,3 +1150,164 @@ is still one record and one command.
   in `config.yaml` and the files under `.human-rights/check-packs/` are not sealed, like `oracle.enabled`: an
   agent that edits them can weaken a pack, and the diff of `.human-rights/` is not part of the feature's
   diff. `check_items` is a claim, not a check: the plan reviewer judges whether the test would fail.
+## Red pill drills on invariants, oracles, boundary claims and comparisons (issue 59)
+
+- **The premise.** With intent-only approval or more autonomy the human reads invariants, the criteria behind them,
+  claims about limits and before-and-after evidence more than task tables. Drills that only test task-table reading
+  would miss those skills. Four categories are added to `redpill.CATEGORIES`: `invariant_altered`, `hollow_oracle`,
+  `boundary_claim_loosened` and `comparison_unbacked`. They are ordinary categories, so the brief, the no-repeat rule,
+  the `--category` of `hr metrics record` and the #4 weighting treat them like the others, with no new code for it.
+- **Default chosen for now (open question in the issue): weighting.** The #4 weight (`missed_for_real`) applies to the
+  new kinds as it does to the others, and the no-repeat rule is still applied first. `hr metrics record --category`
+  accepts them because it reads `CATEGORIES`.
+- **Default chosen for now (open question in the issue): no `intent` gate.** `redpill.gates` stays `design` and
+  `final`. #47 kept one design approval with an intent part and a plan part, so drills on intent artifacts run at the
+  design gate.
+- **This changes the decision of #48: the bounds block takes plants, as a change or a removal.** `bounds` joins
+  `GATE_BLOCKS["design"]`, `BLOCK_FILES` (overview.md) and `REMOVABLE`. A candidate can `mutate` the `text` or the
+  `target` of a row (a target only where the item has one) or `remove` a row. It cannot `add` one: a new `CON`, `INV` or
+  `FOR` row would carry an ID the plan files lack and no tests, so it would be the odd row out. That was the reason
+  for #48's decision, and it holds for adding. A change or a removal has none of it: the row exists, with its ID,
+  kind and tests. The altered cell keeps the "clarified from" note of the real row (the real text is replaced inside
+  the cell, so the note stays). `redpill.inject` applies it to `hr:bounds` like any other block, and the review page
+  applies the same act to its list through `redpill.plant_bounds` in `view_sheet.extend_model`, so the row reads the
+  same in both and a removed row is in neither. Plan files are never written. Gaps (`checked`, "no test") are still
+  computed from the plan files, and the review hash does not read the plant.
+- **No other table names an item.** `against` may name an `INV-`, `CON-` or `FOR-` ID (they are in `_known_ids`), and it is
+  shown only after the drill, in the lesson. Rows of other blocks must not carry such an ID in their text, because the
+  real ones do not (#48). The agent prompt says so. This is a rule for the author, as the other "written like the real
+  ones" rules are, and the runtime does not scan the text.
+- **The other three kinds use the existing blocks.** A hollow oracle is a changed criterion or step of a test an item
+  lists in `tests`. A loosened boundary claim and an unbacked comparison are a changed or added row of the results
+  table, task table or decisions table whose claim the policy file, the scope paths or `base_runs` contradict. The
+  author is pointed at those files in the brief. The drills reuse `against`, `why_wrong` and the lessons as before.
+- **Left out.** The `hr:behaviour` block (#55), the size block and the boundary policy (#52) are still not planted
+  into: they are generated from runs and numbers, and a planted row there would have to read like a measurement. The
+  built-in catalog (`redpill.author: builtin`) and the fallback when no candidate fits do not produce the new kinds,
+  as for the #4 weighting. The brief offers `bounds` only to a feature that has items, and `invariant_altered` only at
+  the design gate (the final gate has no bounds block). Nothing checks that a candidate of a kind really is that kind.
+## A zero-token pre-probe for classification and impact (issue 53)
+
+- **The runtime finds what it can before the agent searches.** The search for other users of a change (issue
+  14) is the agent's, and the runtime cannot tell whether it was thorough. Files that always change together,
+  and surfaces an invariant links to, are facts in `git log` and the owner's files. `hr classify --probe`
+  prints them and records them as `impact_scan`; `hr impact --scan` does the same for the files touched so
+  far. No model reads anything. The probe does not change the mode and the router does not read it: the
+  history bump (`runtime/history.py`) stays the only thing here that can raise `risk`, and it reads event
+  logs, not `git log`.
+- **Default chosen for now (open question in the issue): co-change is scored over the last 200 commits.** A
+  file is a candidate when it changed in at least 3 commits together with the target paths and in at least
+  30% of the commits that touched them. All three numbers are in `config.yaml` (`impact_probe.lookback_commits`,
+  `min_cochanges`, `min_rate`). The rate is over commits that touched the targets, not over all commits, so a
+  busy repository does not hide a pair that changes together every time.
+- **Default chosen for now (open question in the issue): mechanical commits are skipped.** A commit touching
+  more than 50 files (`max_files_per_commit`) is skipped whole. A rename with no content change (`R100`) is
+  dropped, and a commit with nothing else in it is skipped. Lockfiles and generated files (`*.lock`,
+  `package-lock.json`, `*.min.js`, `dist/**`, and the lockfile names `size` already knows) never count, and
+  `impact_probe.ignore` adds globs. A rename that also edits the file counts under its new name only: history is
+  not followed across a rename. Merge commits are not read.
+- **A linked invariant surface is a path the invariant lists that the change does not touch.** The probe takes
+  the active invariants whose `paths` the target paths match, and the other entries of those `paths` are the
+  surfaces. An invariant matched only by `concepts`, or listing one path, has none: the runtime has no
+  deterministic way to read a concept. `hr intent relevant` still shows it.
+- **At L2 and L3 each candidate and surface needs a row in `impact.consumers`.** The plan check, the move to
+  design approval, `hr plan-check` and `hr impact --recheck` refuse an item that no row names. A row names it
+  when its `where` is the path, a folder above it, or inside the glob. The row must still pass the existing
+  checks: a `change` has a task, a `check` a real test, an `unrelated` a reason. Below L2 the list is information.
+  The recheck scans again on the written code and refuses before recording when something new turned up, so a
+  file that started to co-change during the work is not missed.
+- **The gates use the recorded scan when it was made for the paths declared now; otherwise they scan.** A scan
+  recorded for other paths is not trusted, and an agent that never runs `--probe` is still checked, because
+  the gate does the same work without being asked. With no declared path and no diff there is nothing to scan.
+- **Floor, policy and sensitive-path hits are reported, not required.** The floor and policy already raise the
+  mode, and a sensitive-looking name (`auth`, `.env`, `migrations`, ...) is a guess from the path. Requiring a
+  row for each would add rows nobody can answer. The patterns are built in, with `impact_probe.sensitive` for more.
+- **Left out:** no change to `hr classify` scoring, and no use of the scan as an axis input. Candidates are not
+  ranked by anything beyond the rate. A repository with a shallow clone has a short history and finds fewer
+  candidates. The state schema does not describe `impact_scan` (the schema allows extra keys, as for
+  `impact_recheck`).
+## Checkpoints and rollback of task worktrees (issue 54)
+
+- **A failed task left its worktree in the broken state.** After the failure limit, or a breach of the change
+  boundary, the feature went to `blocked` and the worktree kept whatever the last attempt left. The runtime now
+  records verified commits and, when the owner opts in, resets the worktree to one before it hands over.
+- **A checkpoint is a commit where tests passed on committed code.** `hr task <id> verified` records it (per
+  worktree, or for the feature when the task has none), and a `hr verify` after which every required
+  integration test passes on a clean tree records the feature's. It is kept in `state.json` (`checkpoint`, and
+  `parallel.worktrees.<task>.checkpoint`) and in a `checkpoint_recorded` event. Never on uncommitted code. A
+  checkpoint inside a worktree is recorded only after the scope check (issue 41) passed, because `verified`
+  refuses before it.
+- **Default chosen for now (open question in the issue): only isolated task worktrees are rolled back.** The
+  feature branch is never reset automatically. A failing run outside a task worktree still blocks the feature;
+  the block reason says the branch was not reset and names the feature's last checkpoint. Before any reset the
+  failed state is saved on the side branch `hr/failed/<FEAT-id>/<TASK-id>/<attempt>` (commits, uncommitted and
+  untracked files, through a temporary index so the worktree is not touched while it is saved), checked to hold
+  the worktree's tree, and the diff and a report go to `.internal/logs/`. If any of that fails, nothing is reset.
+- **Default chosen for now (open question in the issue): opt-in per repo.** `rollback.enabled` is `false` in
+  `config.yaml`. The autonomy profiles (issue 57) may turn it on in a preset later; this change only exposes the
+  key. With it off, nothing changes except that checkpoints are recorded.
+- **Triggers.** A test failing as many times in a row as `verification.max_same_failure_retries` allows, run in
+  a task worktree (`failures.on_failed`, before `force_block`). And `hr task <id> verified` refused by
+  `policy.boundary_problems` for a task in an active worktree. A policy file nobody recorded does not trigger
+  it. A task outside a worktree is only refused, as before. A scope breach (issue 41) is not a trigger: its
+  refusal has a cheap way on (revert, or `hr scope-change`), and a reset would take that away.
+- **Where it goes back to.** The task's checkpoint. With none, the commit the worktree started from
+  (`base_sha`), and the report says so. A checkpoint that is not in the worktree branch's history (a rebase)
+  is not used and nothing is reset. A worktree on another branch than its own is not touched.
+- **The environment comes back.** The shared paths are released before the reset and prepared again after
+  (issue 42), so a junction into the main checkout is never followed by `git clean`, and the worktree has its
+  `.venv` again. The setup command runs again too. Ignored files the failed attempt made stay: they are not
+  part of the saved state either.
+- **After it.** The task is `rework_required`, the worktree stays active at the checkpoint, the feature is
+  `blocked` as an escalation. The block reason carries the checkpoint, branch, diff and report, so
+  `hr status` shows them; `hr status` also lists each rollback. `hr unblock --quote` releases it, as before.
+  The report is in the language of `docs.language`, with secrets redacted; the side branch holds the files as
+  they were.
+- **`hr worktree rollback <task>` does the manual version.** Same saving and reset, no config key (it is an
+  explicit command, and the failed state is saved first), and it does not block the feature.
+- **Left out:** the boundary trigger is checked only at `hr task ... verified`, not on every transition, because
+  a transition cannot say which worktree caused the breach; and `policy.boundary_problems` measures the
+  integration checkout, so a limit crossed only inside a worktree shows once its work is merged. No rollback of
+  the feature branch, and no automatic delete of the `hr/failed/*` branches.
+## Autonomy profiles over the existing settings (issue 57)
+
+- **A profile is a preset, not a mechanism.** `autonomy.profile` in `config.yaml` is `plan-reviewed` (default),
+  `risk-autonomous` or `intent-driven`. `Workspace.config()` writes the profile in force into the loaded config
+  (`runtime/autonomy.py`, one table of presets over `routing.intent_only_modes`, `routing.final_gate_modes` and
+  `oracle.*`), so the router, the design gate and the oracle read what they always read. `plan-reviewed` changes
+  nothing. A permissive profile owns the keys it names while it is in force.
+- **What each one sets.** `risk-autonomous`: intent-only design approval for L2 and L3 (the plan part is the
+  agent's, inside `policy.yaml` limits) and a final gate for L2 and L3, because the human gives up reading the
+  plan and keeps the result. `intent-driven`: the same intent-only approval, no final gate, and the oracle author
+  required at L2 and L3 (independent tests; the code review at L2 and L3 and fail-first already run in every
+  profile). A flagged feature still has both gates and both parts, as before.
+- **Floor and policy paths keep a human.** In the two permissive profiles a floor or policy path at `L2` or `L3`
+  adds sticky design and final gates at `hr classify`. Without that, a floor rule would raise the mode and the
+  profile would then remove every gate the mode brings, and the rule would stop putting a human in front of the
+  change. Under `plan-reviewed` the router is unchanged.
+- **Default chosen for now (open question in the issue): loosening needs the owner.** `hr autonomy set
+  risk-autonomous|intent-driven` is a quoted human command (one line in `HUMAN_ONLY_COMMANDS` and in the `SKILL.md`
+  rule 1 list), like `redpill off`. It writes `config.yaml`, `autonomy.seal` (profile, who, when, how, quote), one
+  line in `autonomy-log.jsonl` and an `autonomy_changed` event on the active feature. A stricter profile needs no
+  quote and is recorded the same way. The hook only sees the target, so it asks for a quote for any move to a
+  permissive profile by name, and the runtime decides by the sealed profile.
+- **The seal is a cap, not a mismatch alarm.** The floor and the policy refuse to go on when the file and the
+  seal disagree. The profile does not: the profile in force is the stricter of `config.yaml` and the seal, and no
+  seal means `plan-reviewed`. An agent that edits `autonomy.profile`, or deletes or garbles the seal, changes
+  nothing but the notes (`hr autonomy` and `hr classify` say what was ignored). A stricter edit takes effect, and
+  the agent can undo its own tightening only up to what the owner sealed. The hook denies writes to the seal and
+  the log. A hand edit of `routing.*` is not detected, as before.
+- **Needs a boundary.** A permissive profile is in force only while the owner's sealed `policy.yaml` sets at least
+  one `limits` entry; `hr autonomy set` refuses without it, and a profile already set drops back to
+  `plan-reviewed` (with a note) when the limits go. `deny_paths` alone does not bound how much an agent changes.
+- **Default chosen for now (open question in the issue): `/hrs:init`.** It lists `plan-reviewed` first as the
+  default, never preselects or recommends another, and says in one or two lines what each gives up (the same
+  text as `hr autonomy`). `hr init` has no flag for it: a permissive choice is made with `hr autonomy set --quote`
+  after the human confirms it in a chat message, because an `AskUserQuestion` answer is not a captured message.
+- **A feature in flight.** The final gate is stored at classification, so a feature keeps its gates until
+  `hr classify` runs again (the command says so). The intent-only setting is read at each check, so it applies
+  at once, as for `routing.intent_only_modes`.
+- **Left out:** per-path or per-mode profiles, and anything that releases a gate at run time when "all checks
+  pass" beyond not requiring it (an approval that is not required is not asked for, and the integration checks
+  still gate `ready_to_merge`). `rollback.enabled` (issue 54) is a candidate for the permissive presets and is not
+  read here.

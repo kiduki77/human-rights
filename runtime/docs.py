@@ -238,6 +238,14 @@ def impact_block(feature: Feature) -> str:
                          f"{value(lang, 'relation', c.get('relation', '-'))} | {_cell(covered)} | {_cell(c.get('evidence'))} |")
     else:
         lines.append(t(lang, "impact_none"))
+    from runtime import probe
+
+    found = feature.state().get("impact_scan")
+    wanted = probe.items(found) if found else []
+    if wanted:
+        shown = ", ".join(t(lang, "impact_scan_" + w["kind"], id=w.get("invariant", ""), **{k: w.get(k, "") for k in ("path", "count", "commits")})
+                          for w in wanted)
+        lines += ["", t(lang, "impact_scan", items=shown)]
     again = feature.state().get("impact_recheck")
     if again:
         current = again.get("code_tree") == fingerprint(feature.ws.root).get("code_tree")
@@ -249,8 +257,9 @@ def impact_block(feature: Feature) -> str:
 
 def bounds_block(feature: Feature) -> str:
     """The constraints, invariants and forbidden changes the human approves, each with the tests that check it.
-    Red pill never plants into this block: the rows come from requirements.json only. A test that a removal drill
-    left out of the results table is not named here either, as nowhere else that is shown."""
+    A red pill drill may change the text or target of a row, or leave a row out, through `redpill.inject` (a row is
+    never added). A test that a removal drill left out of the results table is not named here, as nowhere else that
+    is shown."""
     lang = lang_of(feature.ws)
     req = feature.requirements()
     head = [t(lang, k) for k in ("bound_kind", "bound_text", "bound_target", "bound_tests")]

@@ -189,6 +189,28 @@ This costs a few searches, so do it for L0 too. At L0 and L1 the result goes int
 ("Other places that use it"). At L2 and L3 it becomes the impact table: see
 [investigation](investigation.md#impact-other-places-that-use-it).
 
+## The pre-probe: what the runtime finds without a model
+
+Before you score, run `hr classify --probe --paths <the files you expect to touch>`. It costs no tokens and
+changes nothing about the mode. From `git log` and the owner's files it prints four things and records them
+as `impact_scan`:
+
+- **Co-changed files:** files committed together with those paths in at least `impact_probe.min_cochanges` (3) of
+  the last `impact_probe.lookback_commits` (200) commits and in at least `impact_probe.min_rate` (30%) of the
+  commits that touched the paths. Commits touching more than `impact_probe.max_files_per_commit` (50) files,
+  commits that only rename, lockfiles and generated files do not count.
+- **Rules hit:** the `floor.yaml` and `policy.yaml` rules (paths, triggers, `deny_paths`) the paths match.
+- **Linked invariant surfaces:** an active invariant in `intent/invariants.yaml` whose `paths` the change
+  touches lists other paths. Those are surfaces tied to the same rule.
+- **Sensitive paths:** names that look like authentication, secrets, payment, migrations or cryptography.
+
+Use the list as a starting point for the search above, not as the search. `hr impact --scan` records the
+same for the files the change touches so far. At L2 and L3 every co-change candidate and every linked
+invariant surface needs a row in `impact.consumers` (`change`, `check` or `unrelated` with a reason): the plan
+check and `hr impact --recheck` refuse without it. At L0 and L1 the list is information. The history bump
+under [history](#history-modules-that-went-wrong-before) is separate: it reads the event logs, this reads
+`git log`, and only that one can raise `risk`.
+
 ## Examples
 
 - "Center the login card." The probe shows only `LoginCard.css` is involved and no shared layout, so
