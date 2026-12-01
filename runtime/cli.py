@@ -566,6 +566,7 @@ def cmd_plan_check(ws: Workspace, args) -> int:
 
 
 def cmd_task(ws: Workspace, args) -> int:
+    from runtime import scope
     from runtime.verification import evidence
     from runtime.verification.plan_check import TASK_STATUSES
 
@@ -587,6 +588,7 @@ def cmd_task(ws: Workspace, args) -> int:
         fp = fingerprint(code_root(f, st, task["id"]))
         if not lenient and (not fp["git"] or fp["dirty"]):
             raise GateError("verified needs test evidence on committed code (commit, then re-run `hr verify --task`)")
+        scope.enforce(f, st, task, code_root(f, st, task["id"]))
         tests = evidence.required_tests(f.test_plan(), task_id=task["id"], graph=graph)
         if not tests:
             raise GateError(f"{task['id']}: no required tests are linked to this task")

@@ -693,3 +693,36 @@ few of them. The choices below are the owner's.
   that is missing in the main checkout is skipped and reported (not an error), and `hr doctor`-style
   checking of the keys is not added. Reusing the base worktree across tests or for before/after diffs is
   issue 55.
+## Enforce a task's `scope.paths` against its diff (issue 41)
+
+- **The boundary was a request, not a check.** The worker prompt and `hr schedule` rely on `scope.paths`, but
+  nothing compared them with the files a task changed, so a task could edit anything, pass its tests and be
+  verified or merged. `hr task <id> verified` and `hr worktree merge <id>` now list the changed files
+  (`runtime/scope.py`) and refuse when any is outside the paths. The message names the files and the two ways
+  on: revert the edit, or record the boundary change with `hr scope-change` and re-plan. Nothing new is
+  recorded by the refusal itself.
+- **What is the task's diff.** In a worktree: from `git merge-base <integration branch> HEAD` to the working
+  tree, so a task that was rebased is not charged with the lines it pulled in, and uncommitted lines at L0 and
+  L1 are seen. Without a worktree: since the deepest of the feature's `base_sha`, the commit of an already
+  verified task and the merge of a worktree task, the same attribution `runtime/size.py` uses. `.human-rights/`
+  is excluded. A rename is a delete plus an add, so both paths must be inside. Where git cannot say (no repo, no
+  base commit) the check is skipped, which only happens at L0 and L1 because `verified` already needs git at
+  L2 and L3.
+- **Paths.** An entry without a wildcard covers the file and what is under it. An entry with `*`, `?`, `[` or
+  `**` is a glob over the whole path (`*` does not cross `/`, `**` does), and a match on a parent directory covers
+  the files in it. This is stricter than the overlap test in `scheduler/dag.py`, which only needs a prefix.
+- **No `scope.paths`.** Unchanged at L0 and L1. Refused at L2 and L3, also when the task changed nothing,
+  because plan-check and the scheduler already expect a declared footprint there and the refusal is simpler to
+  explain than a special case for an empty diff.
+- **Default chosen for now (open question in the issue): the test files a task's tests name in `test_files`
+  count as inside that task's scope without being listed in `scope.paths`.** They are in the approved plan
+  and the fail-first rules lock them, so a second declaration would only repeat it. "A task's tests" are those
+  in its `verification` list and the task-level tests that name it in `task_ids`, required or not. Another
+  task's test files do not count. The brief for the worker lists them.
+- **Default chosen for now (open question in the issue): a shared lockfile has no exception.** It must be in
+  `scope.paths` or go through `hr scope-change`, like any file. A rule that said "lockfiles are fine" would be
+  a hole for the dependency changes this check is for. The cost is a plan that lists `package-lock.json` for
+  every task that adds a dependency.
+- **Left out:** a path that is only in `scope.modules` is not a boundary here, because modules are names and
+  not files. The sequential attribution can charge a task with a stray commit made between two tasks outside
+  the workflow. The refusal is not logged as an event, so `hr metrics` does not count it.

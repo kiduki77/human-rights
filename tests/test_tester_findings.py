@@ -15,7 +15,7 @@ class Base(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        self.fdir = install_example_plan(r)
+        self.fdir = install_example_plan(r, task_files=True)
         path = self.fdir / ".internal" / "test-plan.json"
         plan = json.loads(path.read_text(encoding="utf-8"))
         plan["tests"].append(dict(AGENT_TEST))

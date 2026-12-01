@@ -44,9 +44,12 @@ exact `scope.paths`, the `contracts` they provide and consume, and the `resource
    - `hr task <TASK> implemented`;
    - verify. One at a time: `hr verify --task <TASK>`, which runs in that task's worktree automatically.
      Or several at once: `hr verify --tasks TASK-002 TASK-003`;
-   - `hr task <TASK> verified`. The evidence is bound to the worktree's code version.
+   - `hr task <TASK> verified`. The evidence is bound to the worktree's code version. It is refused when the
+     commits touch a file outside the task's `scope.paths`: revert it, or `hr scope-change`.
 5. Merge in dependency order: `hr worktree merge <TASK> --remove`. The runtime refuses when:
    - the task is not verified, or changed after it was verified;
+   - the task changed a file outside its `scope.paths` (test files named by its own tests count as inside;
+     a lockfile does not, see [the boundary check](execution.md#the-boundary-check));
    - the worktree has uncommitted changes;
    - a dependency is not merged yet (dependent work is never merged in parallel);
    - the main checkout is not on the integration branch, or has uncommitted code changes.
