@@ -125,6 +125,8 @@ class FirstReviewTest(SheetBase):
         for tid in ("TEST-002", "TEST-004", "TEST-010"):
             self.assertIn(tid, b)
         self.assertIn("AC-001, AC-002 and AC-003 met", b)
+        self.assertIn("Real: 4 SITL vehicles, MAVLink links, backend", b)
+        self.assertIn("Replaced: ground-station UI (driven through its API)", b)
         human = block(self.text, "FEAT-001:REQ-006")
         self.assertIn("Start two SITL vehicles A and B in AUTO missions and begin screen recording", human)
         self.assertIn("human", human)
@@ -202,7 +204,7 @@ class PlantedRowsTest(SheetBase):
         text = self.page()
         key = "FEAT-001:" + act["id"]
         self.assertIn("the process starts", block(text, "FEAT-001:REQ-002"))
-        self.assertEqual(signature(sub_block(text, key)), signature(sub_block(text, "FEAT-001:TEST-004")))
+        self.assertEqual(signature(sub_block(text, key)), signature(sub_block(text, "FEAT-001:TEST-011")))
         for word in ("redpill", "drill", "planted", "candidate"):
             self.assertNotIn(word, text.lower())
 

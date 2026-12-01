@@ -3,7 +3,7 @@
 **Summary:** [FILL: what has to pass for this feature to count as done]
 
 ## Tests, pass criteria, and results
-Every row is fixed at design approval: who runs it, what counts as a pass, and what it costs to run.
+Every row is fixed at design approval: who runs it, what counts as a pass, what it costs to run, and for an integration test what it connects to for real and what it replaces.
 
 <!-- hr:results:start -->
 <!-- hr:results:end -->

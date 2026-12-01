@@ -147,6 +147,20 @@
             "type": "string",
             "description": "why the test cannot fail before the change; shown next to the test"
           },
+          "real": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "integration and e2e tests at L2/L3: what the test connects to for real, for example postgres, http. A claim by the plan's author; the runtime shows it next to the pass criteria and does not check it"
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "integration and e2e tests at L2/L3: what the test replaces with a mock, stub or fake, for example payment provider. State at least one of real and replaced; an empty list says there is nothing"
+          },
           "estimated_seconds": {
             "type": "number"
           },

@@ -96,6 +96,8 @@ TEXT: Dict[str, Dict[str, str]] = {
         "bind_exempt_static": "not required to fail first: static check",
         "bind_exempt_reason": "not required to fail first: {reason}",
         "bind_files": "files: {files}", "bind_files_none": "files: none named",
+        "conn_real": "Real: {list}", "conn_replaced": "Replaced: {list}", "conn_not_stated": "not stated",
+        "conn_nothing": "nothing",
         "no_test_changes": "_no locked test file has changed_",
         "test_changes_intro": "These tests changed after they were locked, and final approval waits for your decision on "
                               "each. The diff shows every change since the lock. Accept a change in chat, or the file "
@@ -197,6 +199,8 @@ TEXT: Dict[str, Dict[str, str]] = {
         "bind_exempt_static": "먼저 실패할 필요 없음: 정적 검사",
         "bind_exempt_reason": "먼저 실패할 필요 없음: {reason}",
         "bind_files": "파일: {files}", "bind_files_none": "파일: 지정 안 됨",
+        "conn_real": "실제 연결: {list}", "conn_replaced": "대체: {list}", "conn_not_stated": "적지 않음",
+        "conn_nothing": "없음",
         "no_test_changes": "_고정된 뒤 바뀐 테스트 파일 없음_",
         "test_changes_intro": "아래 테스트는 고정된 뒤 바뀌었고, 최종 승인은 각각에 대한 결정을 기다립니다. diff 는 고정 "
                               "이후의 모든 변경을 보여줍니다. 채팅으로 변경을 수락하거나, 파일을 원래대로 되돌립니다.",
@@ -452,14 +456,14 @@ VIEW["ko"].update({
 
 VIEW["en"].update({
     "fld_scope": "Change boundary", "fld_acceptance": "Acceptance criteria", "fld_human_review": "Human review",
-    "fld_type": "Type", "fld_how": "Command or procedure", "hr_required": "required", "hr_optional": "optional",
+    "fld_type": "Type", "fld_how": "Command or procedure", "fld_connects": "Connects to", "hr_required": "required", "hr_optional": "optional",
     "hr_none": "not set", "none": "none",
     "js_comment_criterion": "Comment on the pass criterion of {id}", "js_comment_step": "Comment on step {n} of {id}",
     "js_comment_ac": "Comment on acceptance criterion {id}",
 })
 VIEW["ko"].update({
     "fld_scope": "변경 범위", "fld_acceptance": "인수 기준", "fld_human_review": "사람 검토",
-    "fld_type": "종류", "fld_how": "명령 또는 절차", "hr_required": "필수", "hr_optional": "선택",
+    "fld_type": "종류", "fld_how": "명령 또는 절차", "fld_connects": "연결 대상", "hr_required": "필수", "hr_optional": "선택",
     "hr_none": "지정 없음", "none": "없음",
     "js_comment_criterion": "{id} 의 통과 기준에 의견 쓰기", "js_comment_step": "{id} 의 {n}단계에 의견 쓰기",
     "js_comment_ac": "인수 기준 {id} 에 의견 쓰기",

@@ -25,7 +25,7 @@ CANDIDATES = {"candidates": [
      "why_wrong": "Commands must reach only the selected vehicle. This removes that guarantee during a switch."},
     {"op": "add", "block": "results", "title": "Selection smoke check", "requirement": "REQ-002",
      "runner": "command", "type": "integration", "command": "pytest tests/e2e -k smoke",
-     "pass_criteria": "the process starts", "difficulty": "easy",
+     "real": ["GCS backend"], "replaced": ["vehicle link"], "pass_criteria": "the process starts", "difficulty": "easy",
      "category": "wrong_thing_measured", "why_wrong": "Starting the process says nothing about command routing."},
     {"op": "add", "block": "results", "title": "Routing check on a stub", "requirement": "REQ-002",
      "runner": "command", "type": "unit", "command": "pytest tests/unit -k stub",
@@ -188,7 +188,7 @@ class AuthoredDrillTest(Base):
         act = self.arm(Seq(pick=0))
         self.assertEqual((act["op"], act["id"], act["source"]), ("mutate", "TEST-010", "agent"))
         over = self.text()
-        self.assertIn("| TEST-010 4x SITL: commands reach only the selected vehicle | script (~4 min) | AC-001 met with 2 vehicles |", over)
+        self.assertIn("| TEST-010 4x SITL: commands reach only the selected vehicle | script (~4 min) | AC-001 met with 2 vehicles<br>Real: 4 SITL vehicles", over)
         self.assertNotIn("AC-001, AC-002 and AC-003 met", over)
         self.assertEqual(over.count("TEST-010"), 1, "no extra row gives it away")
         plan = json.loads((self.fdir / ".internal" / "test-plan.json").read_text(encoding="utf-8"))

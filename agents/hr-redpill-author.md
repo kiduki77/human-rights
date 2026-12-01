@@ -55,6 +55,8 @@ a candidate that leaves one out.
   be added. It needs `runner: command`, `type` (unit, component, contract, integration, e2e, regression,
   security, safety or performance) and `command`: what is run, written like the commands in `test-plan.json`.
   It also has `title`, `requirement`, `pass_criteria` and, at the final gate, `result`.
+  At L2 and L3 an added `integration` or `e2e` test also needs `real` and `replaced`: lists of what it
+  connects to for real and what it replaces, written like the lists of the real integration tests.
 - A changed row (`mutate`) keeps every other field of the real row, so there is nothing to add to it.
 
 ### Difficulty
