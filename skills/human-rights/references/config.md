@@ -32,6 +32,12 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `oracle.modes` | `[L2, L3]` | Which modes the oracle author applies to, when enabled. Only `L2` and `L3` are accepted, because the fail-first and lock rules only bind there |
 | `hotfix.review_within_hours` | `24` | How long the human has to review a hotfix, counted from the moment its change is ready to merge. After that, `hr new` and `hr start` refuse until it is reviewed, and `hr status` marks it `OVERDUE` (see [approvals](approvals.md#hotfix-review-after-the-change)) |
 | `grading_sample.one_in` | `20` | About 1 in N ungated (L0, L1) decisions is picked at random, in code, for the human to check later (see [routing](routing.md#sampling-ungated-decisions)). `0` turns it off. A hand edit of this key is not detected |
+| `routing_history.min_features` | `5` | Completed features that touched a module before its history can raise `risk` at `hr classify` (see [routing](routing.md#history-modules-that-went-wrong-before)) |
+| `routing_history.window_days` | `90` | Only escaped defects, intent mismatches and rework rounds from the last N days count |
+| `routing_history.incidents` | `1` | Escaped defects plus intent mismatches in the window that raise `risk` by 1 |
+| `routing_history.rework_rounds` | `3` | Rework rounds in the window that raise `risk` by 1 |
+| `routing_history.clean_streak` | `10` | Completed features in a row with no incident and no rework before `hr metrics --by-path` suggests the owner consider relaxing the gate policy. It never relaxes anything |
+| `routing_history.clean_coverage` | `0.8` | Verification coverage each of those features needs. A value that is not a number at least 1 (0 for the coverage) falls back to the default |
 | `docs.language` | `en` | Language of everything humans read under `.human-rights/`: templates (`templates/<lang>/`), rendered tables, red pill plants. `en` or `ko`. The structural checks are language-agnostic |
 | `docs.l0_summary_max_lines` | `15` | Length budget for an L0 `overview.md` |
 | `docs.overview_max_lines` | `120` | Length budget for an L2/L3 `overview.md` |

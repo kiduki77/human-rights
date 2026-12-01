@@ -76,6 +76,14 @@ oracle:
 grading_sample:
   one_in: 20
 
+routing_history:
+  min_features: 5
+  window_days: 90
+  incidents: 1
+  rework_rounds: 3
+  clean_streak: 10
+  clean_coverage: 0.8
+
 docs:
   language: en
   l0_summary_max_lines: 15

@@ -150,6 +150,9 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    Pass `--paths` with the files you expect to touch. The owner may have marked paths that always need a
    higher level (`.human-rights/floor.yaml`); the runtime raises the mode when your paths, or later the diff, hit
    one, whatever you scored. You cannot change that file. See the floor in [routing](references/routing.md).
+   The runtime also adds 1 to `risk` when a module you touch has recent escaped defects, intent mismatches or
+   rework, from its own event logs. It is printed in the classify output: show those lines to the human. There
+   is no flag to skip it, and you do not score around it.
    **Load what the owner already decided.** `hr classify` prints the entries of `.human-rights/intent/` that
    match your `--paths` and `--concept`; run `hr intent relevant --paths ... --concept ...` before you ask
    the user a question at `triaging` or `clarifying`, and do not ask again what an entry already settles.
