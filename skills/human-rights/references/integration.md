@@ -49,10 +49,19 @@
    choice. The reviewer gets the requirements, the approved design and the diff, and judges the code by the
    request. It reports three kinds of finding, each with a file and lines: a change that no requirement,
    task or recorded failure explains, code that repeats something the repository has, and code that nothing
-   uses. The runtime refuses a report that does not list every changed file as read, and a finding that
+   uses. At L3 (and at L2 when `code_review.extra_kind_modes` includes it) it reports three more, the
+   shortcuts an agent takes to make the tests pass: `silent_fallback` (a handler that catches a broad error
+   and carries on with a default or empty value, with no log, no re-raise and no message; retry loops that
+   raise after the last attempt and cleanup in `finally` or `__exit__` are not this), `weakened_assertion`
+   (a changed test, helper, fixture or mock that checks less than the starting commit did, whether or not
+   `test_files` lists it) and `invariant_risk` (a change that bypasses or contradicts an invariant,
+   constraint or forbidden item of `requirements.json`, or an invariant of the intent memory; the work order
+   lists them). The runtime refuses a report that does not list every changed file as read, and a finding that
    points outside the changed files. It also refuses the whole report, with the reasons, for a finding
    that says what could happen instead of what the reviewer read ("might", "appears unused", and the Korean
-   "것 같다", "수도 있다"), and for an `unused` finding without `searched` (`{"symbol": ..., "scope": ...}`).
+   "것 같다", "수도 있다"), for an `unused` finding without `searched` (`{"symbol": ..., "scope": ...}`), and
+   for a finding of the new kinds without its field: `fallback` (`catches`, `continues_with`), `weakened`
+   (`before`, `after`) or `invariant` (an id the work order lists).
    Pass the reasons to the reviewer and have it drop the lead or back it. Never write or edit the report
    yourself. Without sub-agents, do the
    review in a fresh pass from the same work order.
@@ -60,7 +69,9 @@
    - **Remove the code.** That is a change like any other: commit it, and the results that cover it become
      `stale` and run again. Then run the review again. A review counts only for the commit it read, and the
      next one closes the findings whose code is gone.
-   - **The human keeps it.** Show the finding and ask. Record the answer:
+   - **The human keeps it.** Show the finding and ask. This is the way out of a `silent_fallback` that is
+     meant (a best-effort cache read, say): the human accepts it with a reason, and it is not reported again
+     while its file is unchanged. Record the answer:
      `hr finding accept FND-002 --reason "<why it stays>" --quote "<their words>"`. You cannot accept a
      finding yourself, and you do not argue a finding away in the documents.
    Run the review last, after the tests pass and the second search is recorded, because every later commit

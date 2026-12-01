@@ -27,6 +27,9 @@ def _flow(items: List[str]) -> str:
 DEFAULT_CONFIG_TEXT = """\
 version: 1
 
+autonomy:
+  profile: plan-reviewed
+
 routing:
   design_gate_modes: [L2, L3]
   final_gate_modes: [L3]
@@ -55,6 +58,9 @@ worktree:
   setup_command: ""
   shared_paths: []
 
+rollback:
+  enabled: false
+
 groups:
   max_active_children: 1
 
@@ -74,6 +80,12 @@ oracle:
   enabled: false
   modes: [L2, L3]
 
+code_review:
+  extra_kind_modes: [L3]
+
+check_packs:
+  ui_paths: []
+
 grading_sample:
   one_in: 20
 
@@ -84,6 +96,14 @@ routing_history:
   rework_rounds: 3
   clean_streak: 10
   clean_coverage: 0.8
+
+impact_probe:
+  lookback_commits: 200
+  min_cochanges: 3
+  min_rate: 0.3
+  max_files_per_commit: 50
+  ignore: []
+  sensitive: []
 
 docs:
   language: en
@@ -285,6 +305,8 @@ def set_section(path: Path, section: str, values: Dict[str, Any]) -> None:
             body.append(line)
         else:
             body[idx] = line
+    while body and not body[-1].strip():
+        body.pop()
     lines[start + 1:end] = body + ([""] if end < len(lines) else [])
     write_text_atomic(path, "\n".join(lines).rstrip("\n") + "\n")
 

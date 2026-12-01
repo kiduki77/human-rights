@@ -340,6 +340,22 @@ def matches(entry: Entry, paths: List[str], concepts: List[str]) -> Optional[str
     return None
 
 
+def mentions(entry: Entry, text: str) -> Optional[str]:
+    """Why a piece of prose is about what an entry covers, or None: it holds one of the entry's concept tags as a whole
+    word, or a word that looks like a path (it has a `/` or a `.`) that one of the entry's globs covers. An entry
+    with neither `paths` nor `concepts` is about nothing in particular, so it is not found this way."""
+    for tag in entry.get("concepts") or []:
+        if _words(text, tag):
+            return f"concept {tag}"
+    tokens = [x.strip(".,;:()[]'\"`") for x in re.findall(r"[\w./*\-]+", text or "")]
+    for pattern in entry.get("paths") or []:
+        for token in tokens:
+            if ("/" in token or "." in token.strip(".")) and (path_matches(token, [pattern])
+                                                              or path_matches(token.rstrip("/") + "/", [pattern])):
+                return f"path {token}"
+    return None
+
+
 def relevant(store: Store, paths: List[str], concepts: List[str], kinds: Optional[List[str]] = None,
              everything: bool = False) -> List[Dict[str, Any]]:
     """Active entries that apply to the paths or concepts, in kind and id order."""

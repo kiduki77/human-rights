@@ -37,7 +37,10 @@ and how often the reviewer has to ask again, not by how thorough they look.
   approving this let happen?". Each line names the ID and the reason. It is a pointer: a listed row is not
   said to be wrong. It holds at most `docs.focus_max` lines (default 7), highest risk first, and counts the
   rest. It is built from the rendered task and decision tables, never from the plan files (see
-  [approvals](approvals.md#red-pill-mode-review-vigilance-drills)). A template that has no focus block still
+  [approvals](approvals.md#red-pill-mode-review-vigilance-drills)), with one exception: lines about the owner's
+  intent (an invariant of `.human-rights/intent/` that matches the change and what stands behind it, an entry a
+  decision replaces, an entry an item says it agrees with) come from the store and the plan, and name no table row.
+  The review page shows the same invariants and replaced entries as rows of its first section. A template that has no focus block still
   renders. Don't write the list yourself; in the "Decision needed" section, say in words the 2-3 things you
   think matter most.
 - **The size of the change is counted, never typed.** The `<!-- hr:size -->` block of `overview.md` (and of
@@ -49,7 +52,8 @@ and how often the reviewer has to ask again, not by how thorough they look.
   Details: [config](config.md#size-of-the-change-size).
 - **What must stay true is shown, not typed.** The `<!-- hr:bounds -->` block of `overview.md`, near the top,
   lists the `constraints`, `invariants` and `forbidden` items of `requirements.json`, each with its kind, target
-  and the tests that check it, and for an empty list the reason. Red pill does not plant into it. A template
+  and the tests that check it, and for an empty list the reason. Red pill may change a row of it or leave one out at the
+  design gate, never add one. A template
   without the block still renders, and `hr doc-check` does not require it.
 - **A chosen UI prototype is shown, not typed.** After a prototype step ([elicitation](elicitation.md#ui-changes-show-options-first)),
   the `<!-- hr:prototype -->` block, in the same section as the bounds, lists the options with their hashes, which

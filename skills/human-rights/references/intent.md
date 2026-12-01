@@ -64,6 +64,36 @@ entries for tools that read the store.
 - An invariant is not a suggestion. Plan so it holds, plan the check that guards it into the test plan, or
   ask the human before departing from it.
 
+## Conflicts and drift
+
+Planning and integration check the feature against the store, at L2 and L3. Nothing here writes to it, and nothing
+settles a conflict: it is shown to the human, and the plan is refused until the file says what the feature does.
+
+- **Which invariants apply.** An invariant matches when a path the feature declares (`hr classify --paths`) or a
+  task may change (`scope.paths`) falls under one of its `paths`, or a concept the feature names (`--concept`,
+  `impact.concept`, `impact.searched`) is one of its `concepts`. An invariant with neither applies to every
+  feature. At integration and final approval the paths the code really changed count too; an invariant they pull
+  in that the plan never named is refused with `[intent drift]`.
+- **Each matching invariant needs a test or a waiver.** A test names it in `covers_intent` (or runs one of the
+  entry's `checks`), and is a real test: not `static`, not `required: false`. Otherwise `requirements.json` holds
+  `intent_waivers: [{"id": "INV-001", "reason": "..."}]`. A waiver is the human's to accept: it is listed in "read
+  closely" and approving the design accepts it. A decision of this feature that supersedes the invariant, with
+  `decided_by` user, stands in for the test.
+- **A decision or item that overlaps an owner's entry says which it is.** A decision, constraint, invariant or
+  forbidden item whose text holds a `concepts` tag of an active entry of `decisions.yaml` or `invariants.yaml`, or a
+  path its `paths` cover, carries `consistent_with: ["CD-001"]` (they agree) or `supersedes: "CD-001"` (it replaces
+  the entry). The runtime finds the overlap by words and paths and cannot tell a contradiction from an agreement, so
+  it makes the writer commit to one and shows the claim to the human. `supersedes` needs `decided_by: user` (or
+  `group`) on the item: only a human changes what the owner decided, so ask, and record their answer first.
+  A superseded entry stays active until the owner runs `hr intent promote ... --supersedes ID --quote`.
+- **Where it shows.** `hr plan-check` and the transition to `awaiting_design_approval` list the refusals. The
+  "read closely" list of `overview.md` has a line for each matching invariant (what stands behind it), each entry a
+  decision replaces and each `consistent_with` claim; the review page lists the invariants and replaced entries
+  as rows of its first section, tagged "owner's rule".
+- **Drift rate.** `hr metrics` counts a feature as drifted when a test that guards a global invariant ended failed,
+  or the owner superseded a decision or invariant while it was active. The rate is drifted features over all
+  features; the line also gives how many features had a test guarding an invariant.
+
 ## Changing it
 
 Only the owner changes the store, and only through human decisions (`--quote` in chat, or `--by` at a terminal):

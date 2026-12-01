@@ -4,18 +4,51 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from runtime import redact, triage
+from runtime import intent, redact, triage
 from runtime.common import EXCLUDE_SPECS, GateError, HRError, fingerprint, git, now
 from runtime.i18n import lang_of
-from runtime.state.store import Feature
+from runtime.state.store import Feature, Workspace
 
 KINDS = ("unexplained", "duplicate", "unused")
+# Kinds that look for what an agent does to make the tests pass. They apply at the modes in
+# `code_review.extra_kind_modes` (default L3 only), so a feature below that level keeps the three kinds above.
+EXTRA_KINDS = ("silent_fallback", "weakened_assertion", "invariant_risk")
 MODES = ("L2", "L3")
+DEFAULT_EXTRA_MODES = ["L3"]
+BOUND_KEYS = ("invariants", "constraints", "forbidden")
+INTENT_PREFIX = "intent:"
 SOURCE = "code-review"
 TESTER = "tester"
 REVIEWER = "hr-code-reviewer"
 LINES_RE = re.compile(r"\s*(\d+)\s*(?:-\s*(\d+))?\s*")
 PLACE_RE = re.compile(r"^(.*?)(?::\d+(?:\s*-\s*\d+)?)?$")
+
+
+def extra_modes(ws: Workspace) -> List[str]:
+    raw = (ws.config().get("code_review") or {}).get("extra_kind_modes")
+    raw = [raw] if isinstance(raw, str) else raw
+    return [m for m in (raw if isinstance(raw, list) else DEFAULT_EXTRA_MODES) if m in MODES]
+
+
+def kinds_for(ws: Workspace, mode: Any) -> Tuple[str, ...]:
+    return KINDS + EXTRA_KINDS if mode in extra_modes(ws) else KINDS
+
+
+def declared(feature: Feature) -> List[Dict[str, str]]:
+    """What an `invariant_risk` finding can name: the invariants, constraints and forbidden items of this feature's
+    `requirements.json` by their ids, and the active invariants of the intent memory as `intent:INV-001`."""
+    out: List[Dict[str, str]] = []
+    req = feature.requirements()
+    for key in BOUND_KEYS:
+        items = req.get(key)
+        for x in items if isinstance(items, list) else []:
+            if isinstance(x, dict) and str(x.get("id") or "").strip():
+                out.append({"id": str(x["id"]).strip(), "text": str(x.get("text") or "").strip(),
+                            "source": "requirements.json"})
+    for eid, entry in intent.load_kind(feature.ws, "invariants")["active"].items():
+        out.append({"id": INTENT_PREFIX + eid, "text": str(entry.get("text") or "").strip(),
+                    "source": ".human-rights/intent/invariants.yaml"})
+    return out
 
 
 def load(feature: Feature) -> Dict[str, List[Dict[str, Any]]]:
@@ -138,6 +171,9 @@ def brief(feature: Feature) -> Dict[str, Any]:
     known = [x for x in _code(data["findings"]) if (x.get("disposition") or {}).get("kind") == "accepted"]
     known += _untouched(feature, data, fp["commit_sha"])
     skip = "\n".join(f"  {x['id']} {_place(x)}: {x['what']}" for x in known)
+    extra = st.get("mode") in extra_modes(feature.ws)
+    kind_list = "|".join(kinds_for(feature.ws, st.get("mode")))
+    rules = "\n".join(f"  {x['id']} ({x['source']}): {x['text']}" for x in declared(feature)) if extra else ""
     prompt = (
         f"You are {REVIEWER}. Review the code written for feature {feature.id} \"{st.get('title', '')}\". "
         "You did not write it.\n"
@@ -153,22 +189,44 @@ def brief(feature: Feature) -> Dict[str, Any]:
         "(A added, M changed, D deleted).\n"
         f"{listing}\n\n"
         "Read every file in the list that still exists, the whole file and not only the changed lines.\n\n"
-        "Report only these three kinds of finding. Each needs one changed file and the lines in it:\n"
+        f"Report only these {'six' if extra else 'three'} kinds of finding. Each needs one changed file and the "
+        "lines in it:\n"
         "  unexplained: a change that no requirement, task or recorded failure explains\n"
         "  duplicate:   code that repeats something the repository already has. Name the existing place in `existing`\n"
         "  unused:      code that nothing uses. Search for its users before you report it, and give the `symbol` "
         "and the `scope` you searched in `searched`\n"
-        "Style, naming, formatting and bugs are not findings here.\n"
+        + ("  silent_fallback: a handler in the changed code that catches a broad error (a bare `except`, "
+           "`except Exception`, a `catch` of every error) and carries on with a default or empty value, with no "
+           "log, no re-raise and no message to the caller. Not this: a retry loop that raises after its last "
+           "attempt, and cleanup in `finally` or `__exit__`. Give `fallback`: the error it `catches` and what it "
+           "`continues_with`\n"
+           "  weakened_assertion: a changed test, test helper, fixture or mock that now checks less than the "
+           "starting commit did: a removed or loosened assertion, a wider tolerance, a mock that returns what the "
+           "test expects. Give `weakened`: the check as it was in `before` and as it is in `after`, both from "
+           "`git diff`. A file added by this change has no earlier check\n"
+           "  invariant_risk: a change that bypasses or contradicts an invariant, constraint or forbidden item "
+           "listed below. Give `invariant`: its id exactly as listed\n" if extra else "")
+        + "Style, naming, formatting and bugs are not findings here.\n"
         "Report only what you read in the code or found by searching. A finding that says what could happen "
-        '("might", "could theoretically", "appears unused") is refused, and so is an `unused` finding without '
-        "`searched`. Drop a lead you cannot back.\n"
+        '("might", "could theoretically", "appears unused") is refused, and so is a finding without the field its '
+        "kind requires. Drop a lead you cannot back.\n"
+        + (f"\nInvariants, constraints and forbidden items in force:\n{rules}\n" if rules else
+           ("\nNo invariant, constraint or forbidden item is declared, so there is no `invariant_risk` to report.\n"
+            if extra else ""))
         + (f"\nAlready recorded. Do not report these again:\n{skip}\n" if skip else "")
         + f"\nWrite {report_rel}:\n"
         f'  {{"by": "{REVIEWER}", "files_read": ["<every file you read>"], "findings": [{{"kind": '
-        '"unexplained|duplicate|unused", "file": "<a changed file>", "lines": "<first>-<last>", "what": "<one '
-        'sentence: what it is and why nothing explains it>", "existing": "<path:lines, for duplicate only>", '
-        '"searched": {"symbol": "<name>", "scope": "<paths or the whole repository>"}}]}\n'
-        "(`existing` is for duplicate only, `searched` for unused only.)\n"
+        f'"{kind_list}", "file": "<a changed file>", "lines": '
+        '"<first>-<last>", "what": "<one sentence: what it is and why nothing explains it>", "existing": '
+        '"<path:lines, for duplicate only>", "searched": {"symbol": "<name>", "scope": "<paths or the whole '
+        'repository>"}'
+        + (', "fallback": {"catches": "<error>", "continues_with": "<value>"}, "weakened": {"before": "<check>", '
+           '"after": "<check>"}, "invariant": "<id>"' if extra else "")
+        + "}]}\n"
+        "(`existing` is for duplicate only, `searched` for unused only"
+        + (", `fallback` for silent_fallback only, `weakened` for weakened_assertion only, `invariant` for "
+           "invariant_risk only" if extra else "")
+        + ".)\n"
         "`files_read` must hold every listed file that still exists. No finding is a valid result: "
         '`"findings": []`. Do not edit code, do not fix anything, do not run hr.'
     )
@@ -186,13 +244,17 @@ def _lines(raw: Any) -> Optional[Tuple[int, int]]:
     return first, int(m.group(2) or first)
 
 
-def _finding(root: Path, files: Dict[str, str], raw: Any) -> Tuple[List[str], Dict[str, Any]]:
+def _finding(root: Path, files: Dict[str, str], raw: Any,
+             kinds: Tuple[str, ...] = KINDS) -> Tuple[List[str], Dict[str, Any]]:
     if not isinstance(raw, dict):
         return ["is not an object"], {}
     errors: List[str] = []
     kind = str(raw.get("kind") or "").strip()
-    if kind not in KINDS:
-        errors.append(f"`kind` must be one of {', '.join(KINDS)}")
+    if kind in EXTRA_KINDS and kind not in kinds:
+        errors.append(f"`kind` {kind} is not reported at this level (it applies at the modes in "
+                      f"`code_review.extra_kind_modes`). Use one of {', '.join(kinds)}")
+    elif kind not in kinds:
+        errors.append(f"`kind` must be one of {', '.join(kinds)}")
     path = _norm(raw.get("file"))
     span = _lines(raw.get("lines"))
     if not path:
@@ -201,6 +263,8 @@ def _finding(root: Path, files: Dict[str, str], raw: Any) -> Tuple[List[str], Di
         errors.append(f"`file` {path} is not one of the changed files")
     elif files[path] == "D":
         errors.append(f"`file` {path} was deleted by this change, so it has no lines to point at")
+    elif kind == "weakened_assertion" and files[path] == "A":
+        errors.append(f"`file` {path} is new in this change, so there is no earlier check that it weakened")
     elif span is None:
         errors.append("has no `lines` (\"<first>-<last>\")")
     else:
@@ -225,6 +289,10 @@ def _finding(root: Path, files: Dict[str, str], raw: Any) -> Tuple[List[str], Di
         row["existing"] = existing
     if triage.searched(raw):
         row["searched"] = triage.searched(raw)
+    if kind in triage.EVIDENCE and triage.pairs(raw, kind):
+        row[triage.EVIDENCE[kind][0]] = triage.pairs(raw, kind)
+    if kind == triage.INVARIANT and triage.invariant(raw):
+        row["invariant"] = triage.invariant(raw)
     return errors, row
 
 
@@ -242,11 +310,16 @@ def record(feature: Feature, report: Any, report_path: Optional[Path] = None) ->
                         + ", ".join(unread) + ". The reviewer reads every changed file before it reports")
     rows, errors, rejected = [], [], []
     lang = lang_of(feature.ws)
-    for i, raw in enumerate(report.get("findings") or [], 1):
-        errs, row = _finding(root, files, raw)
+    kinds = kinds_for(feature.ws, st.get("mode"))
+    findings = report.get("findings") or []
+    known = None
+    if triage.INVARIANT in kinds and any(isinstance(x, dict) and x.get("kind") == triage.INVARIANT for x in findings):
+        known = {x["id"] for x in declared(feature)}
+    for i, raw in enumerate(findings, 1):
+        errs, row = _finding(root, files, raw, kinds)
         errors += [f"finding {i} {e}" for e in errs]
         rows.append(row)
-        weak = triage.code_review(lang, raw) if isinstance(raw, dict) else []
+        weak = triage.code_review(lang, raw, known) if isinstance(raw, dict) else []
         if weak:
             errors += [f"finding {i} {why}" for _, why in weak]
             rejected.append({"index": i, "what": row["what"], "codes": [c for c, _ in weak]})
@@ -258,6 +331,9 @@ def record(feature: Feature, report: Any, report_path: Optional[Path] = None) ->
         row["what"] = audit.text(row["what"])
         if row.get("existing"):
             row["existing"] = audit.text(row["existing"])
+        for field in ("fallback", "weakened"):
+            if row.get(field):
+                row[field] = {k: audit.text(v) for k, v in row[field].items()}
     if report_path is not None and report_path.is_file():
         audit.file(report_path, report_path.name, count=False)
     data = load(feature)
