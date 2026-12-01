@@ -45,10 +45,21 @@ class Base(unittest.TestCase):
         install_example_plan(self.r)
         self.assertEqual(self.r.hr("transition", "executing")[0], 0)
 
-    def implement(self, tid, path=None, text="x = 1\n"):
+    def allow(self, tid, *paths):
+        """Add paths to a task's scope.paths, so the scope check (a separate gate) does not refuse the edit."""
+        gpath = self.r.feature_dir() / ".internal" / "task-graph.json"
+        graph = json.loads(gpath.read_text(encoding="utf-8"))
+        for t in graph["tasks"]:
+            if t["id"] == tid:
+                t["scope"]["paths"] += [p for p in paths if p not in t["scope"]["paths"]]
+        gpath.write_text(json.dumps(graph, indent=2), encoding="utf-8")
+
+    def implement(self, tid, path=None, text="x = 1\n", also=()):
         r = self.r
+        path = path or f"src/{tid.lower()}.py"
+        self.allow(tid, path, *also)
         self.assertEqual(r.hr("task", tid, "in_progress")[0], 0)
-        r.write(path or f"src/{tid.lower()}.py", text)
+        r.write(path, text)
         r.commit(f"FEAT-001 {tid}")
         self.assertEqual(r.hr("task", tid, "implemented")[0], 0)
         code, out = r.hr("verify", "--task", tid)
@@ -303,7 +314,8 @@ class LimitsTest(Base):
         r.policy("limits:\n  max_deleted_test_files: 0\n")
         self.plan()
         (r.root / "tests" / "test_old.py").unlink()
-        self.refused(self.implement("TASK-001"), "max_deleted_test_files", "1 deleted test files")
+        self.refused(self.implement("TASK-001", also=("tests/test_old.py",)), "max_deleted_test_files",
+                     "1 deleted test files")
 
     def test_a_new_dependency_is_refused_when_none_is_allowed(self):
         self.r.policy("limits:\n  allow_new_dependencies: false\n")

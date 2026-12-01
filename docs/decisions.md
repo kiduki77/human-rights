@@ -764,7 +764,9 @@ few of them. The choices below are the owner's.
   measured (no git, no start commit) refuse, because an unmeasurable change is not inside a limit.
 - **The check is one function and one call per path.** `policy.boundary_problems` does the whole check;
   `policy.enforce` wraps it for `hr task ... verified` (one line in `cmd_task`), and the transition guard calls
-  it once. It reads `size.totals`, the whole-change numbers without the per-task rows.
+  it once. It reads `size.totals`, the whole-change numbers without the per-task rows. In `cmd_task` it runs
+  before the task's own scope check (issue 41), as a separate call, so the two gates stay independent: the
+  boundary is the owner's limit on the whole change, the scope check is the plan's limit on one task.
 - **Left out:** no edit-time block. `deny_paths` is checked at `verified` and later, not on each Write, so an
   agent can still write a forbidden file and is stopped at the next gate. A PreToolUse check would need the
   hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
