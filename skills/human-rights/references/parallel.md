@@ -31,6 +31,10 @@ exact `scope.paths`, the `contracts` they provide and consume, and the `resource
 2. `hr schedule --start` creates one worktree per task. Each is on branch `hr/<FEAT>/<TASK>`, starts from
    the integration branch HEAD, and lives in a sibling `<repo>.hr-worktrees/` directory. The tasks become
    `in_progress`, and a brief is printed for each. The main checkout must have no uncommitted code changes.
+   If `config.yaml` sets `worktree.shared_paths` and `worktree.setup_command`, each new worktree gets those
+   paths (`.venv`, `node_modules`, `build/`) and runs the setup ([config](config.md)). A failing setup keeps
+   the worktree, is printed as `[SETUP FAILED]` and is written into the brief. Tell the owner: the worker
+   cannot fix it.
 3. Spawn one `hr-task-worker` sub-agent per task **in the same message** so they run concurrently. Pass
    each its brief verbatim (`hr worktree brief <TASK> --json` gives the `prompt` field again), with the
    brief's `agent` fields (`model`, `effort`) as the Agent tool's parameters. Without
@@ -40,9 +44,12 @@ exact `scope.paths`, the `contracts` they provide and consume, and the `resource
    - `hr task <TASK> implemented`;
    - verify. One at a time: `hr verify --task <TASK>`, which runs in that task's worktree automatically.
      Or several at once: `hr verify --tasks TASK-002 TASK-003`;
-   - `hr task <TASK> verified`. The evidence is bound to the worktree's code version.
+   - `hr task <TASK> verified`. The evidence is bound to the worktree's code version. It is refused when the
+     commits touch a file outside the task's `scope.paths`: revert it, or `hr scope-change`.
 5. Merge in dependency order: `hr worktree merge <TASK> --remove`. The runtime refuses when:
    - the task is not verified, or changed after it was verified;
+   - the task changed a file outside its `scope.paths` (test files named by its own tests count as inside;
+     a lockfile does not, see [the boundary check](execution.md#the-boundary-check));
    - the worktree has uncommitted changes;
    - a dependency is not merged yet (dependent work is never merged in parallel);
    - the main checkout is not on the integration branch, or has uncommitted code changes.

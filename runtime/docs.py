@@ -41,7 +41,7 @@ def _replace_block(text: str, name: str, body: str) -> str:
 
 def status_block(feature: Feature) -> str:
     from runtime import hotfix
-    from runtime.approvals.gates import design_status, final_status
+    from runtime.approvals.gates import design_parts, design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
 
     st = feature.state()
@@ -50,12 +50,13 @@ def status_block(feature: Feature) -> str:
     if st.get("kind") == "group":
         return _group_status_block(feature, st, lang)
 
-    def gate(required: bool, s: Dict[str, Any]) -> str:
+    def gate(required: bool, s: Dict[str, Any], parts: Any = None) -> str:
         if not required:
             return t(lang, "not_required")
         if s["valid"]:
             ap = s["approval"]
-            return t(lang, "approved", who=ap["approver"], at=ap["approved_at"])
+            return t(lang, "approved", who=ap["approver"], at=ap["approved_at"]) + (
+                f" - {t(lang, 'parts_' + parts)}" if parts else "")
         return t(lang, "pending")
 
     label = state_label(lang, st["state"], STATE_LABELS.get(st["state"], st["state"]))
@@ -64,7 +65,7 @@ def status_block(feature: Feature) -> str:
         "|---|---|",
         f"| {t(lang, 'state')} | **{label}** (`{st['state']}`) |",
         f"| {t(lang, 'mode')} | {st.get('mode') or t(lang, 'unclassified')} |",
-        f"| {t(lang, 'design_approval')} | {gate(st['required_gates']['design'], ds)} |",
+        f"| {t(lang, 'design_approval')} | {gate(st['required_gates']['design'], ds, design_parts(ds))} |",
         f"| {t(lang, 'final_approval')} | {gate(st['required_gates']['final'], fs)} |",
         f"| {t(lang, 'next_decision')} | {next_human_decision(feature, st, lang) or t(lang, 'none')} |",
     ]

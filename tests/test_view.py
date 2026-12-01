@@ -639,7 +639,7 @@ class ViewFinalTest(unittest.TestCase):
         r.hr("init")
         r.hr("new", "Multi-vehicle control", "--slug", "multi-drone")
         r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
-        fdir = install_example_plan(r)
+        fdir = install_example_plan(r, task_files=True)
         path = fdir / ".internal" / "task-graph.json"
         graph = json.loads(path.read_text(encoding="utf-8"))
         graph["tasks"][3]["scope"]["paths"] = ["src/task-004.py"]
@@ -661,7 +661,8 @@ class ViewFinalTest(unittest.TestCase):
         r.hr("impact", "--recheck", "--searched", "target_system")
         from helpers import code_review
 
-        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         self.assertEqual(code_review(r, [finding])[0], 0)
         self.assertEqual(r.hr("transition", "awaiting_final_approval")[0], 0)
         r.hr("render")

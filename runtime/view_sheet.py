@@ -75,7 +75,10 @@ def extend_model(feature: Any, m: Dict[str, Any], st: Dict[str, Any], lang: str)
     m["introduces"] = _introduces(feature)
     m["not_verified"] = _not_verified(feature)
     ap = (st.get("approvals") or {}).get("design") or {}
-    m["design_approval"] = {"at": ap.get("approved_at"), "by": ap.get("approver")} if ap else None
+    from runtime.approvals.gates import design_parts, design_status
+
+    m["design_approval"] = ({"at": ap.get("approved_at"), "by": ap.get("approver"),
+                             "parts": design_parts(design_status(feature, st))} if ap else None)
     m["round"] = review_rounds.active_round(feature, st, m["gate"]) if m.get("gate") in ("design", "final") else None
     m["round_texts"] = review_rounds.plan_texts(feature)
     m["digests"] = review_rounds.plan_digests(feature)

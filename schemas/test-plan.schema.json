@@ -173,6 +173,12 @@
             },
             "description": "integration and e2e tests at L2/L3: what the test replaces with a mock, stub or fake, for example payment provider. State at least one of real and replaced; an empty list says there is nothing"
           },
+          "authored_by": {
+            "enum": [
+              "oracle"
+            ],
+            "description": "set by the runtime for a test the independent oracle author (hr-oracle-author) wrote from the requirements alone. Its fields are fixed after it submitted, and its test files are locked from that moment"
+          },
           "estimated_seconds": {
             "type": "number"
           },
