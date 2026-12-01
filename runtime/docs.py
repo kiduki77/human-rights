@@ -350,12 +350,12 @@ def _duration(lang: str, seconds: Any) -> str:
 
 
 def results_block(feature: Feature) -> str:
-    from runtime.verification import evidence
+    from runtime.verification import evidence, fidelity
 
     fp = fingerprint(feature.ws.root)
     lang = lang_of(feature.ws)
     plan = feature.test_plan()
-    summ = evidence.summarize(plan, feature.test_results(), fp)
+    summ = evidence.summarize(plan, feature.test_results(), fp, mode=feature.state().get("mode"))
     if not summ["rows"]:
         return t(lang, "no_tests")
     code = (fp.get("commit_sha") or "no-git")[:10] + (t(lang, "uncommitted") if fp.get("dirty") else "")
@@ -369,7 +369,12 @@ def results_block(feature: Feature) -> str:
     group = feature.state().get("kind") == "group"
     head = [t(lang, k) for k in ("features" if group else "requirement", "test", "run_by", "pass_criteria", "result",
                                  "evidence")]
-    lines += ["", "| " + " | ".join(head) + " |", "|---|---|---|---|---|---|"]
+    bound = fidelity.column_shown(feature)
+    if bound:
+        head.append(t(lang, "test_binding"))
+    lines += ["", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    results = feature.test_results()
+    mode = feature.state().get("mode")
     for r in summ["rows"]:
         x = r["test"]
         run = r["run"] or {}
@@ -389,11 +394,18 @@ def results_block(feature: Feature) -> str:
             result += " " + t(lang, "by_agent")
         elif r["status"] == "passed" and run.get("status") == "manual_passed":
             result += " " + t(lang, "by_human", who=str(run.get("recorded_by", "")).replace("human:", ""))
-        lines.append(
-            f"| {', '.join(x.get('children' if group else 'requirement_ids') or []) or '-'} | {x['id']} {_cell(x.get('title', ''))} | {who} | "
-            f"{criteria} | {result} | {ev} |"
-        )
+        cells = [', '.join(x.get('children' if group else 'requirement_ids') or []) or '-',
+                 f"{x['id']} {_cell(x.get('title', ''))}", who, criteria, result, ev]
+        if bound:
+            cells.append(fidelity.binding_cell(lang, x, results, feature.ws.root, mode))
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
+
+
+def test_changes_block(feature: Feature) -> str:
+    from runtime.verification import fidelity
+
+    return fidelity.changes_block(feature)
 
 
 def steps_block(feature: Feature) -> str:
@@ -516,9 +528,9 @@ def render(feature: Feature) -> List[str]:
         "overview.md": {"status": status_block, "tasks": tasks_block, "impact": impact_block, "results": results_block,
                         "decisions": decisions_block, "features": features_block, "shared": shared_block,
                         "excluded": excluded_block, "steps": steps_block, "review": review_block,
-                        "size": size_block},
+                        "size": size_block, "test-changes": test_changes_block},
         "verification.md": {"results": results_block, "status": status_block, "steps": steps_block,
-                            "review": review_block, "size": size_block},
+                            "review": review_block, "size": size_block, "test-changes": test_changes_block},
         "design.md": {"tasks": tasks_block, "impact": impact_block},
     }
     for fname, mapping in blocks.items():

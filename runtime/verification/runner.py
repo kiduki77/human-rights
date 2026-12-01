@@ -43,9 +43,9 @@ def _execute(job: Dict[str, Any], timeout: int) -> Dict[str, Any]:
 
 
 def run_jobs(feature: Feature, jobs: List[Dict[str, Any]], timeout: int, environment: str,
-             max_retries: int, max_parallel: int = 1) -> List[Dict[str, Any]]:
+             max_retries: int, max_parallel: int = 1, rerun_base: bool = False) -> List[Dict[str, Any]]:
     from runtime.scheduler.dag import test_batches
-    from runtime.verification import failures as fail_mod
+    from runtime.verification import failures as fail_mod, fidelity
 
     root = feature.ws.root
     out: List[Dict[str, Any]] = []
@@ -64,6 +64,12 @@ def run_jobs(feature: Feature, jobs: List[Dict[str, Any]], timeout: int, environ
                 out.append({"test_id": job["test"]["id"], "status": "manual_required",
                             "note": "run by a human, after every script and agent test passes: ask them to "
                                     "report the result in chat, then record it with record-manual --quote"})
+    mode = feature.state().get("mode")
+    for job in runnable:
+        if fidelity.requires_fail_first(job["test"], mode):
+            base = fidelity.ensure_base(feature, job, timeout, environment, rerun_base)
+            if base:
+                out.append(dict(base, phase="base"))
     proxies = [dict(j["test"], _job=j) for j in runnable]
     for rnd in test_batches(proxies, max_parallel):
         round_jobs = [p["_job"] for p in rnd]
@@ -121,7 +127,29 @@ def _record_result(feature: Feature, res: Dict[str, Any], environment: str, max_
         run["failure"] = fail_mod.on_failed(feature, test, run, max_retries)
     else:
         fail_mod.on_passed(feature, test, run)
+        _check_fidelity(feature, test, run, res["job"]["cwd"])
     return run
+
+
+def _check_fidelity(feature: Feature, test: Dict[str, Any], run: Dict[str, Any], cwd: Path) -> None:
+    from runtime.verification import fidelity
+
+    mode = feature.state().get("mode")
+    if fidelity.requires_fail_first(test, mode):
+        state = fidelity.proof_state(feature.test_results(), test, Path(cwd), run)
+        if state != "ok":
+            run["accepted"] = False
+            run["note"] = {
+                "none": "no failing run before the change is recorded, so this pass is not accepted as evidence",
+                "stale": "the test files changed since their run before the change, so this pass is not accepted. "
+                         "Run `hr verify` again",
+                "passed": "the test also passes before the change, so this pass is not accepted as evidence. "
+                          "The human decides: it is a regression test (re-type it in the plan), or it does not test "
+                          "the change (fix the test). Record it with `hr base-pass`",
+                "same_code": "the run before the change and this run are the same code, so the pass is not accepted",
+            }[state]
+    else:
+        fidelity.lock_on_pass(feature, test, run, Path(cwd))
 
 
 def evidence_dir(feature: Feature, test_id: str) -> Path:
@@ -222,9 +250,9 @@ def record_agent(feature: Feature, test: Dict[str, Any], report: Dict[str, Any],
 
 def run_tests(feature: Feature, tests: List[Dict[str, Any]], timeout: int, environment: str,
               max_retries: int, cwd: Optional[Path] = None, worktree_task: Optional[str] = None,
-              max_parallel: int = 1) -> List[Dict[str, Any]]:
+              max_parallel: int = 1, rerun_base: bool = False) -> List[Dict[str, Any]]:
     jobs = [{"test": t, "cwd": cwd or feature.ws.root, "worktree_task": worktree_task} for t in tests]
-    return run_jobs(feature, jobs, timeout, environment, max_retries, max_parallel)
+    return run_jobs(feature, jobs, timeout, environment, max_retries, max_parallel, rerun_base)
 
 
 def record_manual(feature: Feature, test: Dict[str, Any], passed: bool, by: str, note: str,

@@ -67,7 +67,7 @@ def tests_gate(feature: Feature, st: Dict[str, Any], strict: bool) -> List[str]:
         return [f"{st['mode']}: verification evidence must be bound to a git commit (git repository/commit required)"]
     if strict and fp["dirty"]:
         return ["uncommitted code changes - commit, then re-run all required tests: " + ", ".join(fp["dirty_paths"][:5])]
-    summ = evidence.summarize(plan, feature.test_results(), fp, lenient=not strict)
+    summ = evidence.summarize(plan, feature.test_results(), fp, lenient=not strict, mode=st.get("mode"))
     return [
         f"{r['test']['id']} = {r['status']}"
         for r in summ["rows"]

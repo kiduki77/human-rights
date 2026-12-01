@@ -14,11 +14,11 @@ the same fact into several places.
 | `task-graph.json` | agent (`status` / `verified_evidence` via `hr task`) | tasks |
 | `test-plan.json` | agent (in L0/L1, `hr verify --adhoc` may add tests) | tests |
 | `state.json` | **runtime only** | state, mode, gates, approvals, git/GitHub links |
-| `test-results.json` | **runtime only** | runs: result, commit_sha, code_tree, dirty, log hash |
+| `test-results.json` | **runtime only** | `runs`: result, commit_sha, code_tree, dirty, log hash. `base_runs`: the runs of fail-first tests against `state.git.base_sha` (status, `before` as `failure`, `error` or `exit`, exit code, base commit and tree, test file hashes, log). `locks`: per test, the hashes of its `test_files` at the lock, how it was locked (`failed_before` or `first_pass`), and the changes the human accepted. `base_decisions`: what the human decided for a test that passed before the change |
 | `failures.json` | **runtime only** (classify with `hr failures --classify`) | FAIL-NNN records |
 | `findings.json` | **runtime only** (`hr record-review`, `hr record-agent`, `hr finding accept\|dismiss\|fix`) | reviews of the written code (REV-NNN, bound to a commit and code tree) and all findings of the feature (FND-NNN). A `code-review` finding has kind, file and lines. A `tester` finding has the test, the run and the commit that found it. Each has a `disposition`: `removed`, `reported_again`, `accepted`, `fixed` (with the commit and the re-run) or `not_defect` |
 | `events.jsonl` | **runtime only** | hash-chained event log (tamper evidence) |
-| `logs/` | runtime (git-ignored) | raw test output |
+| `logs/` | runtime (git-ignored) | raw test output, and `logs/locks/<sha256>`: the content of each locked test file, for the diff at final approval |
 | `../evidence/<TEST-id>/` | `hr-tester` (git-ignored; hashes are kept in `test-results.json`) | per-step evidence and `report.json` of agent tests |
 | `../evidence/code-review/` | `hr-code-reviewer` (git-ignored) | `report.json` of the latest review of the written code |
 
@@ -96,7 +96,8 @@ Where a group lives, and what it is called:
 {"regression": {"scope": "targeted", "rationale": "only src/x changes; its callers are covered by TEST-012"},
  "tests": [{"id": "TEST-001", "title": "...", "type": "unit", "level": "task",
             "task_ids": ["TASK-001"], "requirement_ids": ["REQ-001"],
-            "command": "pytest tests/unit/test_x.py", "environment": "local",
+            "command": "pytest tests/unit/test_x.py", "test_files": ["tests/unit/test_x.py"],
+            "environment": "local",
             "pass_criteria": "the 6 boundary cases in test_x.py pass", "covers": ["src/x"], "required": true},
            {"id": "TEST-020", "title": "...", "type": "e2e", "level": "integration", "runner": "agent",
             "command": null, "environment": "dev stack + browser", "estimated_seconds": 300,
@@ -126,6 +127,14 @@ Optional fields for parallel execution:
 | `test-plan.json` test | `parallel_safe: true` | opt-in: may run concurrently with other parallel-safe tests |
 | `test-plan.json` test | `resources: [..]` | tests sharing a resource never run together |
 | `test-plan.json` test | `exclusive: true` | always run alone |
+
+Fields for L2 and L3 `command` tests:
+
+| File | Field | Meaning |
+|---|---|---|
+| `test-plan.json` test | `test_files: [..]` | required: paths or globs of the files that decide the result. The runtime locks their content |
+| `test-plan.json` test | `fail_first: false` | opt out of the failing run before the change. Needs `fail_first_reason`. Tests of type `regression` and `static` are exempt without it |
+| `test-plan.json` test | `fail_first_reason` | why the test cannot fail before the change. Rendered next to the test |
 
 The runtime adds `parallel` to `state.json` (integration branch, worktrees, batches), and adds
 `worktree_task` and `concurrency` to each run in `test-results.json`.

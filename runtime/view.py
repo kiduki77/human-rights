@@ -109,14 +109,14 @@ def _result_rows(lang: str, text: str) -> List[Dict[str, Any]]:
     out = []
     for tb in _tables(text):
         for r in tb:
-            tid = _first_id(r[1]) if len(r) == 6 else None
+            tid = _first_id(r[1]) if len(r) in (6, 7) else None
             if not tid:
                 continue
             title = re.sub(r"^\[?" + re.escape(tid) + r"\]?\s*", "", r[1].strip(), flags=re.I)
             criteria = re.sub(r"\s*" + steps_note + r"\s*$", "", r[3])
             out.append({"id": tid, "title": _plain(title), "link": r[0], "reqs": _ids(r[0]), "runner": r[2],
                         "criteria": criteria, "result": r[4], "result_class": _result_class(lang, r[4]),
-                        "evidence": r[5]})
+                        "evidence": r[5], "binding": r[6] if len(r) == 7 else ""})
     return out
 
 

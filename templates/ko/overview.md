@@ -32,6 +32,10 @@
 
 검증하지 못한 것: [FILL: 실행하지 못한 테스트나 환경. 없으면 '없음']
 
+## 고정된 뒤 바뀐 테스트
+<!-- hr:test-changes:start -->
+<!-- hr:test-changes:end -->
+
 ## 결정과 가정
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

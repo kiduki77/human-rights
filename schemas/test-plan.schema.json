@@ -132,6 +132,21 @@
             },
             "description": "paths whose change can alter this test's result; a passing result is kept while later commits do not touch them"
           },
+          "test_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "L2/L3 command tests: paths or globs of the files that decide the result. The runtime keeps their content when the test is locked, and lists a later change at final approval. Only these files are bound"
+          },
+          "fail_first": {
+            "type": "boolean",
+            "description": "L2/L3 command tests of new behaviour fail before the change by default (not regression or static). false needs fail_first_reason"
+          },
+          "fail_first_reason": {
+            "type": "string",
+            "description": "why the test cannot fail before the change; shown next to the test"
+          },
           "estimated_seconds": {
             "type": "number"
           },

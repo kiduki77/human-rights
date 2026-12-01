@@ -274,7 +274,9 @@ from the agent's description of what happened.
 <td valign="top"><b>Machines test first</b><br>Your "it passed" is refused until every script and agent test has passed.</td>
 </tr>
 <tr>
-<td colspan="3" valign="top"><b>Paths you mark are always gated</b><br>List paths in <code>.human-rights/floor.yaml</code> with a minimum level. A change that touches one is raised to it in code, whatever the agent scored. Only you change the list (<code>hr floor add</code>).</td>
+<td valign="top"><b>A test must be able to fail</b><br>At L2 and L3 a script test of new behaviour runs first against the commit the feature started from. Its pass counts only after that run failed.</td>
+<td valign="top"><b>Test code is bound</b><br>A test names the files that decide its result. Edit one after the test passed, and final approval lists the diff and waits for your decision.</td>
+<td valign="top"><b>Paths you mark are always gated</b><br>List paths in <code>.human-rights/floor.yaml</code> with a minimum level. A change that touches one is raised to it in code, whatever the agent scored. Only you change the list (<code>hr floor add</code>).</td>
 </tr>
 </table>
 
@@ -293,6 +295,18 @@ plan you approve. Changing any of it later invalidates the approval.
 | **human** | what a machine cannot do, with the reason stated | your report in chat, asked for only after every machine test passes |
 
 - Every step of an agent or human test states the result that must be observed. "As expected" doesn't pass plan-check.
+- At L2 and L3 a script test of new behaviour must fail before the change. `hr verify` runs it in a temporary
+  worktree of the commit the feature started from, with the test files of the current tree, and records that run.
+  A later pass counts only after a failing run. An error there (the module does not exist yet) counts as failing
+  and is shown as "failed before: error", apart from "failed before: assertion/failure". A test that passes
+  before the change is reported and not accepted: you decide whether it is a regression test (re-type it, a plan
+  change) or does not test the change (the test is fixed). `regression` and `static` tests are exempt. Any other
+  test sets `fail_first: false` only with a reason, and you read the reason next to the test.
+- A script test names the files that decide its result (`test_files`). The runtime keeps their content when the
+  test is locked, at the run that failed before the change or at the first pass. Editing one later does not
+  re-open the design approval, so an unattended agent can keep working. The change goes to final approval
+  instead: it lists each file with the diff since the lock, and approval waits until you accept each change in
+  chat or the file is put back. Only the files a test names are bound. A helper or fixture it imports is not.
 - The plan names its regression scope (`targeted` or `full`) and why. Each test lists the paths it covers,
   so a later fix re-runs only what it could have broken, and the table shows the estimated run time.
 - Changes that cross a module or process boundary come with a diagram, and so does each task that changes a flow.
@@ -308,6 +322,7 @@ you> fine, approved                                                     design a
 you> TEST-013 passed on the bench, video: https://example.com/recording manual test result
 you> approved; the field radio test is still pending, I accept that     final approval with accepted risk
 you> I fixed the SITL image, retry                                      releases an escalation
+you> the weaker assertion in TEST-012 is fine                           accepts a test change
 ```
 
 A `UserPromptSubmit` hook captures what you type. The agent records your decision with
@@ -638,6 +653,7 @@ scenarios end to end against temporary git repositories:
 - code changes invalidate final approval, while docs-only commits don't;
 - final approval waits for a review of the written code, and for a decision on each finding of that review and of the tester;
 - the size of the change is counted from the diff, per task from its commits, and a missing task commit falls back to its paths;
+- a script test must fail before the change, and a test file edited after it passed is listed at final approval until you accept it;
 - repeated failures escalate, and the agent can't approve or release an escalation;
 - resume detects unrecorded commits, and tampering is detected;
 - independent tasks run in real worktrees, while conflicting ones are serialized;

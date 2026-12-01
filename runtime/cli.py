@@ -314,13 +314,14 @@ def _status_data(f: Feature) -> Dict[str, Any]:
     from runtime import groups, redpill
     from runtime.approvals.gates import design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
-    from runtime.verification import evidence, failures
+    from runtime.verification import evidence, failures, fidelity
 
     st = f.state()
     fp = fingerprint(f.ws.root)
     req = f.requirements()
     tasks = f.task_graph().get("tasks", [])
-    summ = evidence.summarize(f.test_plan(), f.test_results(), fp, lenient=st.get("mode") in ("L0", "L1"))
+    summ = evidence.summarize(f.test_plan(), f.test_results(), fp, lenient=st.get("mode") in ("L0", "L1"),
+                              mode=st.get("mode"))
     return {
         "feature_id": f.id,
         "title": st["title"],
@@ -342,6 +343,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "tests": {"required": len(summ["rows"]), "by_status": summ["counts"]},
         "worktrees": {k: v.get("status") for k, v in (st.get("parallel") or {}).get("worktrees", {}).items()},
         "unresolved_failures": [x["id"] for x in failures.unresolved(f)],
+        "test_changes": [x["test"]["id"] for x in fidelity.pending(f)] if st.get("kind") != "group" else [],
         "human_flags": [{"item": x["item"], "note": x.get("note", "")} for x in redpill.open_flags(f)],
         "block_reason": st.get("block_reason"),
         "git": fp,
@@ -391,6 +393,9 @@ def _format_status(d: Dict[str, Any]) -> str:
                      + (f"  ({len(active_wt)} active)" if active_wt else ""))
     if d.get("human_flags"):
         lines.append("human review flags: " + "; ".join(f"{x['item']}" + (f" ({x['note']})" if x["note"] else "") for x in d["human_flags"]))
+    if d.get("test_changes"):
+        lines.append("tests changed after they were locked: " + ", ".join(d["test_changes"])
+                     + " (`hr test-change`; final approval waits for the human's decision on each)")
     if d["block_reason"]:
         lines.append(f"blocked because: {d['block_reason']}")
     lines.append(f"next human decision: {d['next_human_decision'] or 'none'}")
@@ -550,7 +555,7 @@ def cmd_task(ws: Workspace, args) -> int:
         tests = evidence.required_tests(f.test_plan(), task_id=task["id"], graph=graph)
         if not tests:
             raise GateError(f"{task['id']}: no required tests are linked to this task")
-        summ = evidence.summarize(f.test_plan(), f.test_results(), fp, lenient=lenient, tests=tests)
+        summ = evidence.summarize(f.test_plan(), f.test_results(), fp, lenient=lenient, tests=tests, mode=st.get("mode"))
         bad = [f"{r['test']['id']}={r['status']}" for r in summ["rows"] if not evidence.is_pass(r["status"], lenient)]
         if bad:
             raise GateError(f"{task['id']}: tests not passing on the current code: {', '.join(bad)}")
@@ -575,6 +580,25 @@ def _next_test_id(plan: Dict[str, Any]) -> str:
     nums = [int(t["id"].split("-")[1]) for t in plan.get("tests", [])
             if t.get("id", "").startswith("TEST-") and t["id"].split("-")[1].isdigit()]
     return f"TEST-{(max(nums) + 1 if nums else 1):03d}"
+
+
+def _print_base(r: Dict[str, Any]) -> int:
+    from runtime.verification import fidelity
+
+    if r["status"] == "base_unavailable":
+        print(f"[BASE] {r['test_id']}  not run before the change: {r['note']}")
+        return 1
+    where = f"commit {r['base_sha'][:10]}, test files from the current tree"
+    if r["status"] == "passed":
+        print(f"[BASE-PASS] {r['test_id']}  passes before the change ({where})  log={r['log_ref']}")
+        print("        This test is not accepted as evidence. The human decides in chat: it is a regression test "
+              "(re-type it in test-plan.json, a plan change), or it does not test the change (fix the test).")
+        print(f"        Record the decision with `hr base-pass {r['test_id']} regression|fix-test --quote "
+              "\"<their words>\"`.")
+        return 1
+    print(f"[BASE] {r['test_id']}  failed before the change: {fidelity.how_failed(r)} (exit={r['exit_code']}, "
+          f"{where})  log={r['log_ref']}")
+    return 0
 
 
 def cmd_verify(ws: Workspace, args) -> int:
@@ -624,15 +648,19 @@ def cmd_verify(ws: Workspace, args) -> int:
                 jobs.append({"test": t, "cwd": root_t, "worktree_task": wt})
         if not jobs:
             raise HRError("no tests to run")
-        runs = runner.run_jobs(f, jobs, timeout, args.env, retries, parallel)
+        runs = runner.run_jobs(f, jobs, timeout, args.env, retries, parallel, args.rerun_base)
     else:
         if not tests:
             raise HRError("no tests to run")
         root_t = code_root(f, st, args.task)
         runs = runner.run_tests(f, tests, timeout, args.env, retries, cwd=root_t,
-                                worktree_task=args.task if root_t != ws.root else None, max_parallel=parallel)
+                                worktree_task=args.task if root_t != ws.root else None, max_parallel=parallel,
+                                rerun_base=args.rerun_base)
     failed = 0
     for r in runs:
+        if r.get("phase") == "base":
+            failed += _print_base(r)
+            continue
         mark = {"passed": "PASS", "failed": "FAIL", "manual_required": "HUMAN",
                 "agent_required": "AGENT"}.get(r["status"], r["status"])
         line = f"[{mark}] {r['test_id']}" + (f" (worktree {r['worktree_task']})" if r.get("worktree_task") else "")
@@ -640,6 +668,9 @@ def cmd_verify(ws: Workspace, args) -> int:
             line += f" [parallel x{r['concurrency']}]"
         if r.get("exit_code") is not None:
             line += f"  exit={r['exit_code']} {r.get('duration_s')}s  log={r.get('log_ref')}"
+        if r.get("accepted") is False:
+            line = line.replace("[PASS]", "[PASS, NOT ACCEPTED]", 1)
+            failed += 1
         if r.get("note"):
             line += f"\n        {r['note']}"
         if r.get("failure"):
@@ -652,6 +683,51 @@ def cmd_verify(ws: Workspace, args) -> int:
             for tl in (r.get("output_tail") or "").strip().splitlines()[-15:]:
                 print(f"        | {tl}")
     return 1 if failed else 0
+
+
+def cmd_test_change(ws: Workspace, args) -> int:
+    from runtime import human
+    from runtime.verification import fidelity
+
+    f = _feature(ws, args)
+    if args.action == "accept":
+        if not args.ids:
+            raise HRError("name the tests: `hr test-change accept TEST-001 --quote \"<their words>\"`")
+        who = human.resolve(ws, args.by, args.quote, _gate_since(f, args))
+        for item in fidelity.accept(f, args.ids, who["by"], human.proof_fields(who)):
+            files = ", ".join(c["path"] for c in item["changes"])
+            print(f"{item['test']['id']}: change to {files} accepted by {who['by']} via {who['via']}; "
+                  "the test is locked at the new content")
+        return 0
+    items = fidelity.pending(f)
+    if args.json:
+        _print_json([{"test": i["test"]["id"], "changes": i["changes"]} for i in items])
+        return 0
+    if not items:
+        print("no locked test file has changed")
+    for i in items:
+        print(f"{i['test']['id']}: " + ", ".join(f"{c['path']} ({c['kind']})" for c in i["changes"]))
+    if items:
+        print("The human accepts each change in chat (`hr test-change accept <id> --quote \"<their words>\"`), "
+              "or the file goes back to its locked content. The diff is in verification.md (`hr render`).")
+    return 0
+
+
+def cmd_base_pass(ws: Workspace, args) -> int:
+    from runtime import human
+    from runtime.verification import fidelity
+
+    f = _feature(ws, args)
+    who = human.resolve(ws, args.by, args.quote, _gate_since(f, args))
+    fidelity.decide_base_pass(f, args.test_id, args.decision, who["by"], human.proof_fields(who))
+    print(f"{args.test_id.upper()}: recorded by {who['by']} via {who['via']}")
+    if args.decision == "regression":
+        print("  Re-type the test as `regression` in test-plan.json. That is a plan change: the design approval is "
+              "invalidated and asked for again.")
+    else:
+        print("  Fix the test so it fails without the change, commit, and run `hr verify` again. It runs before the "
+              "change again because its files changed.")
+    return 0
 
 
 def cmd_record_manual(ws: Workspace, args) -> int:
@@ -682,7 +758,8 @@ def _machine_tests_pending(f: Feature) -> List[str]:
     st = f.state()
     lenient = st.get("mode") in ("L0", "L1")
     tests = [t for t in evidence.required_tests(f.test_plan()) if evidence.runner_of(t) != "human"]
-    summ = evidence.summarize(f.test_plan(), f.test_results(), fingerprint(f.ws.root), lenient=lenient, tests=tests)
+    summ = evidence.summarize(f.test_plan(), f.test_results(), fingerprint(f.ws.root), lenient=lenient, tests=tests,
+                              mode=st.get("mode"))
     return [f"{r['test']['id']}={r['status']}" for r in summ["rows"] if not evidence.is_pass(r["status"], lenient)]
 
 
@@ -1614,6 +1691,19 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--type", default="regression")
     sp.add_argument("--env", default="local")
     sp.add_argument("--timeout", type=int)
+    sp.add_argument("--rerun-base", action="store_true", help="run fail-first tests before the change again, "
+                    "even when a run with the same test files is recorded")
+    sp = add("test-change", cmd_test_change, "[accept is a human decision: --by, or --quote from chat] test files that changed after their test was locked")
+    sp.add_argument("action", nargs="?", choices=("list", "accept"), default="list")
+    sp.add_argument("ids", nargs="*", metavar="TEST-ID")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp.add_argument("--json", action="store_true")
+    sp = add("base-pass", cmd_base_pass, "[human decision: --by, or --quote from chat] a fail-first test passed before the change: it is a regression test, or the test must be fixed")
+    sp.add_argument("test_id")
+    sp.add_argument("decision", choices=("regression", "fix-test"))
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     sp = add("record-manual", cmd_record_manual, "[human decision: --by, or --quote from chat] record a manual test result")
     sp.add_argument("test_id")
     sp.add_argument("result", choices=("passed", "failed"))
