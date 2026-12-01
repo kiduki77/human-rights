@@ -141,6 +141,15 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
         reasons.append(f"owner {label} `{hit['pattern']}` ({top}) raised {mode} -> {top}: {shown}")
         raised_from, mode = mode, top
 
+    if (config.get("autonomy") or {}).get("effective", "plan-reviewed") != "plan-reviewed":
+        # A profile that hands the plan or the final look to the agent never does so for a path the owner marked
+        # L2 or L3 in the floor or the policy: that rule exists so a human reads the change.
+        for hit in floor_hits:
+            if hit["level"] in ("L2", "L3"):
+                label = "boundary trigger" if hit.get("source") == "trigger" else "floor"
+                for gate in ("design", "final"):
+                    gates.append({"gate": gate, "reason": f"owner {label} `{hit['pattern']}`", "sticky": True})
+
     rc = config.get("routing", {})
     if mode in (rc.get("design_gate_modes") or []):
         gates.append({"gate": "design", "reason": f"{mode} policy", "sticky": False})

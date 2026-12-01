@@ -5,6 +5,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 
 | Key | Default | Meaning |
 |---|---|---|
+| `autonomy.profile` | `plan-reviewed` | How much the human reviews: `plan-reviewed`, `risk-autonomous` or `intent-driven`. A named preset over the `routing.*` and `oracle.*` keys below, not a separate mechanism (see [Autonomy profiles](#autonomy-profiles)). A hand edit can only make it stricter: a more permissive value is ignored until the owner decides it with `hr autonomy set --quote` |
 | `routing.design_gate_modes` | `[L2, L3]` | Modes that always require design approval, on top of the gates the router forces |
 | `routing.intent_only_modes` | `[]` | Modes whose design approval covers intent only: `requirements.json` and `test-plan.json`. Editing `design.md` or the plan fields of `task-graph.json` then keeps the approval. A safety or approval flag keeps both parts required. Empty: L2 and L3 require both (see [approvals](approvals.md#design-approval-intent-and-plan)) |
 | `routing.final_gate_modes` | `[L3]` | Modes that always require final approval |
@@ -63,6 +64,38 @@ A `config.yaml` written before `code_reviewer` existed has no value for it and g
 
 The main conversation (the planner and coordinator) always runs on the session's own model; pick it with
 `/model`. `hr agents` shows what each sub-agent will run with.
+
+## Autonomy profiles
+
+`autonomy.profile` names a preset over settings that already exist. The profile in force is written into the
+loaded config, so the router, the design gate and the oracle read it without knowing profiles exist. `hr autonomy`
+shows the profile in force and what each one gives up.
+
+| Profile | What it sets | What the human gives up |
+|---|---|---|
+| `plan-reviewed` (default) | nothing: the `routing.*` keys apply as written, as before | nothing |
+| `risk-autonomous` | `routing.intent_only_modes` gains `L2` and `L3` (intent approval only, the agent changes `design.md` and the plan fields of `task-graph.json` on its own); `routing.final_gate_modes` gains `L2` and `L3` | reading the plan. Still decides at final acceptance (L2, L3), on findings, and when a `policy.yaml` limit is crossed |
+| `intent-driven` | as `risk-autonomous`, but `routing.final_gate_modes` is `[]`, `oracle.enabled` is `true` and `oracle.modes` holds `L2` and `L3` | the final look at each change. Still called for a safety flag, a floor or policy path, a crossed limit, a finding, or a risk to accept |
+
+- **Always on, in every profile.** `physical_safety` and `vehicle_command` and the approval flags keep both gates
+  and both design parts. A path the owner marked `L2` or `L3` in `floor.yaml`, or in `policy.yaml` `paths` or
+  `triggers`, adds a design and a final gate for that feature in `risk-autonomous` and `intent-driven`, because
+  without it that rule would no longer put a human in front of the change. `policy.yaml` limits and `deny_paths`
+  are checked as before.
+- **Needs a boundary.** The two permissive profiles act on their own only inside `policy.yaml` `limits`. They are in
+  force only while the owner's sealed `policy.yaml` sets at least one limit. Without it the strictest profile applies
+  and `hr autonomy` and `hr classify` say why.
+- **Only the owner loosens it.** `hr autonomy set risk-autonomous|intent-driven` is a quoted human decision, like
+  `hr redpill off`. It writes `config.yaml`, the record `autonomy.seal` (who, when, how, the quote) and a line in
+  `autonomy-log.jsonl`, and emits `autonomy_changed` on the active feature. A hook denies the agent's writes to the
+  seal and the log. The profile in force is never more permissive than the seal: editing `autonomy.profile` in
+  `config.yaml`, or deleting the seal, gives the strictest profile (no record means `plan-reviewed`). Moving to a
+  stricter profile needs no quote and is recorded the same way.
+- **A feature in flight.** The final gate is set when a feature is classified, so a feature classified earlier keeps
+  its gates until `hr classify` runs again. The intent-only setting is read when the approval is checked, so it
+  applies at once.
+- **Overlap with the keys.** While a permissive profile is in force it owns the keys it names above. To set
+  `routing.final_gate_modes` by hand, use `plan-reviewed`.
 
 ## Size of the change (`size`)
 

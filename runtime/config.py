@@ -27,6 +27,9 @@ def _flow(items: List[str]) -> str:
 DEFAULT_CONFIG_TEXT = """\
 version: 1
 
+autonomy:
+  profile: plan-reviewed
+
 routing:
   design_gate_modes: [L2, L3]
   final_gate_modes: [L3]
@@ -285,6 +288,8 @@ def set_section(path: Path, section: str, values: Dict[str, Any]) -> None:
             body.append(line)
         else:
             body[idx] = line
+    while body and not body[-1].strip():
+        body.pop()
     lines[start + 1:end] = body + ([""] if end < len(lines) else [])
     write_text_atomic(path, "\n".join(lines).rstrip("\n") + "\n")
 
