@@ -255,7 +255,7 @@ conversation is always the single writer of workflow state.
 - `hr-redpill-author`: when red pill mode is on, writes drill candidates for the feature before each
   approval request (`hr redpill brief --gate <gate> --json`). It submits them to the runtime itself. You
   receive a count and nothing else, and you never look at its work.
-- `hr-tester`: runs one agent test (browser end-to-end, UI behaviour, exploratory probing) against the
+- `hr-tester`: runs one agent test (browser end-to-end, UI behaviour, a backend called from outside, a desktop app, exploratory probing) against the
   approved steps and pass criteria, with evidence per step. It never edits code. The conversation that
   wrote the code never grades its own agent tests.
 

@@ -59,7 +59,7 @@ Machines first. A human tests only what a machine cannot.
 | `runner` | When | How the result is recorded |
 |---|---|---|
 | `command` | anything a script can decide: unit, contract, integration, a Playwright spec | `hr verify` runs `command`; exit code and log are the evidence |
-| `agent` | behaviour that needs driving the real product: browser end-to-end, UI states, exploratory probing | `hr-tester` performs `steps` and saves evidence per step; `hr record-agent` checks the report |
+| `agent` | behaviour that needs driving the real product: browser end-to-end, UI states, a running backend, a desktop app, exploratory probing | `hr-tester` performs `steps` and saves evidence per step; `hr record-agent` checks the report |
 | `human` | judgement or hardware a machine cannot supply: real devices, subjective quality, safety sign-off | the human reports in chat; `hr record-manual --quote`. Only after every `command` and `agent` test passes |
 
 - A UI or user-flow change needs a browser-level test (`agent`, or a `command` running a browser script).
@@ -67,6 +67,18 @@ Machines first. A human tests only what a machine cannot.
 - `runner: human` requires `human_reason`: why neither a script nor an agent can do it. "It is an E2E
   test" is not a reason. Split a mixed test: the automatable steps become an `agent` test, and only the
   remainder stays `human`.
+- An agent test of a **backend** calls the running service from outside and checks the state that results,
+  not only the response. Write each `expect` as a state: the record exists in the database, a failed
+  request leaves nothing behind (the count is unchanged), a repeated request does not create a second
+  record. The evidence of a step is the captured response and the query output. Name the query in `do`,
+  and the database or the way to reach it in `environment`.
+- An agent test of a **desktop app** drives the running app through the accessibility tree where one is
+  available, and takes a screenshot where the result is visual (a map, a video, a layout). Write `expect`
+  as what the tree shows (a control's name, value, enabled state) or what the screenshot must contain.
+  Windows UI Automation, macOS Accessibility and AT-SPI on Linux are the platform APIs. No desktop tool is
+  required: a tool has to be tried on the target OS before a plan relies on it. Name in `environment`
+  the tool the plan uses and the OS it was tried on. If none was tried, either try one first or plan a
+  `human` test, with that as the `human_reason`.
 - Prefer turning an agent test into a script once it has run: a Playwright spec is cheaper to re-run and
   harder to fool than a description. Change the plan (and get re-approval) to do so.
 
