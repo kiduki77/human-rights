@@ -33,6 +33,7 @@ ROOT = TESTS.parent
 MAP = TESTS / ".affected-map.json"
 TMP = TESTS / ".affected-tmp"
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? ")
+PY_ARG = re.compile(r'"([^"]+\.py)"|(?<!\S)([^\s"]+\.py)(?!\S)')
 
 
 def _rel(path: str) -> str:
@@ -64,8 +65,10 @@ def record(module: str, out: Path) -> int:
             if not path.endswith((".py", ".pyc")):
                 opened.add(path)
         elif event == "subprocess.Popen" and len(args) > 1:
-            argv = args[1] if isinstance(args[1], (list, tuple)) else [args[1]]
-            opened.update(a for a in map(str, argv) if a.endswith(".py"))
+            # On Windows the arguments arrive as one command line.
+            argv = map(str, args[1]) if isinstance(args[1], (list, tuple)) else (
+                m.group(1) or m.group(2) for m in PY_ARG.finditer(str(args[1])))
+            opened.update(a for a in argv if a.endswith(".py"))
 
     sys.path.insert(0, str(TESTS))
     sys.addaudithook(on_audit)
@@ -162,7 +165,8 @@ def changed_lines(head: str) -> Dict[str, Optional[Set[int]]]:
                 if lines is not None:
                     lines.update(range(start, start + count) if count else (start, start + 1))
     for f in _git("ls-files", "--others", "--exclude-standard").splitlines():
-        out.setdefault(f, None)
+        if not f.startswith("."):  # local tool folders such as .claude/
+            out.setdefault(f, None)
     return out
 
 
