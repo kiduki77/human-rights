@@ -23,6 +23,8 @@ Read the human's latest message and map it:
 | asks for changes to the plan or the result | apply them: `hr reject <gate> --reason "<summary>" --quote "<words>"`, then re-plan or rework |
 | reports a manual test ("TEST-013 해봤는데 통과, 영상 링크 …") | `hr record-manual TEST-013 passed --quote "<words>" [--evidence <url>]` |
 | releases a block ("이미지 고쳤어, 다시 해봐") | `hr unblock --quote "<words>" --note "<their decision>"` |
+| says this cannot wait for the review before the change ("로그인이 죽었어, 지금 고치고 나중에 검토할게") | `hr hotfix start --quote "<words>"` ([Hotfix](#hotfix-review-after-the-change)) |
+| reviews a hotfix after the change ("설계 읽었어, 승인") | `hr hotfix review design\|final --quote "<words>"` |
 | gives up on a drill ("정답 보여줘") | `hr redpill reveal --quote "<words>"` |
 | turns drills on ("레드필 켜줘, 5번에 한 번") | `hr redpill on --one-in 5 --quote "<words>"` |
 | turns drills off ("레드필 꺼줘, 오늘 배포해야 해") | `hr redpill off --reason "<their reason, in their words>" --quote "<words>"` |
@@ -190,6 +192,54 @@ them. The change waits for the final approval, where the human sees the diff of 
 Final approval is bound to the code tree fingerprint. If the code changes after approval, the runtime
 invalidates the approval and moves the feature back to `integrating`. Re-run every required test, then
 get re-approval.
+
+## Hotfix: review after the change
+
+An urgent fix that touches a flagged area goes through the full design gate, and a red pill drill can fire on it.
+Skipping the gate is the wrong answer: a hurried change is when an unread approval does the most damage. A hotfix
+defers the review, it does not skip it.
+
+**Start.** Only the human can start one, in their own words: `hr hotfix start --quote "<their reason>"`. The quote
+is the reason, and it is stored with the declaration. It works for a feature that is classified at a grade with an
+approval gate (L2, L3, or a grade the floor raised) and has not yet been sent to the human (`triaging` to
+`planning`). It is refused once the design is at the gate, so a drill that is already planted cannot be dodged this
+way. It cannot be undone.
+
+**What is deferred.** Only the approval gates: the design approval and the final approval. Everything else stays
+before the change, as for any feature at that grade:
+
+- the plan is checked (`hr plan-check`), no blocking question is open, and `design.md` is written, because the
+  later review reads it;
+- the floor check, the tests (each required test passes on the committed code), the second impact search, the
+  review of the written code and its findings all stay, and the manual safety tests are still recorded;
+- the documents are rendered and checked for filler wording when the feature enters `executing` and
+  `ready_to_merge`, so the later review has the same material as a normal one.
+
+**The path.** `planning -> executing` needs no design approval. `integrating -> ready_to_merge` needs no final
+approval. `awaiting_design_approval` and `awaiting_final_approval` are not entered. At `ready_to_merge` the change
+can be merged. The feature does not complete: it stays open as an unreviewed hotfix, and `hr transition completed`
+is refused until the review is done. `hr status` and `overview.md` show it, and `hr metrics` counts it.
+
+**The review.** The deadline is `hotfix.review_within_hours` (default 24), counted from the moment the change is
+ready to merge. Show the human the rendered documents, as for a normal gate. The human decides in chat:
+`hr hotfix review design --quote "<words>"`, then `hr hotfix review final --quote "<words>" [--risks ...]`. These
+are the same approvals as at the normal gates, recorded with `deferred: true`. The design approval is bound to the
+plan files and the final approval to the code tree, and the final one still needs every test passing on the current
+code and every finding decided. The message that declared the hotfix cannot also approve it, and the final review
+is possible only once the change is ready to merge. When every required gate is approved the hotfix is closed and
+the feature completes as usual. If the human finds a problem, no approval is recorded: fix it as rework in the same
+feature. The deadline keeps running.
+
+**Drills do not run on a deferred review.** The owner decided this: a drill that blocks a late-night hotfix is what
+pushes people to turn drills off for good. The runtime enforces it: no drill is planted for a hotfix, and the
+approvals are recorded as made without a drill (`approvals_drills_off`). Nothing else changes: the setting, the log
+and every other feature stay as they are. The command needs the human's quoted words like any human decision, so
+the agent cannot use it to avoid a drill, and `hr metrics` counts the hotfixes and the reviews made without one.
+
+**When the review is late.** Until it is reviewed the feature is an unreviewed hotfix, shown in `hr status` for this
+feature and in the status of every other one. After the deadline the runtime refuses to start a new feature (`hr new`,
+`hr start`) until the overdue hotfix is reviewed, and `hr status` marks it `OVERDUE`. A hotfix that is cancelled or
+failed is no longer open, and `hr metrics` counts it as dropped.
 
 ## Checking for invalidation
 

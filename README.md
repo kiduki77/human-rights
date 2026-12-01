@@ -158,6 +158,7 @@ commits, test evidence, and failure escalation.
 /hrs:approve                              approve the gate the feature is waiting on
 /hrs:verify FEAT-001                      run the approved test plan
 /hrs:redpill on 5 hard                    review drills: frequency and difficulty (off / status)
+/hrs:hotfix login is down                 ship now, review within a deadline (design and final approval deferred)
 /hrs:metrics                              lead time, rework, drill catch rate
 /hrs:list                                 every group and feature, as a tree
 /hrs:abort FEAT-001                       stop; records and branch are kept
@@ -313,7 +314,7 @@ plan you approve. Changing any of it later invalidates the approval.
 
 ### Human decisions, in chat
 
-Approvals, review comments, manual test results, releasing escalations, red pill controls, and changes to the path floor belong to you.
+Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, and changes to the path floor belong to you.
 You make them by saying so in chat:
 
 ```text
@@ -330,6 +331,29 @@ A `UserPromptSubmit` hook captures what you type. The agent records your decisio
 sent after the gate opened. The agent can't approve on its own: without a quote from you, a plugin hook
 denies those commands. If you prefer, you can still run them yourself in your own terminal
 (`.human-rights/hr approve design --by alice`). Without a quote the runtime accepts a decision only at a terminal.
+
+### Hotfix: review after the change
+
+An urgent fix that touches a flagged area goes through the full design gate, and a drill can fire on it. Late at
+night that is when you are most likely to turn drills off or approve without reading. Skipping the gate is the wrong
+answer, so a hotfix defers it:
+
+```text
+you> login is down, customers are locked out. Ship the fix now, I'll review it tomorrow     /hrs:hotfix: the reason is yours
+you> I read the design and the plan, approved                                                review design, after the change
+you> I read the results and the diff, approved                                               review final
+```
+
+- Only the approval gates are deferred. The plan check, the floor check, the tests, the code review and the
+  documents (`design.md`, the results tables) all still come before the change, so the later review reads the same
+  material.
+- The feature does not complete until you review. It stays open as an unreviewed hotfix, shown by `hr status` and
+  `hr metrics`.
+- You have `hotfix.review_within_hours` (24 by default) from the moment the change is ready to merge. After that
+  the runtime refuses to start a new feature until you have reviewed it, and `hr status` says `OVERDUE`.
+- Red pill drills do not run on a deferred review, so a drill never stands between you and a late-night fix. The
+  hotfix needs your own words as the reason, like any decision, so the agent cannot use it to avoid a drill.
+  `hr metrics` counts hotfixes and the reviews made without a drill.
 
 ### Review in the browser
 

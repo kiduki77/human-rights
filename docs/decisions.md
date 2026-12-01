@@ -473,3 +473,47 @@ command ran was bound to nothing, so an assertion could be weakened after it pas
   cell, taken from a real row in the same state, so it is not the one row without it.
 - **Left out:** running the base run in a clean checkout with the dependencies installed, a base run for agent
   and human tests, and a guess at which helper files a test depends on.
+
+## A hotfix defers review instead of skipping it (issue 28)
+
+The premise: an urgent fix is when an unread approval does the most damage, and when a human is most likely to turn
+drills off. Skipping the gate is the wrong fix, so the review moves to after the change, with a deadline. The owner
+answered the three open questions of the issue.
+
+- **Only the approval gates are deferred.** The design approval and the final approval. The owner chose this
+  over deferring more. The plan check, the open questions, the floor check, the tests at the grade's strictness,
+  the second impact search, the review of the written code and its findings all stay before the change. `design.md`
+  is still required before `executing`, and the documents are still rendered and checked for filler wording when the
+  feature enters `executing` and `ready_to_merge`, so the later review reads the same material.
+- **Red pill drills do not run on a deferred review.** The owner chose to turn drills off for it: a drill that
+  blocks a late-night hotfix is what pushes people to turn drills off everywhere. It is enforced in code. A hotfix
+  never enters `awaiting_design_approval` or `awaiting_final_approval`, where drills are planted, and
+  `on_enter_state` plants nothing for an open hotfix as well. The deferred approvals are recorded as made without a
+  drill, and `hr metrics` counts them.
+- **The exemption is not a general way around drills.** `hr hotfix start` is a human decision like the others the
+  guard hook protects: it needs `--quote`, and the quote is the reason, in the human's own words (at least 10
+  characters). It is refused once the design is at the gate, so a drill that is already planted cannot be dodged. It
+  needs a feature classified at a grade with a gate to defer, and it cannot be undone. The message that declared the
+  hotfix cannot also approve it. Every hotfix and every review without a drill is in `hr metrics`, so a team that
+  uses it as a habit sees the number.
+- **The path is the normal one without the two waits.** `planning -> executing` skips the design approval check and
+  `integrating -> ready_to_merge` skips the final approval check. Nothing else in the guards changes. The feature
+  does not reach `completed` until the review is done, so it stays at `ready_to_merge`, where it can be merged, as an
+  unreviewed hotfix.
+- **The review reuses the approvals.** `hr hotfix review design|final` calls the same functions as `hr approve`
+  with the state check and the drill check off. The records carry `deferred: true`. The design approval is bound to
+  the plan files and the final approval to the code tree, and the final one still needs every test passing on the
+  current code, the locked test files accepted and every finding decided. A review is possible while the change is
+  being made for the design, and only at `ready_to_merge` for the final. A change after the review invalidates an
+  approval as usual.
+- **The deadline starts when the change is ready to merge,** not when the hotfix is declared. Work in progress is
+  not unreviewed code. It is `hotfix.review_within_hours`, 24 by default, copied into the record at the
+  declaration, so a later config change does not move the deadline. It is set once: rework does not restart it.
+- **When it passes,** `hr new` and `hr start` refuse until the overdue hotfix is reviewed, and `hr status` marks it
+  `OVERDUE` in the feature and in every other feature's status. Features already running are not stopped. The runtime
+  cannot stop a merge, so this is the pressure it has.
+- **A hotfix that is cancelled or failed is no longer open.** The runtime does not know whether its code was merged.
+  `hr metrics` counts it as dropped. Left out: a hotfix that is abandoned after its change was merged.
+- **Left out:** a way to withdraw a hotfix and take the normal path, a limit on the number of hotfixes, and a record
+  of what was reviewed beyond the approvals themselves. A problem found in the review is fixed as rework in the same
+  feature.
