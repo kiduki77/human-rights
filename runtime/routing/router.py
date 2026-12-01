@@ -137,7 +137,8 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
     if top and MODES.index(top) > MODES.index(mode):
         hit = next(h for h in floor_hits if h["level"] == top)
         shown = ", ".join(hit["paths"][:5]) + (", ..." if len(hit["paths"]) > 5 else "")
-        reasons.append(f"owner floor `{hit['pattern']}` ({top}) raised {mode} -> {top}: {shown}")
+        label = "boundary trigger" if hit.get("source") == "trigger" else "floor"
+        reasons.append(f"owner {label} `{hit['pattern']}` ({top}) raised {mode} -> {top}: {shown}")
         raised_from, mode = mode, top
 
     rc = config.get("routing", {})

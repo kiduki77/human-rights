@@ -183,7 +183,7 @@ def cmd_new(ws: Workspace, args) -> int:
 def cmd_classify(ws: Workspace, args) -> int:
     from runtime import history, intent, sample
     from runtime.i18n import lang_of
-    from runtime.routing import floor
+    from runtime.routing import floor, policy
     from runtime.routing.router import apply_route, route
 
     f = _feature(ws, args)
@@ -193,12 +193,12 @@ def cmd_classify(ws: Workspace, args) -> int:
         declared = list((st.get("routing") or {}).get("declared_paths") or [])
     else:
         declared = [x.strip() for x in args.paths.split(",") if x.strip()]
-    tampered = floor.problem(ws, st, history=True)
+    tampered = floor.problem(ws, st, history=True) or policy.problem(ws, st, history=True)
     if tampered:
         raise GateError(tampered)
     intent.refuse_if_changed(ws, st)
     touched = floor.touched(ws, st, declared)
-    hits = floor.hits(floor.load(ws), touched)
+    hits = policy.hits(ws, st, declared)
     past = history.evaluate(ws, touched, exclude=f.id)
     result = route(_read_json_arg(args.axes), flags, ws.config(), hits, past, lang_of(ws))
     old_probe = (st.get("routing") or {}).get("probe")
@@ -207,6 +207,7 @@ def cmd_classify(ws: Workspace, args) -> int:
     probe = _probe(args, old_probe)
     st["routing"]["probe"] = probe
     st["routing"]["floor_seal"] = (floor.read_seal(ws) or {}).get("rules_sha256")
+    st["routing"]["policy_seal"] = (policy.read_seal(ws) or {}).get("rules_sha256")
     st["routing"]["intent_seal"] = intent.seal_sha(ws)
     st["size"] = _size_record(args.size, args.size_reason)
     f.save_state(st)
@@ -586,6 +587,13 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     return 0 if res["ok"] else 3
 
 
+def _boundary_gate(f: Feature, st: Dict[str, Any], status: str) -> None:
+    from runtime.routing import policy
+
+    if status == "verified":
+        policy.enforce(f, st)
+
+
 def cmd_task(ws: Workspace, args) -> int:
     from runtime import scope
     from runtime.verification import evidence
@@ -600,6 +608,7 @@ def cmd_task(ws: Workspace, args) -> int:
     task = next((t for t in graph.get("tasks", []) if t["id"] == args.task_id), None)
     if task is None:
         raise HRError(f"no such task: {args.task_id}")
+    _boundary_gate(f, st, args.status)
     if args.status in ("in_progress", "implemented", "verified") and st["state"] not in ("executing", "verifying_tasks", "integrating"):
         raise GateError(f"implementation/verification status changes are only allowed in executing, verifying_tasks or integrating (current: {st['state']})")
     if args.status == "verified":
@@ -1878,6 +1887,148 @@ def cmd_floor(ws: Workspace, args) -> int:
     return 0
 
 
+def _policy_rows(pol: Dict[str, Any]) -> None:
+    for name in ("paths", "triggers"):
+        for glob, level in sorted((pol.get(name) or {}).items()):
+            print(f"{name}  {level}  {glob}")
+    for glob in pol.get("deny_paths") or []:
+        print(f"deny_paths  {glob}")
+    for key, value in (pol.get("limits") or {}).items():
+        print(f"limits  {key} = {str(value).lower() if isinstance(value, bool) else value}")
+
+
+def _policy_limit(pol: Dict[str, Any], action: str, rest: List[str]) -> Tuple[Dict[str, Any], str]:
+    from runtime.routing import policy
+
+    if len(rest) != (2 if action == "set" else 1):
+        raise HRError(f"hr policy set <key> <value> / hr policy unset <key> (keys: {', '.join(policy.LIMIT_KEYS)})")
+    key = rest[0]
+    if key not in policy.LIMIT_KEYS:
+        raise HRError(f"{key!r} is not a limit (limits: {', '.join(policy.LIMIT_KEYS)})")
+    limits = pol.setdefault("limits", {})
+    change: Dict[str, Any] = {"action": action, "section": "limits", "key": key, "previous": limits.get(key)}
+    if action == "unset":
+        if key not in limits:
+            raise HRError(f"{key} is not set (`hr policy` lists the policy)")
+        limits.pop(key)
+        return change, f"unset {key}"
+    raw = rest[1].strip().lower()
+    if key == "allow_new_dependencies":
+        if raw not in ("true", "false"):
+            raise HRError(f"{key} is true or false")
+        limits[key] = raw == "true"
+    elif raw.isdigit():
+        limits[key] = int(raw)
+    else:
+        raise HRError(f"{key} is a whole number of 0 or more")
+    change["value"] = limits[key]
+    return change, f"set {key} {raw}"
+
+
+def _policy_rule(pol: Dict[str, Any], action: str, rest: List[str]) -> Tuple[Dict[str, Any], str]:
+    from runtime.routing import policy
+    from runtime.routing.router import MODES
+
+    if action not in ("add", "remove") or len(rest) < 2:
+        raise HRError("hr policy add <paths|triggers|deny_paths> <glob> [level] / hr policy remove <section> <glob>")
+    section, pattern = rest[0], policy.check_pattern(rest[1])
+    if section not in ("paths", "triggers", "deny_paths"):
+        raise HRError(f"{section!r}: the section is paths, triggers or deny_paths")
+    change: Dict[str, Any] = {"action": action, "section": section, "pattern": pattern}
+    if section == "deny_paths":
+        globs = set(pol.get("deny_paths") or [])
+        if action == "remove" and pattern not in globs:
+            raise HRError(f"{pattern!r} is not in deny_paths (`hr policy` lists the policy)")
+        globs.add(pattern) if action == "add" else globs.discard(pattern)
+        pol["deny_paths"] = sorted(globs)
+        return change, f"{action} deny_paths {pattern}"
+    rules = pol.setdefault(section, {})
+    change["previous"] = rules.get(pattern)
+    if action == "remove":
+        if pattern not in rules:
+            raise HRError(f"{pattern!r} is not in {section} (`hr policy` lists the policy)")
+        rules.pop(pattern)
+        return change, f"remove {section} {pattern}"
+    level = rest[2] if len(rest) > 2 else None
+    if level not in MODES:
+        raise HRError(f"hr policy add {section} <glob> <level>: the level is one of {', '.join(MODES)}")
+    rules[pattern] = change["level"] = level
+    return change, f"add {section} {pattern} {level}"
+
+
+def _policy_override(ws: Workspace, args, rest: List[str]) -> int:
+    from runtime import human
+    from runtime.routing import policy
+
+    if len(rest) != 1:
+        raise HRError("hr policy override <glob>: the paths this feature may edit although deny_paths forbids them")
+    pattern = policy.check_pattern(rest[0])
+    fid = args.feature or ws.active_feature_id()
+    if not fid:
+        raise HRError("no active feature: an override is for one feature (`-f FEAT-NNN`)")
+    f = ws.resolve(fid)
+    who = human.resolve(ws, args.by, args.quote)
+    st = f.state()
+    st.setdefault("policy_overrides", []).append({"pattern": pattern, "at": now(), "by": who["by"],
+                                                  **human.proof_fields(who)})
+    f.save_state(st)
+    f.emit("policy_override", actor=f"human:{who['by']}", pattern=pattern, **human.proof_fields(who))
+    print(f"policy: {fid} may edit `{pattern}` although deny_paths forbids it (this feature only) "
+          f"| decided by {who['by']} via {who['via']}")
+    return 0
+
+
+def cmd_policy(ws: Workspace, args) -> int:
+    from runtime import human
+    from runtime.routing import policy
+
+    ws.require_init()
+    pol = policy.load(ws)
+    tampered = policy.problem(ws, history=True)
+    action, rest = args.action, list(args.rest or [])
+    if action == "accept":
+        who = human.resolve(ws, args.by, args.quote)
+        policy.seal(ws, pol, who)
+        fid = ws.active_feature_id()
+        if fid:
+            ws.resolve(fid).emit("policy_changed", actor=f"human:{who['by']}", action="accept", policy=pol,
+                                 **human.proof_fields(who))
+        _policy_rows(pol)
+        print(f"policy: accepted as it is now | decided by {who['by']} via {who['via']}")
+        return 0
+    if action == "list":
+        if tampered:
+            print(tampered)
+        if not pol:
+            print("no policy: no limits, forbidden paths or boundary triggers. The owner adds them with "
+                  "`hr policy set|add`.")
+            return 0
+        _policy_rows(pol)
+        fid = args.feature or ws.active_feature_id()
+        if fid and not tampered:
+            found = policy.boundary_problems(ws.resolve(fid), ws.resolve(fid).state())
+            print(f"{fid}: " + ("over the boundary" if found else "inside the boundary"))
+            for line in found:
+                print(f"  {line}")
+        return 0
+    if tampered:
+        raise GateError(tampered)
+    if action == "override":
+        return _policy_override(ws, args, rest)
+    change, label = (_policy_limit if action in ("set", "unset") else _policy_rule)(pol, action, rest)
+    for name in [k for k in ("paths", "triggers", "deny_paths", "limits") if k in pol and not pol[k]]:
+        pol.pop(name)
+    who = human.resolve(ws, args.by, args.quote)
+    policy.save(ws, pol)
+    policy.seal(ws, pol, who)
+    fid = ws.active_feature_id()
+    if fid:
+        ws.resolve(fid).emit("policy_changed", actor=f"human:{who['by']}", **change, **human.proof_fields(who))
+    was = f" (was {change['previous']})" if change.get("previous") is not None else ""
+    print(f"policy: {label}{was} | decided by {who['by']} via {who['via']}")
+    return 0
+
+
 def _print_intent(ws: Workspace, paths: List[str], concepts: List[str], kinds: Optional[List[str]] = None,
                   quiet: bool = False) -> None:
     from runtime import intent
@@ -2353,6 +2504,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("action", nargs="?", choices=("list", "add", "remove", "accept"), default="list")
     sp.add_argument("pattern", nargs="?", help="glob such as src/auth/**")
     sp.add_argument("level", nargs="?", help="L0, L1, L2 or L3 (add only)")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp = add("policy", cmd_policy, "[everything but list is a human decision: --by, or --quote from chat] the change boundary: limits, forbidden paths, boundary triggers",
+             feature=False)
+    sp.add_argument("action", nargs="?", choices=("list", "set", "unset", "add", "remove", "override", "accept"),
+                    default="list")
+    sp.add_argument("rest", nargs="*", help="set <key> <value> | unset <key> | add <section> <glob> [level] | "
+                                            "remove <section> <glob> | override <glob>")
+    sp.add_argument("-f", "--feature", help="override and list: FEAT-NNN (default: active feature)")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     add("merge-check", cmd_merge_check, "can this be merged? (approved code, live GitHub state)")

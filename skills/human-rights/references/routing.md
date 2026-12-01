@@ -111,6 +111,41 @@ you, and no flag skips it.
   which ones raise risk, and, for a module with a long clean run, a suggestion in text that the owner consider
   relaxing its gate policy. That suggestion changes nothing: relaxing is the owner's decision.
 
+## Boundary policy: limits, forbidden paths, triggers
+
+The floor raises the level for paths. `.human-rights/policy.yaml` also limits how much an agent may change, and
+what it may not touch at all. It is optional and sealed like the floor (`policy.seal`):
+
+```yaml
+paths:                       # the floor's rules, same meaning as floor.yaml
+  "src/auth/**": L3
+triggers:                    # boundaries that raise the mode, e.g. migrations or public API files
+  "migrations/**": L2
+deny_paths: ["infra/prod/**"]
+limits:
+  max_files: 20              # changed files, code and tests (lock files are not counted)
+  max_code_lines: 800        # lines added plus removed in code files
+  max_deleted_test_files: 0
+  allow_new_dependencies: false
+```
+
+- **Both files work.** `floor.yaml` stays. When both exist the rules are combined, and for one glob the stricter
+  level wins. To move a rule over the owner runs `hr policy add paths <glob> <level>`, then `hr floor remove <glob>`.
+- **Triggers and paths raise the mode** at `hr classify` and at every transition from `executing`, exactly like
+  the floor. The classify output names a trigger as a "boundary trigger".
+- **Numbers and forbidden paths stop you early.** `hr task <id> verified` is refused with `[policy]` when the
+  change is over a limit (the numbers come from `hr change-size`) or touches a `deny_paths` glob, whether the
+  path is declared with `--paths` or already in the diff. Every transition from `verifying_tasks` on checks
+  again. The message lists the numbers and the paths. Stop and show it to the human: split the work, or the
+  owner changes the boundary.
+- **An override is the human's.** A forbidden path is allowed for one feature only with
+  `hr policy override "<glob>" --quote "<their words>"`. It covers the paths that glob names and does not change
+  the policy.
+- **Only the owner changes the policy**, with `hr policy set|unset|add|remove|accept` (human decisions, `--quote`),
+  the same way as the floor: a hook denies your edits to `policy.yaml` and `policy.seal`, and a file that
+  differs from its record is refused with `[policy]`. Do not restore or edit either file.
+- A limit that is set cannot be checked on a change that cannot be measured (no git history), and is refused.
+
 ## Other places that use the same thing
 
 The probe finds where to edit. That is not the same as what the change affects. "Show the waypoint number

@@ -325,6 +325,40 @@
         "type": "object"
       }
     },
+    "policy_overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "cli",
+              "chat"
+            ]
+          },
+          "quote": {
+            "type": "string"
+          },
+          "prompt_sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern",
+          "at",
+          "by"
+        ]
+      }
+    },
     "hotfix": {
       "type": [
         "object",

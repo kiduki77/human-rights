@@ -226,6 +226,9 @@ def select() -> Dict[str, object]:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):  # test output can hold characters a legacy console code page lacks
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", action="store_true", help="record what each test module uses")
     ap.add_argument("--run", action="store_true", help="run the affected modules")

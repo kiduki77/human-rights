@@ -18,6 +18,7 @@ HUMAN_ONLY_COMMANDS = [
     r"sample\s+answer",
     r"redpill\s+(?:on|off|reveal)",
     r"hotfix\s+(?:start|review)",
+    r"policy\s+(?:set|unset|add|remove|override|accept)",
     r"intent\s+(?:promote|remove|accept)",
 ]
 INTERNAL_FILES = [
@@ -41,6 +42,7 @@ PROTECTED = re.compile(
     r"|\.local[/\\]+prompts\.jsonl|redpill-log\.jsonl)"
 )
 FLOOR = re.compile(r"\.(?:human-rights|workflow)[/\\]+floor\.(?:yaml|seal)")
+POLICY = re.compile(r"\.(?:human-rights|workflow)[/\\]+policy\.(?:yaml|seal)")
 INTENT = re.compile(
     r"\.(?:human-rights|workflow)[/\\]+intent[/\\]+(?:(?:invariants|decisions|preferences|delegation)\.yaml|intent\.seal)"
 )
@@ -63,6 +65,12 @@ FLOOR_MESSAGE = (
     "human-rights: floor.yaml and floor.seal belong to the owner. They hold the paths that always need a minimum "
     "level and the record of the owner's last decision, and the agent cannot change them. The owner changes the "
     "floor in chat through `hr floor add|remove|accept ... --quote \"<their words>\"`."
+)
+POLICY_MESSAGE = (
+    "human-rights: policy.yaml and policy.seal belong to the owner. They hold the change boundary (limits on "
+    "files, lines, deleted tests and new dependencies, forbidden paths, boundary triggers) and the record of the "
+    "owner's last decision, and the agent cannot change them. The owner changes the policy in chat through "
+    "`hr policy set|unset|add|remove|accept ... --quote \"<their words>\"`."
 )
 INTENT_MESSAGE = (
     "human-rights: the files under .human-rights/intent/ and intent.seal belong to the owner. They hold the "
@@ -115,6 +123,8 @@ def main() -> None:
             )
         if FLOOR.search(cmd) and WRITE_HINT.search(cmd):
             deny(FLOOR_MESSAGE)
+        if POLICY.search(cmd) and WRITE_HINT.search(cmd):
+            deny(POLICY_MESSAGE)
         if INTENT.search(cmd) and WRITE_HINT.search(cmd):
             deny(INTENT_MESSAGE)
         sys.exit(0)
@@ -132,6 +142,8 @@ def main() -> None:
             deny(SAMPLE_MESSAGE)
         if FLOOR.search(path.replace("\\", "/")):
             deny(FLOOR_MESSAGE)
+        if POLICY.search(path.replace("\\", "/")):
+            deny(POLICY_MESSAGE)
         if INTENT.search(path.replace("\\", "/")):
             deny(INTENT_MESSAGE)
         if PROTECTED.search(path.replace("\\", "/")):

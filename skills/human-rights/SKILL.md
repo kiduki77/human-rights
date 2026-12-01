@@ -36,6 +36,7 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    `sample answer`,
    `redpill on|off|reveal`,
    `hotfix start|review`,
+   `policy set|unset|add|remove|override|accept`,
    `intent promote|remove|accept`;
    `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
@@ -158,6 +159,10 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    the user a question at `triaging` or `clarifying`, and do not ask again what an entry already settles.
    Honor an invariant, or ask the human before departing from it. You cannot change the store. See
    [intent](references/intent.md).
+   The owner may also set a change boundary (`.human-rights/policy.yaml`): limits on files, code lines, deleted
+   test files and new dependencies, forbidden paths, and boundary triggers. `hr task ... verified` and every later
+   transition are refused with `[policy]` when the change crosses one. Stop and show it to the human; you cannot
+   change that file either. See [routing](references/routing.md#boundary-policy-limits-forbidden-paths-triggers).
    For L2 and L3, **decide the size in the same command**: `--size single|compound --size-reason "..."`.
    Compound means the request holds two or more results that can each be verified and shipped on their
    own. See [splitting](references/splitting.md). A request that is plainly compound (a specification
