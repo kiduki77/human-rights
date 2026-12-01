@@ -107,6 +107,15 @@ TEXT: Dict[str, Dict[str, str]] = {
         "diff_locked": "when locked", "diff_now": "now", "diff_more": "... {n} more diff lines not shown",
         "diff_unavailable": "_the locked content is not available, so there is no diff to show_",
         "diff_binary": "_a binary file changed_",
+        "substitute_note": "(planned: {target}, ran in: {ran})", "substitute_accepted": "gap accepted by {who}",
+        "substitute_waiting": "waiting for your decision", "substitute_counts": "counts as verified at this level",
+        "planned_in": "planned environment", "ran_in": "ran in",
+        "no_substitutes": "_every result came from the environment the plan names_",
+        "substitutes_intro": "These tests passed in another environment than the plan names. Final approval waits for "
+                             "your decision on each: accept it in chat as a disclosed gap, or the test runs again in "
+                             "the planned environment.",
+        "substitutes_intro_counts": "These tests passed in another environment than the plan names. At this level "
+                                    "that counts as verified.",
     },
     "ko": {
         "item": "항목", "value": "값", "state": "상태", "mode": "모드", "unclassified": "미분류",
@@ -197,6 +206,14 @@ TEXT: Dict[str, Dict[str, str]] = {
         "bind_exempt_static": "먼저 실패할 필요 없음: 정적 검사",
         "bind_exempt_reason": "먼저 실패할 필요 없음: {reason}",
         "bind_files": "파일: {files}", "bind_files_none": "파일: 지정 안 됨",
+        "substitute_note": "(계획: {target}, 실행: {ran})", "substitute_accepted": "{who} 가 공백으로 수락함",
+        "substitute_waiting": "당신의 결정을 기다림", "substitute_counts": "이 단계에서는 검증된 것으로 침",
+        "planned_in": "계획된 환경", "ran_in": "실행된 환경",
+        "no_substitutes": "_모든 결과가 계획이 정한 환경에서 나옴_",
+        "substitutes_intro": "아래 테스트는 계획이 정한 것과 다른 환경에서 통과했습니다. 최종 승인은 각각에 대한 결정을 "
+                             "기다립니다. 채팅에서 공백으로 수락하거나, 계획된 환경에서 테스트를 다시 실행합니다.",
+        "substitutes_intro_counts": "아래 테스트는 계획이 정한 것과 다른 환경에서 통과했습니다. 이 단계에서는 검증된 "
+                                    "것으로 칩니다.",
         "no_test_changes": "_고정된 뒤 바뀐 테스트 파일 없음_",
         "test_changes_intro": "아래 테스트는 고정된 뒤 바뀌었고, 최종 승인은 각각에 대한 결정을 기다립니다. diff 는 고정 "
                               "이후의 모든 변경을 보여줍니다. 채팅으로 변경을 수락하거나, 파일을 원래대로 되돌립니다.",
@@ -253,6 +270,8 @@ MARKS = {
         "unbound_passed": "✅ pass (not version-bound)", "unbound_failed": "❌ fail (not version-bound)",
         "no_base": "⚠️ not accepted: no failing run before the change",
         "passed_at_base": "⚠️ not accepted: passes before the change",
+        "passed_in_substitute": "⚠️ pass in a substitute environment",
+        "passed_in_substitute_uncommitted": "⚠️ pass in a substitute environment (uncommitted)",
     },
     "ko": {
         "passed": "✅ 통과", "failed": "❌ 실패", "stale": "⚠️ 코드 변경 후 재실행 안 됨", "not_run": "⏳ 미실행",
@@ -260,6 +279,8 @@ MARKS = {
         "unbound_passed": "✅ 통과 (버전 미고정)", "unbound_failed": "❌ 실패 (버전 미고정)",
         "no_base": "⚠️ 증거로 인정 안 함: 변경 전 실패 기록 없음",
         "passed_at_base": "⚠️ 증거로 인정 안 함: 변경 전에도 통과함",
+        "passed_in_substitute": "⚠️ 대체 환경에서 통과",
+        "passed_in_substitute_uncommitted": "⚠️ 대체 환경에서 통과 (커밋 전)",
     },
 }
 

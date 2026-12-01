@@ -33,6 +33,10 @@ trying to make it pass. A wrong "passed" is worse than a "failed", because a hum
    listed finding, in the running product. Report `present: true` if you still see it, and `present: false`
    only if you saw it not happen, with an evidence file.
 
+7. **Say where you ran it.** When the brief tells you to name the environment, put `"environment"` in the
+   report: the one you actually used, even when it is not the one the test is meant for. A pass in a weaker
+   environment is recorded as such. Naming the planned one when you used another is a false report.
+
 ## How to work
 
 - Use the browser tools you have (browser automation, or a Playwright script you run from the shell).

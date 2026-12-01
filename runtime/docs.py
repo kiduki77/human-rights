@@ -350,7 +350,7 @@ def _duration(lang: str, seconds: Any) -> str:
 
 
 def results_block(feature: Feature) -> str:
-    from runtime.verification import evidence, fidelity
+    from runtime.verification import environments, evidence, fidelity
 
     fp = fingerprint(feature.ws.root)
     lang = lang_of(feature.ws)
@@ -394,6 +394,8 @@ def results_block(feature: Feature) -> str:
             result += " " + t(lang, "by_agent")
         elif r["status"] == "passed" and run.get("status") == "manual_passed":
             result += " " + t(lang, "by_human", who=str(run.get("recorded_by", "")).replace("human:", ""))
+        if r["status"].startswith(environments.SUBSTITUTE):
+            result = environments.cell(lang, r, results)
         cells = [', '.join(x.get('children' if group else 'requirement_ids') or []) or '-',
                  f"{x['id']} {_cell(x.get('title', ''))}", who, criteria, result, ev]
         if bound:
@@ -406,6 +408,12 @@ def test_changes_block(feature: Feature) -> str:
     from runtime.verification import fidelity
 
     return fidelity.changes_block(feature)
+
+
+def substitutes_block(feature: Feature) -> str:
+    from runtime.verification import environments
+
+    return environments.block(feature)
 
 
 def steps_block(feature: Feature) -> str:
@@ -528,9 +536,11 @@ def render(feature: Feature) -> List[str]:
         "overview.md": {"status": status_block, "tasks": tasks_block, "impact": impact_block, "results": results_block,
                         "decisions": decisions_block, "features": features_block, "shared": shared_block,
                         "excluded": excluded_block, "steps": steps_block, "review": review_block,
-                        "size": size_block, "test-changes": test_changes_block},
+                        "size": size_block, "test-changes": test_changes_block,
+                        "substitutes": substitutes_block},
         "verification.md": {"results": results_block, "status": status_block, "steps": steps_block,
-                            "review": review_block, "size": size_block, "test-changes": test_changes_block},
+                            "review": review_block, "size": size_block, "test-changes": test_changes_block,
+                            "substitutes": substitutes_block},
         "design.md": {"tasks": tasks_block, "impact": impact_block},
     }
     for fname, mapping in blocks.items():

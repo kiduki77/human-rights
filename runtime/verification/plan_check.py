@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 TASK_STATUSES = ("planned", "in_progress", "implemented", "verified", "rework_required", "blocked", "cancelled")
 TEST_TYPES = ("unit", "component", "contract", "integration", "e2e", "regression", "security", "safety", "performance",
@@ -51,7 +51,8 @@ def _ancestors(tasks: Dict[str, Dict[str, Any]], tid: str) -> Set[str]:
     return seen
 
 
-def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any], mode: str) -> Dict[str, Any]:
+def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any], mode: str,
+               environments: Optional[List[str]] = None) -> Dict[str, Any]:
     hard: List[str] = []
     warn: List[str] = []
 
@@ -84,6 +85,10 @@ def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any],
     t_hard, t_warn = test_problems(tests, tasks, strict, bind=strict)
     hard += t_hard
     warn += t_warn
+    if environments:
+        from runtime.verification import environments as envs
+
+        hard += envs.plan_problems(tests, environments)
     if strict:
         hard += impact_problems(req, tasks, tests)
 

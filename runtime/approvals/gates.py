@@ -116,13 +116,15 @@ def _force(feature: Feature, st: Dict[str, Any], target: str, reason: str) -> No
 
 def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, note: str,
                    proof: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    from runtime.verification import environments
     from runtime.verification.plan_check import check_plan
 
     if not by:
         raise HRError("--by (approver) is required")
     if st["state"] != "awaiting_design_approval":
         raise GateError(f"design approval is only possible in awaiting_design_approval (current: {st['state']})")
-    pc = check_plan(feature.requirements(), feature.task_graph(), feature.test_plan(), st["mode"])
+    pc = check_plan(feature.requirements(), feature.task_graph(), feature.test_plan(), st["mode"],
+                    environments.of(feature))
     if not pc["ok"]:
         raise GateError("cannot approve while plan hard-fails remain:\n  - " + "\n  - ".join(pc["hard_fail"]))
     arts = design_artifacts(feature)
@@ -169,9 +171,19 @@ def approve_final(feature: Feature, st: Dict[str, Any], by: str, risks: str, not
         raise GateError("no valid design approval")
     summ = evidence.summarize(feature.test_plan(), feature.test_results(), fp, mode=st.get("mode"))
     if not summ["all_passed"]:
-        bad = [f"{r['test']['id']}={r['status']}" for r in summ["rows"] if r["status"] != "passed"]
+        bad = [f"{r['test']['id']}={r['status']}" for r in summ["rows"] if not evidence.is_pass(r["status"], False)]
         raise GateError("not all required tests pass on the current code: " + ", ".join(bad))
-    from runtime.verification import fidelity
+    from runtime.verification import environments, fidelity
+
+    waiting = environments.pending(feature)
+    if waiting:
+        raise GateError(
+            "tests passed in another environment than the plan names: "
+            + "; ".join(f"{r['test']['id']} (planned {r['test'].get('environment')}, ran in "
+                        f"{r['run'].get('environment')})" for r in waiting)
+            + ". The human accepts each one in chat as a disclosed gap (`hr substitute accept <id> --quote "
+              "\"<their words>\"`), or the test runs again in its planned environment (`hr verify --env <name>`). "
+              "`hr render` lists them in the substitutes block")
 
     moved = fidelity.pending(feature)
     if moved:
@@ -195,6 +207,8 @@ def approve_final(feature: Feature, st: Dict[str, Any], by: str, risks: str, not
         "commit_sha": fp["commit_sha"],
         "code_tree": fp["code_tree"],
         "tests": {"passed": len(summ["rows"]), "run_ids": [r["run"]["run_id"] for r in summ["rows"]]},
+        "substitutes": [{"test_id": r["test"]["id"], "run_id": r["run"]["run_id"], "planned": r["test"].get("environment"),
+                         "ran_in": r["run"].get("environment")} for r in environments.rows(feature)],
         "unresolved_failures": [f["id"] for f in failures.unresolved(feature)],
         "unresolved_risks": risks or "",
         "note": note,

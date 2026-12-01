@@ -80,6 +80,14 @@ Machines first. A human tests only what a machine cannot.
 - For a `command` test, say what the exit code proves: which cases the suite contains, not just "exit 0".
 - Take numeric thresholds only from user decisions or design decisions with stated evidence.
 
+### Target environment (`environment`)
+
+If the owner set `verification.environments` in the config, each test names the environment it is meant for,
+one entry of that list, for example `"environment": "hardware"`. Pick the weakest environment in which the pass
+means what the criterion says. A run in another one is shown as a substitute pass, and at L2 and L3 the human
+accepts each before final approval ([integration](integration.md#environments)). Plan-check refuses a test
+without `environment`, or with a name not on the list. Without a list the field is a free-text note.
+
 ### Fail first and test files (`fail_first`, `test_files`)
 
 A pass shows nothing when the test would have passed anyway, and nothing holds the test code still after
