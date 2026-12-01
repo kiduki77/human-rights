@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from runtime.common import GateError, HRError, current_branch, dirty_paths, fingerprint, git, head_sha, now
 from runtime.state.store import Feature
+from runtime.verification import worktree_env
 
 
 def _par(st: Dict[str, Any]) -> Dict[str, Any]:
@@ -85,12 +86,20 @@ def create(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]
         proc = _git_raw(root, "worktree", "add", "-b", branch, str(path), base)
     if proc.returncode != 0:
         raise HRError("git worktree add failed: " + proc.stderr.decode(errors="replace").strip())
+    cfg = feature.ws.config()
+    prep = worktree_env.prepare(root, path, cfg.get("worktree"),
+                                int(cfg.get("verification", {}).get("default_timeout_seconds", 900)), hide=True)
     rec = {"task_id": task_id, "path": str(path), "branch": branch, "base_sha": base,
            "integration_branch": branch_now, "status": "active", "created_at": now()}
+    if worktree_env.record(prep):
+        rec["env"] = worktree_env.record(prep)
     par["worktrees"][task_id] = rec
     prev = task.get("status", "planned")
     _set_task_status(feature, task_id, "in_progress")
     feature.emit("worktree_created", task_id=task_id, branch=branch, base_sha=base, path=str(path))
+    if not prep["ok"]:
+        feature.emit("worktree_setup_failed", task_id=task_id, command=prep["setup"]["command"],
+                     exit_code=prep["setup"]["exit_code"])
     feature.emit("task_status", task_id=task_id, **{"from": prev, "to": "in_progress"}, note="worktree created")
     return rec
 
@@ -162,6 +171,7 @@ def remove(feature: Feature, st: Dict[str, Any], task_id: str, force: bool) -> D
     if rec["status"] == "active" and not force:
         raise GateError(f"{task_id} is not merged yet; use --force to discard the worktree (the branch is kept)")
     if Path(rec["path"]).exists():
+        worktree_env.release(Path(rec["path"]), rec.get("env"))
         proc = _git_raw(root, "worktree", "remove", *(["--force"] if force else []), rec["path"])
         if proc.returncode != 0:
             raise HRError("git worktree remove failed: " + proc.stderr.decode(errors="replace").strip())
@@ -213,6 +223,11 @@ def brief(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
         "  - Report back: commit SHA, what changed (2-3 lines), check results you saw, and anything unresolved.",
         "    Your own test output is a hint only; the coordinator re-runs the checks and records the evidence.",
     ]
+    setup = (rec.get("env") or {}).get("setup") or {}
+    if setup and setup.get("exit_code") != 0:
+        lines += ["", f"The worktree setup command failed (exit={setup.get('exit_code')}): {setup.get('command')}. "
+                      "The environment may be incomplete. Report that as it is; the owner fixes `worktree.setup_command`.",
+                  *([setup["output_tail"][-400:]] if setup.get("output_tail") else [])]
     if doc.exists():
         lines += ["", f"Task document: {doc}"]
     return {"task_id": task_id, "worktree": rec.get("path"), "branch": rec.get("branch"),

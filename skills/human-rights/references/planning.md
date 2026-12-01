@@ -126,6 +126,10 @@ it passed. At L2 and L3, two fields on each `command` test deal with that.
   that way. It is recorded and shown as "failed before: error", apart from "failed before:
   assertion/failure", so the human can tell them apart. The runtime separates the two only for pytest
   (exit 1 is a failed test, 2, 3, 4 and 5 are not). For any other runner it records the exit code.
+- An environment error is not an error of the test. The command not found (exit 127, or 9009 on Windows), a
+  shell that cannot start, or a failed `worktree.setup_command` is recorded apart ("environment error"), never
+  accepted as the failing run, and shown to the human as such. A test that needs `.venv`, `node_modules` or a
+  build folder needs them in the temporary worktree: see `worktree.shared_paths` in [config](config.md).
 - Both fields are part of `test-plan.json`, so changing them later is a plan change.
 - Environment the base run needs and the working tree has (an installed virtualenv, `node_modules`, a built
   artifact) is not in the temporary worktree. A run that fails for that reason shows as an error. Read the

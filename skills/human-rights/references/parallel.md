@@ -31,6 +31,10 @@ exact `scope.paths`, the `contracts` they provide and consume, and the `resource
 2. `hr schedule --start` creates one worktree per task. Each is on branch `hr/<FEAT>/<TASK>`, starts from
    the integration branch HEAD, and lives in a sibling `<repo>.hr-worktrees/` directory. The tasks become
    `in_progress`, and a brief is printed for each. The main checkout must have no uncommitted code changes.
+   If `config.yaml` sets `worktree.shared_paths` and `worktree.setup_command`, each new worktree gets those
+   paths (`.venv`, `node_modules`, `build/`) and runs the setup ([config](config.md)). A failing setup keeps
+   the worktree, is printed as `[SETUP FAILED]` and is written into the brief. Tell the owner: the worker
+   cannot fix it.
 3. Spawn one `hr-task-worker` sub-agent per task **in the same message** so they run concurrently. Pass
    each its brief verbatim (`hr worktree brief <TASK> --json` gives the `prompt` field again), with the
    brief's `agent` fields (`model`, `effort`) as the Agent tool's parameters. Without
