@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import Any, Dict, List, Optional
 
-from runtime import redpill
+from runtime import redpill, sample
 from runtime.common import fingerprint
 from runtime.state.store import Feature, Workspace
 
@@ -149,6 +149,7 @@ def feature_metrics(feature: Feature) -> Dict[str, Any]:
         "agent_seconds": manual.get("agent_seconds", 0),
         "parallel_batches": par,
         "redpill": redpill.stats(feature),
+        "grading_sample": sample.stats([feature]),
     }
 
 
@@ -185,6 +186,7 @@ def aggregate(ws: Workspace) -> Dict[str, Any]:
         "total_tokens": sum(r["tokens"] for r in rows),
         "total_test_seconds": round(sum(r["test_seconds"] for r in rows), 2),
         "redpill": redpill.progress(ws),
+        "grading_sample": sample.workspace_stats(ws),
         "rows": rows,
     }
 

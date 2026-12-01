@@ -313,7 +313,7 @@ plan you approve. Changing any of it later invalidates the approval.
 
 ### Human decisions, in chat
 
-Approvals, review comments, manual test results, releasing escalations, red pill controls, and changes to the path floor belong to you.
+Approvals, review comments, manual test results, releasing escalations, red pill controls, answers on sampled ungated decisions, and changes to the path floor belong to you.
 You make them by saying so in chat:
 
 ```text
@@ -565,7 +565,7 @@ state of the feature. Records that were not visible at approval do not count.
 │   ├── details/                evidence you read only when you need it
 │   └── .internal/              machine data
 │       ├── requirements.json  task-graph.json  test-plan.json     written by the agent
-│       └── state.json  test-results.json  failures.json  events.jsonl  redpill.json  logs/    written by hr only
+│       └── state.json  test-results.json  failures.json  events.jsonl  redpill.json  grading-sample.json  logs/    written by hr only
 └── groups/GRP-002-login/                   a compound request, split into features
     ├── overview.md             the feature list, shared decisions, what was left out, group checks
     ├── .internal/              split.json, test-plan.json (group checks), state.json, events.jsonl

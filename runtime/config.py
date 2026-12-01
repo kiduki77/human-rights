@@ -59,6 +59,9 @@ redpill:
   max_flags: 3
   language: ""
 
+grading_sample:
+  one_in: 20
+
 docs:
   language: en
   l0_summary_max_lines: 15
