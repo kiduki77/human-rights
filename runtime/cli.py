@@ -571,9 +571,12 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
     from runtime import oracle
 
+    from runtime import check_packs
+
     o_hard, o_warn = oracle.plan_problems(f)
-    res["hard_fail"] += o_hard
-    res["warnings"] += o_warn
+    p_hard, p_warn = check_packs.plan_problems(f)
+    res["hard_fail"] += o_hard + p_hard
+    res["warnings"] += o_warn + p_warn
     res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
@@ -913,7 +916,7 @@ def _agent_test(f: Feature, test_id: str) -> Dict[str, Any]:
 
 
 def cmd_test_brief(ws: Workspace, args) -> int:
-    from runtime import review
+    from runtime import check_packs, review
     from runtime.config import agent_settings
     from runtime.verification import runner
 
@@ -956,6 +959,7 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         'happen ("might", "could theoretically") or has no evidence file is refused, and the whole report with it. '
         "Report only what you reproduced, and drop a lead you cannot."
         + recheck
+        + check_packs.tester_section(f, test)
     )
     out = {"test_id": test["id"], "evidence_dir": rel, "report": f"{rel}/report.json", "prompt": prompt,
            "agent": {"subagent_type": "hr-tester", **agent_settings(ws.config())["tester"]["agent_call"]}}
@@ -963,6 +967,30 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         _print_json(out)
     else:
         print(prompt)
+    return 0
+
+
+def cmd_check_packs(ws: Workspace, args) -> int:
+    from runtime import check_packs
+
+    f = _feature(ws, args)
+    st = f.state()
+    rows = check_packs.status(f)
+    if args.json:
+        _print_json({"feature_id": f.id, "mode": st.get("mode"), "items": rows,
+                     "packs": [{k: p[k] for k in ("name", "source", "file", "why")} for p in check_packs.active(f)]})
+        return 0
+    if not rows:
+        print("no check pack applies: no flag names one and no changed or declared path matches `check_packs.*_paths`")
+        return 0
+    strict = st.get("mode") in check_packs.STRICT_MODES
+    print("L3: every item needs a test that names it (`check_items`) or an N/A reason (`check_na`); plan-check refuses "
+          "an open one" if strict else f"{st.get('mode')}: the packs are guidance; plan-check does not require answers")
+    for p in check_packs.active(f):
+        print(f"pack {p['name']} ({p['why']}; {p['file']})")
+        for r in (x for x in rows if x["pack"] == p["name"]):
+            mark = {"test": ", ".join(r["tests"]), "na": "N/A: " + str(r["reason"]), "open": "open"}[r["answer"]]
+            print(f"  {r['id']} [{mark}] {r['text']}")
     return 0
 
 
@@ -1412,10 +1440,11 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
-        from runtime import oracle
+        from runtime import check_packs, oracle
 
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
+                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]
+                     + check_packs.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -2340,6 +2369,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "its entries (required when the test names its environment). Default: manual")
     sp = add("test-brief", cmd_test_brief, "work order for hr-tester to run an agent test (steps, pass criteria, evidence)")
     sp.add_argument("test_id")
+    sp.add_argument("--json", action="store_true")
+    sp = add("check-packs", cmd_check_packs, "the domain check packs that apply to the feature (flags, `check_packs.*_paths`) and how test-plan.json answers each item")
     sp.add_argument("--json", action="store_true")
     sp = add("oracle-brief", cmd_oracle_brief, "work order for hr-oracle-author: the requirements and the test conventions, nothing of the design (L2, L3; needs oracle.enabled)")
     sp.add_argument("--json", action="store_true")

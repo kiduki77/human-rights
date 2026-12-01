@@ -40,6 +40,27 @@ Gates: L2 and L3 require design approval, and L3 also final approval (`routing.d
 Add a flag when in doubt. Once a flag gate has triggered, the runtime keeps it across reclassification
 (sticky).
 
+### Check packs: what to verify for a flag
+
+A flag locks the gates. It does not say what to verify. Each built-in flag has a short checklist, a check pack,
+under `skills/human-rights/check-packs/<flag>.md`, with 5 to 8 items that name concrete failure modes: for `auth`,
+cross-user access, privilege checks on the server and token expiry; for `destructive_migration`, the rollback
+path, locks and timeouts, data preservation; for `vehicle_command`, disconnect, ACK timeout, duplicate command and
+the fail-safe state. Every item has an id (`AUTH-1`).
+
+- **Which packs apply.** The packs of the feature's flags, and any pack whose path globs match a declared or
+  changed path (the paths the floor uses). There is no routing flag for the `ui` pack: the owner sets
+  `check_packs.ui_paths` in `config.yaml` (for example `["src/ui/**", "**/*.tsx"]`). The same works for a pack of
+  the repository's own: `check_packs.payments_paths` triggers `.human-rights/check-packs/payments.md`.
+- **The repository's own packs.** A file `.human-rights/check-packs/<name>.md` replaces the shipped pack of that
+  name whole, so copy the shipped file and edit it. A file with a new name is triggered by its `_paths` entry. A
+  file with no item lines is refused, so an override cannot silently check nothing. Lines look like
+  `- AUTH-1 Cross-user access: ...`.
+- **Where they show up.** `hr check-packs` lists the packs and the state of each item. The briefs of
+  `hr-oracle-author` (`hr oracle-brief`), `hr-tester` (`hr test-brief`) and `hr-plan-reviewer` include them at
+  every mode. At L3, plan-check refuses an item with neither a test nor an N/A reason
+  ([planning](planning.md#check-packs-check_items-check_na)). At L2 and below the packs are guidance.
+
 ## Floor: paths the owner always gates
 
 The axes are your estimate, so an under-scored change would go through ungated. The owner can list paths that

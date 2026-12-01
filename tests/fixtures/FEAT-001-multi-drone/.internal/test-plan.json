@@ -80,6 +80,9 @@
     },
     {
       "id": "TEST-010",
+      "check_items": [
+        "VEH-1"
+      ],
       "title": "4x SITL: commands reach only the selected vehicle",
       "type": "e2e",
       "level": "integration",
@@ -105,6 +108,9 @@
     },
     {
       "id": "TEST-011",
+      "check_items": [
+        "VEH-2"
+      ],
       "title": "4x SITL: link failure isolation",
       "type": "integration",
       "level": "integration",
@@ -127,6 +133,10 @@
     },
     {
       "id": "TEST-012",
+      "check_items": [
+        "VEH-3",
+        "VEH-4"
+      ],
       "title": "Single-vehicle regression",
       "type": "regression",
       "level": "integration",
@@ -178,6 +188,20 @@
           "expect": "vehicle A's mode stays AUTO and its waypoint index never goes backwards or pauses"
         }
       ]
+    }
+  ],
+  "check_na": [
+    {
+      "item": "VEH-5",
+      "reason": "This feature adds no flight mode and no fault handling. The fail-safe states are unchanged, and TEST-012 re-runs the single-vehicle behaviour."
+    },
+    {
+      "item": "VEH-6",
+      "reason": "Mode and range limits live in the vehicle link layer, which this feature does not change."
+    },
+    {
+      "item": "VEH-7",
+      "reason": "The stop command is routed like any command to the selected vehicle (TEST-010). This feature sends no automatic command."
     }
   ],
   "regression": {
