@@ -234,7 +234,7 @@ lines, and its size line comes from `hr render`, as at L0.
 | Clarify intent | `clarifying` | 3-5 questions per round, then answers into `requirements.json` and `requirements.md` | [elicitation](references/elicitation.md) |
 | Investigate code | `investigating` | Evidence-backed findings, Verified/Inferred/Unknown, in `details/codebase.md` | [investigation](references/investigation.md) |
 | Alternatives & design | `planning` | Compare alternatives only when real ones exist; list in `design.md` what it introduces and the existing thing each new part replaces; write `design.md` and `details/research.md` | [investigation](references/investigation.md) |
-| Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests; with `oracle.enabled`, the black-box tests come from `hr-oracle-author`), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |
+| Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests; with `oracle.enabled`, the black-box tests come from `hr-oracle-author`; at L3 each item of the domain check packs that `hr check-packs` lists is answered by `check_items` on a test or by `check_na`), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |
 | Quality gate | `planning` | `hr plan-check` with zero hard fails, plus an independent review | [planning](references/planning.md) |
 | Design approval | `awaiting_design_approval` | `hr render`, then request approval | [approvals](references/approvals.md) |
 | Implement & verify tasks | `executing` / `verifying_tasks` | Tasks in DAG order: commit, `hr verify --task`, `hr task ... verified` | [execution](references/execution.md) |

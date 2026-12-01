@@ -80,6 +80,9 @@ oracle:
   enabled: false
   modes: [L2, L3]
 
+check_packs:
+  ui_paths: []
+
 grading_sample:
   one_in: 20
 

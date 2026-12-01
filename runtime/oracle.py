@@ -27,7 +27,7 @@ MODES = ("L2", "L3")
 TYPES = ("integration", "e2e", "contract")
 AUTHOR = "oracle"
 ALLOWED = ("title", "type", "requirement_ids", "command", "test_files", "pass_criteria", "real", "replaced",
-           "environment", "fail_first", "fail_first_reason", "estimated_seconds")
+           "environment", "fail_first", "fail_first_reason", "estimated_seconds", "check_items")
 # What decides what a test proves. The planner may still set task_ids, resources, covers and the like.
 PINNED = ("title", "type", "level", "runner", "requirement_ids", "command", "test_files", "pass_criteria", "real",
           "replaced", "environment", "fail_first", "fail_first_reason")
@@ -157,6 +157,7 @@ def _guard(feature: Feature) -> None:
 
 
 def brief(feature: Feature) -> Dict[str, Any]:
+    from runtime import check_packs
     from runtime.config import agent_settings
     from runtime.i18n import lang_of
     from runtime.verification import environments
@@ -167,13 +168,14 @@ def brief(feature: Feature) -> Dict[str, Any]:
     conv = conventions(feature)
     envs = environments.of(feature)
     invariants = repository_invariants(feature)
+    packs = check_packs.oracle_section(feature)
     example = {"tests": [
         {"title": "<what the test shows, in a few words>", "type": "integration", "requirement_ids": ["REQ-002"],
          "command": "<the command that runs this test, written like the repository's own>",
          "test_files": ["<path of the test file you wrote>"],
          "pass_criteria": "<the observable result that counts as a pass, from the acceptance criterion>",
          "real": ["<what the test connects to for real>"], "replaced": ["<what it replaces, or leave the list empty>"],
-         "estimated_seconds": 30}],
+         "estimated_seconds": 30, **({"check_items": ["<id of a check pack item this test checks>"]} if packs else {})}],
         "skipped": [{"requirement_id": "REQ-005", "reason": "<why no black-box test can be written from the "
                                                            "requirement alone>"}]}
     parts = [
@@ -188,6 +190,8 @@ def brief(feature: Feature) -> Dict[str, Any]:
     ]
     if invariants:
         parts += ["Repository invariants every change must keep true:"] + [f"  - {x}" for x in invariants] + [""]
+    if packs:
+        parts += [packs, ""]
     parts += [
         "Test conventions of this repository (paths and commands only):",
         "Existing test files:", _listed(conv["test_files"]),
@@ -255,7 +259,14 @@ def problems(feature: Feature, payload: Any) -> List[str]:
             out.append(f"skipped {i}: needs a `requirement_id` of requirements.json and a `reason`")
     envs = environments.of(feature)
     root = feature.ws.root
+    from runtime import check_packs
     from runtime.verification import fidelity
+
+    try:
+        pack_items = check_packs.item_ids(check_packs.active(feature))
+    except HRError as exc:
+        pack_items = {}
+        out.append(f"check packs: {exc}")
 
     for i, t in enumerate(tests, 1):
         label = f"test {i}"
@@ -270,6 +281,10 @@ def problems(feature: Feature, payload: Any) -> List[str]:
             out.append(f"{label}: `requirement_ids` must list ids that exist in requirements.json")
         if not str(t.get("title") or "").strip():
             out.append(f"{label}: needs a `title`")
+        named = t.get("check_items")
+        if named is not None and not (isinstance(named, list) and all(x in pack_items for x in named)):
+            out.append(f"{label}: `check_items` must list ids of the check pack items in your brief"
+                       + (f" ({', '.join(sorted(pack_items))})" if pack_items else ": there are none"))
         entry = {**t, "id": f"TEST-{i:03d}", "level": "integration", "runner": "command"}
         hard, _ = test_problems({entry["id"]: entry}, {}, True, bind=True)
         out += [p.replace(entry["id"], label, 1) for p in hard]

@@ -1107,6 +1107,49 @@ is still one record and one command.
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
 
+## Domain check packs for routing flags (issue 46)
+
+- **A flag says what kind of change this is, not what to verify.** `auth` raised the mode and locked the gates, and
+  the failure modes of authentication stayed in the agent's memory. A check pack is a short Markdown list of the
+  failure modes of one domain: `skills/human-rights/check-packs/<name>.md`, one per built-in flag and one for `ui`,
+  each with 7 items (the rule is 5 to 8) that name something a test can show. They are reference files read on
+  demand, not new skills.
+- **Which packs apply is computed, not stored.** `runtime/check_packs.py` takes the feature's flags
+  (`routing.flags`) and the pack names whose `check_packs.<name>_paths` globs match a declared or changed path. The
+  paths come from `floor.touched`, the same set the floor uses, so a pack can switch on after the first edit and
+  the answer does not need a new field in `state.json`. Nothing is recorded, so there is no new protected file and
+  no new human-only command.
+- **Default chosen for now (open question in the issue): at L3 each item of an active pack must be answered in
+  `test-plan.json`; at L2 and below the packs are guidance in the briefs only.** An answer is a non-static test
+  that lists the item id in `check_items`, or `{"item", "reason"}` in a top-level `check_na`. Plan-check refuses
+  an open item, a blank reason, and an id that is not in an active pack (a stale claim after a flag or a pack
+  changed). It runs next to the oracle's plan check at the four places that run that one (`hr plan-check`, design
+  approval, the `awaiting_design_approval` and `executing` transitions, `hr check`). L3 only, because
+  the pack items are many and a hard fail at L2 would stop work for items the owner has not yet asked to be
+  enforced. An approval flag puts a feature at L2, so `auth` and `secrets` are guidance unless `risk` is 3; the
+  safety flags are L3 and enforced.
+- **Default chosen for now (open question in the issue): the `ui` pack is triggered by path globs in
+  `config.yaml`, not by a routing flag.** `check_packs.ui_paths` is empty by default, so the pack does nothing
+  until the owner lists the UI paths. The rule is general: any `check_packs.<name>_paths` list triggers the pack
+  `<name>`. That is also how a repository adds a pack of its own, with no new flag, because flags are a closed set
+  in the router.
+- **The repository replaces, it does not merge.** `.human-rights/check-packs/<name>.md` replaces the shipped pack of
+  that name whole. A merge would need a syntax for removing an item, and a removed item is the weakening this is
+  meant to make visible. A file with no item lines is an error, so an override cannot switch a pack off. Item ids
+  are unique across the active packs.
+- **The briefs.** `hr oracle-brief` lists the packs and asks the oracle author to put the ids of the items its tests
+  check in `check_items`; the runtime checks the ids against the same packs at `hr oracle-submit`. The field is not
+  part of the pinned fields: the planner may still add the oracle's test to an item, but dropping one only costs
+  the planner an answer. `hr test-brief` lists the packs after the steps and marks the items this test answers;
+  they feed the tester's look-around pass and are reported as findings with evidence, so no step passes or fails
+  because of one. The plan reviewer reads them with `hr check-packs`, which prints each item and how the plan
+  answers it, and has a row for them in its table.
+- **Left out:** the answers are not shown in `overview.md` or the review page, so the human reads an N/A reason only
+  through the plan reviewer and `hr check-packs`. A rendered block needs both template languages, the red pill
+  rules and `view_sheet.py`, and is a change of its own. The shipped packs are English only. `check_packs.*_paths`
+  in `config.yaml` and the files under `.human-rights/check-packs/` are not sealed, like `oracle.enabled`: an
+  agent that edits them can weaken a pack, and the diff of `.human-rights/` is not part of the feature's
+  diff. `check_items` is a claim, not a check: the plan reviewer judges whether the test would fail.
 ## Red pill drills on invariants, oracles, boundary claims and comparisons (issue 59)
 
 - **The premise.** With intent-only approval or more autonomy the human reads invariants, the criteria behind them,
