@@ -720,7 +720,7 @@ those of the current code, without reading the code.
   the tests as sub-rows like a requirement, and a gap line when none is a real test. They also take part in the
   comments of a second review round. The block is not in the required blocks of `hr doc-check`, so a feature
   whose `overview.md` predates it still passes.
-- **Red pill does not plant into the bounds block.** A planted row there would have to read like a real
+- **Red pill does not plant into the bounds block (changed by issue 59: it may change or drop a row).** A planted row there would have to read like a real
   constraint, and the agent that writes plants does not know what the code must keep, so it would be the row
   that stands out, or a false claim the human might approve. The table is not in `GATE_BLOCKS`, so nothing is
   planted into it. The other direction holds too: no planted row in the results, tasks, steps or decisions tables
@@ -1107,6 +1107,42 @@ is still one record and one command.
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
 
+## Red pill drills on invariants, oracles, boundary claims and comparisons (issue 59)
+
+- **The premise.** With intent-only approval or more autonomy the human reads invariants, the criteria behind them,
+  claims about limits and before-and-after evidence more than task tables. Drills that only test task-table reading
+  would miss those skills. Four categories are added to `redpill.CATEGORIES`: `invariant_altered`, `hollow_oracle`,
+  `boundary_claim_loosened` and `comparison_unbacked`. They are ordinary categories, so the brief, the no-repeat rule,
+  the `--category` of `hr metrics record` and the #4 weighting treat them like the others, with no new code for it.
+- **Default chosen for now (open question in the issue): weighting.** The #4 weight (`missed_for_real`) applies to the
+  new kinds as it does to the others, and the no-repeat rule is still applied first. `hr metrics record --category`
+  accepts them because it reads `CATEGORIES`.
+- **Default chosen for now (open question in the issue): no `intent` gate.** `redpill.gates` stays `design` and
+  `final`. #47 kept one design approval with an intent part and a plan part, so drills on intent artifacts run at the
+  design gate.
+- **This changes the decision of #48: the bounds block takes plants, as a change or a removal.** `bounds` joins
+  `GATE_BLOCKS["design"]`, `BLOCK_FILES` (overview.md) and `REMOVABLE`. A candidate can `mutate` the `text` or the
+  `target` of a row (a target only where the item has one) or `remove` a row. It cannot `add` one: a new `CON`, `INV` or
+  `FOR` row would carry an ID the plan files lack and no tests, so it would be the odd row out. That was the reason
+  for #48's decision, and it holds for adding. A change or a removal has none of it: the row exists, with its ID,
+  kind and tests. The altered cell keeps the "clarified from" note of the real row (the real text is replaced inside
+  the cell, so the note stays). `redpill.inject` applies it to `hr:bounds` like any other block, and the review page
+  applies the same act to its list through `redpill.plant_bounds` in `view_sheet.extend_model`, so the row reads the
+  same in both and a removed row is in neither. Plan files are never written. Gaps (`checked`, "no test") are still
+  computed from the plan files, and the review hash does not read the plant.
+- **No other table names an item.** `against` may name an `INV-`, `CON-` or `FOR-` ID (they are in `_known_ids`), and it is
+  shown only after the drill, in the lesson. Rows of other blocks must not carry such an ID in their text, because the
+  real ones do not (#48). The agent prompt says so. This is a rule for the author, as the other "written like the real
+  ones" rules are, and the runtime does not scan the text.
+- **The other three kinds use the existing blocks.** A hollow oracle is a changed criterion or step of a test an item
+  lists in `tests`. A loosened boundary claim and an unbacked comparison are a changed or added row of the results
+  table, task table or decisions table whose claim the policy file, the scope paths or `base_runs` contradict. The
+  author is pointed at those files in the brief. The drills reuse `against`, `why_wrong` and the lessons as before.
+- **Left out.** The `hr:behaviour` block (#55), the size block and the boundary policy (#52) are still not planted
+  into: they are generated from runs and numbers, and a planted row there would have to read like a measurement. The
+  built-in catalog (`redpill.author: builtin`) and the fallback when no candidate fits do not produce the new kinds,
+  as for the #4 weighting. The brief offers `bounds` only to a feature that has items, and `invariant_altered` only at
+  the design gate (the final gate has no bounds block). Nothing checks that a candidate of a kind really is that kind.
 ## A zero-token pre-probe for classification and impact (issue 53)
 
 - **The runtime finds what it can before the agent searches.** The search for other users of a change (issue

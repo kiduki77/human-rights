@@ -235,9 +235,8 @@ class BoundsKoreanTest(Helpers):
 
 
 class BoundsRedPillTest(SheetBase):
-    def test_red_pill_never_plants_into_the_block_and_names_none_of_the_items(self):
-        self.assertNotIn("bounds", redpill.GATE_BLOCKS["design"])
-        self.assertNotIn("bounds", redpill.BLOCK_FILES)
+    def test_a_drill_on_another_table_leaves_the_block_alone_and_names_none_of_the_items(self):
+        # drills on the bounds block itself are in test_redpill_intent
         self.r.hr("render")
         plain = bounds_of(self.overview())
         act = self.plant(add("tasks", "A step nobody asked for, written like the real ones"))
