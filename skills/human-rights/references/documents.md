@@ -52,7 +52,8 @@ and how often the reviewer has to ask again, not by how thorough they look.
   Details: [config](config.md#size-of-the-change-size).
 - **What must stay true is shown, not typed.** The `<!-- hr:bounds -->` block of `overview.md`, near the top,
   lists the `constraints`, `invariants` and `forbidden` items of `requirements.json`, each with its kind, target
-  and the tests that check it, and for an empty list the reason. Red pill does not plant into it. A template
+  and the tests that check it, and for an empty list the reason. Red pill may change a row of it or leave one out at the
+  design gate, never add one. A template
   without the block still renders, and `hr doc-check` does not require it.
 - Never type result, step, or decision tables by hand. Keep the `<!-- hr:status -->`, `<!-- hr:focus -->`,
   `<!-- hr:bounds -->`, `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the

@@ -40,6 +40,27 @@ Gates: L2 and L3 require design approval, and L3 also final approval (`routing.d
 Add a flag when in doubt. Once a flag gate has triggered, the runtime keeps it across reclassification
 (sticky).
 
+### Check packs: what to verify for a flag
+
+A flag locks the gates. It does not say what to verify. Each built-in flag has a short checklist, a check pack,
+under `skills/human-rights/check-packs/<flag>.md`, with 5 to 8 items that name concrete failure modes: for `auth`,
+cross-user access, privilege checks on the server and token expiry; for `destructive_migration`, the rollback
+path, locks and timeouts, data preservation; for `vehicle_command`, disconnect, ACK timeout, duplicate command and
+the fail-safe state. Every item has an id (`AUTH-1`).
+
+- **Which packs apply.** The packs of the feature's flags, and any pack whose path globs match a declared or
+  changed path (the paths the floor uses). There is no routing flag for the `ui` pack: the owner sets
+  `check_packs.ui_paths` in `config.yaml` (for example `["src/ui/**", "**/*.tsx"]`). The same works for a pack of
+  the repository's own: `check_packs.payments_paths` triggers `.human-rights/check-packs/payments.md`.
+- **The repository's own packs.** A file `.human-rights/check-packs/<name>.md` replaces the shipped pack of that
+  name whole, so copy the shipped file and edit it. A file with a new name is triggered by its `_paths` entry. A
+  file with no item lines is refused, so an override cannot silently check nothing. Lines look like
+  `- AUTH-1 Cross-user access: ...`.
+- **Where they show up.** `hr check-packs` lists the packs and the state of each item. The briefs of
+  `hr-oracle-author` (`hr oracle-brief`), `hr-tester` (`hr test-brief`) and `hr-plan-reviewer` include them at
+  every mode. At L3, plan-check refuses an item with neither a test nor an N/A reason
+  ([planning](planning.md#check-packs-check_items-check_na)). At L2 and below the packs are guidance.
+
 ## Floor: paths the owner always gates
 
 The axes are your estimate, so an under-scored change would go through ungated. The owner can list paths that
@@ -167,6 +188,28 @@ Before you score:
 This costs a few searches, so do it for L0 too. At L0 and L1 the result goes into the completion summary
 ("Other places that use it"). At L2 and L3 it becomes the impact table: see
 [investigation](investigation.md#impact-other-places-that-use-it).
+
+## The pre-probe: what the runtime finds without a model
+
+Before you score, run `hr classify --probe --paths <the files you expect to touch>`. It costs no tokens and
+changes nothing about the mode. From `git log` and the owner's files it prints four things and records them
+as `impact_scan`:
+
+- **Co-changed files:** files committed together with those paths in at least `impact_probe.min_cochanges` (3) of
+  the last `impact_probe.lookback_commits` (200) commits and in at least `impact_probe.min_rate` (30%) of the
+  commits that touched the paths. Commits touching more than `impact_probe.max_files_per_commit` (50) files,
+  commits that only rename, lockfiles and generated files do not count.
+- **Rules hit:** the `floor.yaml` and `policy.yaml` rules (paths, triggers, `deny_paths`) the paths match.
+- **Linked invariant surfaces:** an active invariant in `intent/invariants.yaml` whose `paths` the change
+  touches lists other paths. Those are surfaces tied to the same rule.
+- **Sensitive paths:** names that look like authentication, secrets, payment, migrations or cryptography.
+
+Use the list as a starting point for the search above, not as the search. `hr impact --scan` records the
+same for the files the change touches so far. At L2 and L3 every co-change candidate and every linked
+invariant surface needs a row in `impact.consumers` (`change`, `check` or `unrelated` with a reason): the plan
+check and `hr impact --recheck` refuse without it. At L0 and L1 the list is information. The history bump
+under [history](#history-modules-that-went-wrong-before) is separate: it reads the event logs, this reads
+`git log`, and only that one can raise `risk`.
 
 ## Examples
 

@@ -194,6 +194,24 @@ conversation that designs the feature. An independent agent, `hr-oracle-author`,
 Plan-check refuses a plan with the oracle on and no submission. The `hr:*` tables show the oracle tests like
 any others.
 
+### Check packs (`check_items`, `check_na`)
+
+A routing flag says what kind of change this is. A check pack says what to verify for it: a short list of the
+failure modes of one domain ([routing](routing.md#check-packs-what-to-verify-for-a-flag)). Run `hr check-packs`
+before you write the test plan. It prints the packs that apply to this feature and, per item, how the plan
+answers it now.
+
+- At L3 every item of an active pack is answered in `test-plan.json`, in one of two ways. A test that would fail
+  if the item broke lists the item's id in `check_items` (`"check_items": ["AUTH-1", "AUTH-4"]`; one test may
+  answer several items, and a static check never counts). Or `check_na` holds `{"item": "AUTH-3", "reason": "..."}`
+  with the reason this item cannot apply to this feature. Plan-check refuses an item with neither, a blank reason,
+  and an id that is not in an active pack.
+- Do not write a reason such as "not relevant". The human reads it, and the plan reviewer judges it: it names
+  what in this feature makes the item impossible, such as "the endpoint takes no token: it is public".
+- At L2 and below the packs are guidance. The oracle author's brief, the tester's brief and the plan reviewer list
+  them, and nothing is refused.
+- Oracle tests may carry `check_items`. The oracle author adds the ids of the items its tests check.
+
 ### How much to re-run (`regression`, `covers`)
 
 - `regression: {"scope": "targeted" | "full", "rationale": "..."}` at the top of the file. Decide it from
@@ -256,7 +274,9 @@ that matches needs a test of this plan that would fail if it broke:
    impact row without evidence, a `change` row without a task, a `check` row without a real test, or an
    `unrelated` row without a reason ([investigation](investigation.md#impact-other-places-that-use-it)), or
    (L2/L3) a constraint without a `target`, or a constraint, invariant or forbidden item that names no real
-   non-static test, or (L3) one of the three lists missing or empty without its `*_none_reason`.
+   non-static test, or (L3) one of the three lists missing or empty without its `*_none_reason`, or (L3) a check
+   pack item with neither a test that names it nor an N/A reason
+   ([check packs](#check-packs-check_items-check_na)), or one that names an item no active pack has.
    Fix warnings, or record in `design.md` why one stays.
 2. Independent review: give `hr-plan-reviewer` only the feature directory path, not your own conclusions.
    It reviews requirement coverage, cohesion, verifiability, dependency soundness, reviewability,

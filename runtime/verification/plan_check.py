@@ -54,7 +54,7 @@ def _ancestors(tasks: Dict[str, Dict[str, Any]], tid: str) -> Set[str]:
 
 
 def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any], mode: str,
-               environments: Optional[List[str]] = None) -> Dict[str, Any]:
+               environments: Optional[List[str]] = None, probed: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     hard: List[str] = []
     warn: List[str] = []
 
@@ -92,7 +92,7 @@ def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any],
 
         hard += envs.plan_problems(tests, environments)
     if strict:
-        hard += impact_problems(req, tasks, tests)
+        hard += impact_problems(req, tasks, tests, probed)
         hard += bound_item_problems(req, tests, mode)
 
     req_ids = {r.get("id") for r in reqs}
@@ -192,7 +192,9 @@ def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any],
     return {"ok": not hard, "hard_fail": hard, "warnings": warn, "coverage": coverage}
 
 
-def impact_problems(req: Dict[str, Any], tasks: Dict[str, Dict[str, Any]], tests: Dict[str, Dict[str, Any]]) -> List[str]:
+def impact_problems(req: Dict[str, Any], tasks: Dict[str, Dict[str, Any]], tests: Dict[str, Dict[str, Any]],
+                    probed: Optional[List[Dict[str, Any]]] = None) -> List[str]:
+    """`probed`: what the runtime found without a model (`runtime/probe.py`). Each item needs a row in `consumers`."""
     imp = req.get("impact")
     if not isinstance(imp, dict):
         return ["requirements.json needs `impact`: the thing this change touches (`concept`), what you searched for "
@@ -228,6 +230,10 @@ def impact_problems(req: Dict[str, Any], tasks: Dict[str, Dict[str, Any]], tests
                             "it broke (`tests`; a static check does not count)")
         elif not str(c.get("reason") or "").strip():
             hard.append(f"impact {cid}: say why it is not affected (`reason`)")
+    if probed:
+        from runtime import probe
+
+        hard += probe.problems(probed, imp.get("consumers"))
     return hard
 
 

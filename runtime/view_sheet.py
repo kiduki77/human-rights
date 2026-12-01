@@ -74,11 +74,13 @@ def extend_model(feature: Any, m: Dict[str, Any], st: Dict[str, Any], lang: str)
                      "covered": covered})
     m["impact"] = rows
     plan = {x.get("id"): x for x in feature.test_plan().get("tests", [])}
-    m["bounds"] = [{"id": str(x.get("id", "")), "kind": key, "text": str(x.get("text", "")),
-                    "target": str(x.get("target") or ""), "clarified": str(x.get("clarified_from") or ""),
-                    "tests": [i for i in x.get("tests") or [] if isinstance(i, str)],
-                    "checked": any(plan.get(i, {}).get("type") not in (None, "static") for i in x.get("tests") or [])}
-                   for key, _, _ in BOUNDS for x in bound_items(req, key)]
+    # a drill on the bounds block changes or drops a row here as it does in the table (same rows, same cells)
+    m["bounds"] = redpill.plant_bounds(feature, [
+        {"id": str(x.get("id", "")), "kind": key, "text": str(x.get("text", "")),
+         "target": str(x.get("target") or ""), "clarified": str(x.get("clarified_from") or ""),
+         "tests": [i for i in x.get("tests") or [] if isinstance(i, str)],
+         "checked": any(plan.get(i, {}).get("type") not in (None, "static") for i in x.get("tests") or [])}
+        for key, _, _ in BOUNDS for x in bound_items(req, key)])
     m["owner"] = [x for x in drift.shown(feature, lang) if x["kind"] != "consistent"]
     m["introduces"] = _introduces(feature)
     m["not_verified"] = _not_verified(feature)

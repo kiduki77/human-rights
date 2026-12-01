@@ -110,7 +110,9 @@ class Workspace:
             raise HRError(f"{self.wf} not found. Run `hr init` first.")
 
     def config(self) -> Dict[str, Any]:
-        return load_config(self.config_path)
+        from runtime import autonomy
+
+        return autonomy.apply(self, load_config(self.config_path))
 
     def init(self) -> List[str]:
         created = []

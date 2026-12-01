@@ -179,6 +179,13 @@
             ],
             "description": "set by the runtime for a test the independent oracle author (hr-oracle-author) wrote from the requirements alone. Its fields are fixed after it submitted, and its test files are locked from that moment"
           },
+          "check_items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ids of check pack items (for example AUTH-1) that this test would fail on if they broke. At L3 every item of an active pack needs such a test or an entry in check_na. A static check does not count"
+          },
           "estimated_seconds": {
             "type": "number"
           },
@@ -206,6 +213,27 @@
           "pass_criteria"
         ]
       }
+    },
+    "check_na": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "description": "id of an item of an active check pack"
+          },
+          "reason": {
+            "type": "string",
+            "description": "why the item does not apply to this feature. The reviewer and the human read it"
+          }
+        },
+        "required": [
+          "item",
+          "reason"
+        ]
+      },
+      "description": "L3: the check pack items this feature answers with a reason instead of a test"
     },
     "regression": {
       "type": "object",
