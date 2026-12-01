@@ -272,7 +272,9 @@ conversation is always the single writer of workflow state.
 - `hr-code-reviewer`: at L2 and L3, reviews the written code once the tests pass and before you request
   final approval. It gets the work order from `hr review-brief` and nothing from you about what was built.
   It reports code nothing asks for, repeated code and unused code. It never edits code. You never accept
-  a finding yourself: the code goes, or the human keeps it with a reason.
+  a finding yourself: the code goes, or the human keeps it with a reason. `hr record-review` and
+  `hr record-agent` refuse a report with a finding that rests on a guess (see `references/integration.md`):
+  hand the printed reasons back to the sub-agent, and never edit the report to get past the gate.
 - `hr-task-worker`: implements one task inside its own git worktree during a parallel batch.
 - `hr-redpill-author`: when red pill mode is on, writes drill candidates for the feature before each
   approval request (`hr redpill brief --gate <gate> --json`). It submits them to the runtime itself. You

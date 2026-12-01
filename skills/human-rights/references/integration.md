@@ -20,6 +20,16 @@
    `source: tester`, the test and the run that found them. They appear in `verification.md` under the test
    and in the findings table. Each one needs a disposition before final approval, see
    [Tester findings](#tester-findings).
+   A finding is checked before it is recorded (the triage gate). It is an object: `what`, `observed` (the
+   output or text the tester saw) and `evidence` (a non-empty file under the test's evidence directory, the
+   rule that applies to steps). The runtime refuses the whole report, records nothing and prints the
+   reasons if a finding lacks one of them, is a bare sentence, or says what could happen instead of what
+   was seen ("might", "could theoretically", "possibly", "I think", and the Korean "것 같다", "수도 있다",
+   "아마", "이론적으로"; words inside quotation marks or backticks are not checked). Give the reasons to
+   the tester and have it drop the weak leads or add the evidence. Never write the evidence or the report
+   yourself. There is no "needs investigation" state: a finding is recorded and blocks final approval, or
+   it is rejected. `hr metrics` shows the share rejected per tester and per code reviewer as a noise
+   measure.
 4. Human tests (`[HUMAN]`) come last, only when every script and agent test passes on the current code;
    the runtime refuses an earlier pass. Show the steps and their pass criteria from `verification.md`, and
    ask the human to report the result in chat. Record their reply:
@@ -40,7 +50,11 @@
    request. It reports three kinds of finding, each with a file and lines: a change that no requirement,
    task or recorded failure explains, code that repeats something the repository has, and code that nothing
    uses. The runtime refuses a report that does not list every changed file as read, and a finding that
-   points outside the changed files. Never write or edit the report yourself. Without sub-agents, do the
+   points outside the changed files. It also refuses the whole report, with the reasons, for a finding
+   that says what could happen instead of what the reviewer read ("might", "appears unused", and the Korean
+   "것 같다", "수도 있다"), and for an `unused` finding without `searched` (`{"symbol": ..., "scope": ...}`).
+   Pass the reasons to the reviewer and have it drop the lead or back it. Never write or edit the report
+   yourself. Without sub-agents, do the
    review in a fresh pass from the same work order.
    Each finding (`FND-NNN`) needs one of two outcomes before final approval:
    - **Remove the code.** That is a change like any other: commit it, and the results that cover it become

@@ -131,7 +131,10 @@ class AgentTestFlow(Base):
                 path.write_bytes(b"\x89PNG fake screenshot %d" % i)
             steps.append({"status": status, "observed": f"saw the expected result {i}",
                           "evidence": path.relative_to(self.r.root).as_posix() if evidence_files else ""})
-        (ev / "report.json").write_text(json.dumps({"by": "hr-tester", "steps": steps, "findings": ["hint text is cut off at 320 px"]}),
+        (ev / "finding.txt").write_text("the hint is clipped at 320 px\n", encoding="utf-8")
+        finding = {"what": "hint text is cut off at 320 px", "observed": "the hint ends at 'enter a value betw'",
+                   "evidence": (ev / "finding.txt").relative_to(self.r.root).as_posix()}
+        (ev / "report.json").write_text(json.dumps({"by": "hr-tester", "steps": steps, "findings": [finding]}),
                                         encoding="utf-8")
 
     def test_brief_carries_the_approved_criteria_and_model(self):

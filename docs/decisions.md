@@ -646,3 +646,43 @@ few of them. The choices below are the owner's.
   names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
+
+
+## Findings that rest on a guess are rejected before the human sees them (issue 45)
+
+- **Every finding in `findings.json` blocks final approval, so a weak one costs the human time.** A reviewer or
+  tester that reports "might fail if ..." or "appears unused" with nothing behind it makes the human dismiss
+  noise. `hr record-review` and `hr record-agent` now run a triage gate before anything is recorded.
+- **The gate is deterministic and checks three things.** (1) The `what` of a finding may not say what could
+  happen: a short word list in `runtime/triage.py`, English and Korean, checked in both whatever
+  `docs.language` is ("might", "may fail", "could theoretically", "possibly", "probably", "I think",
+  "appears unused"; "수도 있", "것 같", "아마", "이론적으로", "추정"). Text inside quotation marks or backticks is
+  skipped, because a reviewer who copies an error message that says "might" is giving evidence, and
+  `observed`, `evidence` and `searched` are not scanned at all. The list is short on purpose: a word that is
+  also plain observation ("could not connect", "보입니다") is not on it. (2) An `unused` finding of the code
+  review carries `searched` with the `symbol` and the `scope` it searched. (3) A tester finding is an object
+  with `what`, `observed` and an `evidence` file, a non-empty file under the test's evidence directory, the
+  rule steps already follow. A bare sentence is refused.
+- **A refused report records nothing.** The runtime prints each reason, and the sub-agent drops the weak lead or
+  supplies what it lacks and writes the report again. This is how `record-review` already treated a
+  finding without lines, and how `record-agent` treats a step without evidence. A report where only some
+  findings are weak is refused whole, so a good finding is never recorded beside one that rests on a guess
+  without the agent having seen the reasons.
+- **The checks cannot tell a true guess from a true finding.** A reviewer can still write "nothing imports this
+  module" and be wrong, and a `searched` field is the reviewer's claim, as the integration lists are the
+  plan author's. The gate removes the findings that say they are guesses and the ones with no trace of a
+  search or an observation, not the ones that are wrong. Whether the search was honest is left to the human who
+  sees the finding, and now sees the `searched` scope and the tester's `observed` and evidence next to it.
+- **Rejections are counted.** Each rejected finding writes a `finding_rejected` event (reviewer kind,
+  position in the report, reason codes, the first 200 characters of `what`). `hr metrics` shows, per
+  code review and per tester, rejected, recorded and the share rejected, for one feature and for `--all`. The
+  rate is a noise measure. A report refused and written again counts its rejected findings each time it is
+  refused, because each time the sub-agent produced them. The events are never shown to the human on the
+  review page.
+- **Default chosen for now (open question in the issue): rejected findings are counted.** `hr metrics`
+  reports the rejection rate per reviewer kind. The owner can drop the counting without touching the gate.
+- **Default chosen for now (open question in the issue): no `needs_investigation` state.** The gate stays
+  binary. A finding is recorded and blocks final approval until it is disposed of, or it is rejected with
+  reasons. A third state would let a weak lead stay on the page with no owner and no deadline.
+- **Left out:** rejections are not shown in `verification.md` or on the review page, and the word lists are not
+  configurable in `config.yaml`. `docs.allowed_phrases` is about filler wording and is not reused here.

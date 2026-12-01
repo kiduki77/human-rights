@@ -43,13 +43,23 @@ class Base(unittest.TestCase):
         for i, status in enumerate(statuses, 1):
             (ev / f"step-{i}.png").write_bytes(b"png %d" % i)
             steps.append({"status": status, "observed": f"saw result {i}", "evidence": f"{self.rel(ev)}/step-{i}.png"})
-        body = {"by": "hr-tester", "steps": steps, "findings": list(findings)}
+        body = {"by": "hr-tester", "steps": steps, "findings": [self.as_finding(x) for x in findings]}
         if rechecked is not None:
             body["rechecked"] = rechecked
         (ev / "report.json").write_text(json.dumps(body), encoding="utf-8")
 
     def rel(self, path):
         return path.relative_to(self.r.root).as_posix()
+
+    def as_finding(self, what):
+        """A finding as the tester reports it: a sentence becomes an object with what it saw and a file. A blank
+        sentence and an object stay as they are."""
+        if not isinstance(what, str) or not what.strip():
+            return what
+        ev = self.fdir / "evidence" / "TEST-020"
+        n = abs(hash(what)) % 10 ** 8
+        (ev / f"finding-{n}.txt").write_text(f"captured output for: {what}\n", encoding="utf-8")
+        return {"what": what, "observed": f"saw it happen: {what}", "evidence": f"{self.rel(ev)}/finding-{n}.txt"}
 
     def gone(self, fid, present=False):
         ev = self.fdir / "evidence" / "TEST-020"
@@ -156,7 +166,8 @@ class DispositionTest(Base):
         self.finish()
         self.r.hr("transition", "awaiting_final_approval")
         self.settle()
-        extra = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        extra = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         code_review(self.r, [extra])
         code, out = self.r.hr("approve", "final", "--by", "alice")
         self.assertEqual(code, 3, out)
@@ -201,7 +212,8 @@ class DispositionTest(Base):
     def test_a_code_review_finding_cannot_be_dismissed_and_a_tester_finding_is_not_closed_by_a_review(self):
         r = self.r
         self.finish()
-        extra = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        extra = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         code_review(r, [extra])
         code, out = r.hr("finding", "dismiss", "FND-003", "--by", "alice", "--reason", "x")
         self.assertEqual(code, 2, out)

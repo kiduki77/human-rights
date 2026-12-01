@@ -175,6 +175,36 @@ def _attach(feature: Feature, base: Path, label: str, raw: Any) -> Any:
     return p.relative_to(feature.ws.root).as_posix(), sha256_bytes(p.read_bytes())
 
 
+def _findings(feature: Feature, test: Dict[str, Any], base: Path, report: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """The tester's findings that pass the triage gate, by text. A finding is an object with `what`, `observed`
+    and an `evidence` file under the test's evidence directory, like a step. If any is rejected, nothing of the
+    report is recorded: the tester drops the weak lead or supplies the evidence and writes the report again."""
+    from runtime import triage
+    from runtime.i18n import lang_of
+
+    raw = report.get("findings") or []
+    if not isinstance(raw, list):
+        raise HRError(f"{test['id']}: `findings` must be a list")
+    lang = lang_of(feature.ws)
+    rel = base.relative_to(feature.ws.root).as_posix()
+    out: Dict[str, Dict[str, Any]] = {}
+    lines: List[str] = []
+    rejected: List[Dict[str, Any]] = []
+    for i, item in enumerate(raw, 1):
+        if item is None or (isinstance(item, str) and not item.strip()) or item == {}:
+            continue
+        why, row = triage.tester(lang, item, rel, lambda ev: _attach(feature, base, f"{test['id']} finding {i}", ev))
+        if why:
+            lines += [f"{test['id']} finding {i} {text}" for _, text in why]
+            rejected.append({"index": i, "what": row.get("what") or (item if isinstance(item, str) else ""),
+                             "codes": [c for c, _ in why]})
+        elif row["what"] not in out:
+            out[row["what"]] = row
+    if rejected:
+        triage.refuse(feature, triage.TESTER, f"agent:{report.get('by') or 'hr-tester'}", lines, rejected)
+    return out
+
+
 def _rechecks(feature: Feature, test: Dict[str, Any], base: Path, raw: Any) -> List[Dict[str, Any]]:
     from runtime import review
 
@@ -227,6 +257,7 @@ def record_agent(feature: Feature, test: Dict[str, Any], report: Dict[str, Any],
                         "observed": observed, "evidence": ev or None, "evidence_sha256": sha})
     passed = all(r["status"] == "passed" for r in results)
     rechecked = _rechecks(feature, test, base, report.get("rechecked"))
+    found = _findings(feature, test, base, report)
     fp = fingerprint(feature.ws.root)
     run = {
         "run_id": _next_id("RUN", feature.test_results().get("runs", [])),
@@ -240,13 +271,13 @@ def record_agent(feature: Feature, test: Dict[str, Any], report: Dict[str, Any],
         **environments.stamp(feature, test),
         "recorded_by": f"agent:{report.get('by') or 'hr-tester'}",
         "steps": results,
-        "findings": [t for t in (str(x).strip() for x in (report.get("findings") or [])) if t],
+        "findings": list(found),
         "rechecked": rechecked,
         "evidence": base.relative_to(feature.ws.root).as_posix(),
         "started_at": report.get("started_at") or now(),
         "finished_at": now(),
     }
-    run["finding_ids"] = review.record_tester(feature, test, run)
+    run["finding_ids"] = review.record_tester(feature, test, run, found)
     _record(feature, run)
     if run["dirty"]:
         return run
