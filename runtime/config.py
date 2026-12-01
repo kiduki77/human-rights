@@ -48,6 +48,10 @@ scheduler:
   max_parallel_tasks: 3
   worktree_root: ""
 
+worktree:
+  setup_command: ""
+  shared_paths: []
+
 groups:
   max_active_children: 1
 

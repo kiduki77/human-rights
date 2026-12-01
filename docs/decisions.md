@@ -646,3 +646,50 @@ few of them. The choices below are the owner's.
   names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
+
+
+## Worktrees get their untracked dependencies, and environment errors are not failing tests (issue 42)
+
+- **A fresh worktree has none of the untracked directories a repository needs to run its tests.** `fail_first`
+  base runs (`fidelity.ensure_base`) and task worktrees (`scheduler.worktrees.create`) both start from tracked
+  files only. Two keys in `config.yaml` say how to get the rest: `worktree.shared_paths` (paths of the main
+  checkout that appear in the worktree) and `worktree.setup_command` (a shell command run in the worktree after
+  them). Both default to empty, and with neither set nothing changes. One small module,
+  `runtime/verification/worktree_env.py`, does `prepare` and `release` for both callers, so `fidelity.py` only
+  gains a call before the run and a call before the worktree is removed.
+- **Default chosen for now (open question in the issue): Windows links.** A symlink where the OS allows it. On
+  Windows without the right to make symlinks, a directory becomes a junction (`_winapi.CreateJunction`, then
+  `mklink /J`), and a file is copied. A directory that cannot be junctioned is copied too, as the last resort.
+  The method used (`symlink`, `junction` or `copy`) is recorded per path in the base run (`worktree_env`) and
+  in the worktree record (`env`), and shown in the log header and by `hr worktree create`.
+- **Default chosen for now (open question in the issue): error classification.** Only four things count as an
+  environment error: exit 127 (POSIX command not found), exit 9009 (Windows command not found), the setup
+  command failing (any non-zero exit or timeout), and the command not starting at all (an `OSError` on spawn).
+  No test framework is named and no output is matched, so a tool that is found but broken is still an ordinary
+  failure. The pytest split is unchanged: exit 1 is a failed test, 2 to 5 are errors that still count as
+  failing before the change, and 124 is a timeout error as before.
+- **An environment error is never the failing run.** It is stored as a base run with `before: environment` and
+  an `env_cause` (`command_not_found`, `setup_failed`, `spawn_failed`). `proof_state` returns `environment`
+  for it, so a later pass is shown as "not accepted: no failing run before the change", the test is not locked,
+  and the results table says "the run before the change hit an environment error (cause)". `hr verify` prints
+  `[BASE-ENV]` with the cause and points to `worktree.setup_command` and `worktree.shared_paths`. Because the
+  fix lives outside the test files, the next `hr verify` runs the base again by itself, without `--rerun-base`.
+  A failed setup does not run the test at all.
+- **The links are removed before the worktree is.** Git and `shutil.rmtree` must never walk into a link that
+  leads back to the main checkout, so `release` removes each link (never what it points to) or copy first.
+  Task worktrees record what was shared, so `hr worktree remove` can do the same.
+- **A link counts as an untracked change unless git is told otherwise.** `.venv/` in a `.gitignore` matches
+  a directory and not a symlink, so a task worktree would be dirty and could not merge. For task worktrees only,
+  the links git does not already ignore are added to `.git/info/exclude`, which is local and never committed.
+  This is the one change to the user's repository outside the worktree. It is idempotent and only hides what
+  the runtime itself put there.
+- **A failing setup in a task worktree does not stop the worktree from being created.** The worktree and its
+  branch already exist and the task is `in_progress`, so undoing it half-way is messier than reporting. The
+  failure is recorded in the worktree record and the `worktree_setup_failed` event, printed as `[SETUP FAILED]`,
+  and written into the worker's brief so the worker reports it and does not try to fix the environment.
+- **Setup runs once per base run and once per worktree.** No cache between runs. A slow setup is the owner's to
+  speed up (a shared path is the cheap way). It runs with `verification.default_timeout_seconds`.
+- **Left out:** the setup does not see the main checkout's path in an environment variable, a shared path
+  that is missing in the main checkout is skipped and reported (not an error), and `hr doctor`-style
+  checking of the keys is not added. Reusing the base worktree across tests or for before/after diffs is
+  issue 55.
