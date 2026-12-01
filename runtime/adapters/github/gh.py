@@ -131,13 +131,14 @@ def sync(feature: Feature, st: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def merge_check(feature: Feature, st: Dict[str, Any]) -> List[str]:
+    from runtime import hotfix
     from runtime.approvals.gates import final_status
     from runtime.common import head_sha
 
     problems = []
     if st["state"] != "ready_to_merge":
         problems.append(f"state is not ready_to_merge ({st['state']})")
-    if st["required_gates"].get("final"):
+    if st["required_gates"].get("final") and not hotfix.is_open(st):
         fs = final_status(feature, st)
         if not fs["valid"]:
             problems.append("no valid final approval: " + str(fs["reason"] or "not approved"))

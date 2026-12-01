@@ -39,6 +39,7 @@ def _replace_block(text: str, name: str, body: str) -> str:
 
 
 def status_block(feature: Feature) -> str:
+    from runtime import hotfix
     from runtime.approvals.gates import design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
 
@@ -68,6 +69,11 @@ def status_block(feature: Feature) -> str:
     ]
     if st.get("parent"):
         lines.insert(3, f"| {t(lang, 'part_of')} | {st['parent']} |")
+    if hotfix.is_open(st):
+        pending = " + ".join(hotfix.pending_gates(feature, st))
+        due = st["hotfix"].get("due_at")
+        lines.insert(len(lines) - 1, f"| {t(lang, 'hotfix')} | " + (t(lang, "hotfix_due", gates=pending, due=due) if due
+                                                      else t(lang, "hotfix_no_due", gates=pending)) + " |")
     return "\n".join(lines)
 
 

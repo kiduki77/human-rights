@@ -947,6 +947,10 @@ def on_enter_state(feature: Feature, state: str, rng: Optional[random.Random] = 
         save(feature, data)
     if not gate:
         return False
+    from runtime import hotfix
+
+    if hotfix.is_open(feature.state()):
+        return False
     s = settings(feature.ws)
     if not s["enabled"] or gate not in s["gates"]:
         return False
@@ -1029,12 +1033,14 @@ def flag(feature: Feature, item: str, by: str, note: str, proof: Optional[Dict[s
     return {"caught": False, "scattershot": False, "message": FLAG_NOTED[lang].format(id=item)}
 
 
-def record_decision(feature: Feature, gate: str, by: str, named: int, approved: bool) -> None:
+def record_decision(feature: Feature, gate: str, by: str, named: int, approved: bool,
+                    deferred: bool = False) -> None:
     s = settings(feature.ws)
     data = load(feature)
     data.setdefault("approvals", []).append({
         "gate": gate, "by": by, "at": now(), "named": named, "approved": approved,
-        "drills_on": s["enabled"] and gate in s["gates"],
+        "drills_on": s["enabled"] and gate in s["gates"] and not deferred,
+        **({"deferred": True} if deferred else {}),
     })
     save(feature, data)
 

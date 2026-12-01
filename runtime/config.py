@@ -50,6 +50,9 @@ scheduler:
 groups:
   max_active_children: 1
 
+hotfix:
+  review_within_hours: 24
+
 redpill:
   enabled: false
   one_in: 10

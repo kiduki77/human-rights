@@ -115,12 +115,12 @@ def _force(feature: Feature, st: Dict[str, Any], target: str, reason: str) -> No
 
 
 def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, note: str,
-                   proof: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                   proof: Optional[Dict[str, Any]] = None, deferred: bool = False) -> Dict[str, Any]:
     from runtime.verification.plan_check import check_plan
 
     if not by:
         raise HRError("--by (approver) is required")
-    if st["state"] != "awaiting_design_approval":
+    if not deferred and st["state"] != "awaiting_design_approval":
         raise GateError(f"design approval is only possible in awaiting_design_approval (current: {st['state']})")
     pc = check_plan(feature.requirements(), feature.task_graph(), feature.test_plan(), st["mode"])
     if not pc["ok"]:
@@ -130,7 +130,8 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
         raise GateError("design.md is missing")
     from runtime import redpill
 
-    redpill.check_before_approval(feature, "design")
+    if not deferred:
+        redpill.check_before_approval(feature, "design")
     fp = fingerprint(feature.ws.root)
     record = {
         "gate": "design",
@@ -138,6 +139,7 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
         "approved_at": now(),
         "via": "cli",
         **(proof or {}),
+        **({"deferred": True} if deferred else {}),
         "scope": scope or "entire design",
         "note": note,
         "requirements_revision": feature.requirements().get("revision"),
@@ -146,19 +148,19 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
         "base_commit_sha": fp.get("commit_sha"),
     }
     ev = feature.emit("approval_granted", gate="design", approver=by, bundle_hash=record["bundle_hash"],
-                      actor=f"human:{by}", **(proof or {}))
+                      actor=f"human:{by}", **({"deferred": True} if deferred else {}), **(proof or {}))
     record["event_hash"] = ev["hash"]
     st["approvals"]["design"] = record
     return record
 
 
 def approve_final(feature: Feature, st: Dict[str, Any], by: str, risks: str, note: str,
-                  proof: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                  proof: Optional[Dict[str, Any]] = None, deferred: bool = False) -> Dict[str, Any]:
     from runtime.verification import evidence, failures
 
     if not by:
         raise HRError("--by (approver) is required")
-    if st["state"] != "awaiting_final_approval":
+    if not deferred and st["state"] != "awaiting_final_approval":
         raise GateError(f"final approval is only possible in awaiting_final_approval (current: {st['state']})")
     fp = fingerprint(feature.ws.root)
     if not fp["git"]:
@@ -185,13 +187,15 @@ def approve_final(feature: Feature, st: Dict[str, Any], by: str, risks: str, not
     unreviewed = review.problems(feature, st, dispositions=True)
     if unreviewed:
         raise GateError("; ".join(unreviewed))
-    redpill.check_before_approval(feature, "final")
+    if not deferred:
+        redpill.check_before_approval(feature, "final")
     record = {
         "gate": "final",
         "approver": by,
         "approved_at": now(),
         "via": "cli",
         **(proof or {}),
+        **({"deferred": True} if deferred else {}),
         "commit_sha": fp["commit_sha"],
         "code_tree": fp["code_tree"],
         "tests": {"passed": len(summ["rows"]), "run_ids": [r["run"]["run_id"] for r in summ["rows"]]},
@@ -200,7 +204,8 @@ def approve_final(feature: Feature, st: Dict[str, Any], by: str, risks: str, not
         "note": note,
     }
     ev = feature.emit("approval_granted", gate="final", approver=by, commit_sha=fp["commit_sha"],
-                      code_tree=fp["code_tree"], actor=f"human:{by}", **(proof or {}))
+                      code_tree=fp["code_tree"], actor=f"human:{by}", **({"deferred": True} if deferred else {}),
+                      **(proof or {}))
     record["event_hash"] = ev["hash"]
     st["approvals"]["final"] = record
     return record

@@ -415,6 +415,7 @@ def new_state(fid: str, title: str, request: str) -> Dict[str, Any]:
         "approvals": {"design": None, "final": None, "split": None},
         "children": [],
         "invalidated_approvals": [],
+        "hotfix": None,
         "git": {"branch": None, "base_sha": None, "last_seen_head": None},
         "github": {"feature_issue": None, "task_issues": {}, "prs": {}, "commits": {}, "last_synced_at": None},
         "parallel": {"integration_branch": None, "worktrees": {}, "batches": []},

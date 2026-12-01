@@ -280,6 +280,88 @@
         "type": "object"
       }
     },
+    "hotfix": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "via": {
+          "enum": [
+            "cli",
+            "chat"
+          ]
+        },
+        "quote": {
+          "type": "string"
+        },
+        "prompt_sha256": {
+          "type": "string"
+        },
+        "declared_at": {
+          "type": "string"
+        },
+        "deferred_gates": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "design",
+              "final"
+            ]
+          }
+        },
+        "drills_skipped": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "design",
+              "final"
+            ]
+          }
+        },
+        "review_hours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "review_started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "due_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "reason",
+        "by",
+        "declared_at",
+        "deferred_gates",
+        "review_hours"
+      ]
+    },
     "git": {
       "type": "object"
     },

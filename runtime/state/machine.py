@@ -79,9 +79,10 @@ APPROVAL_STATES = ("awaiting_design_approval", "awaiting_final_approval", "await
 
 
 def _wording(feature: Feature, target: str) -> List[str]:
-    from runtime import prose
+    from runtime import hotfix, prose
 
-    if target not in APPROVAL_STATES or prose.settings(feature.ws)["mode"] != "error":
+    reviewed_later = target in hotfix.DOCUMENT_TARGETS and hotfix.is_open(feature.state())
+    if (target not in APPROVAL_STATES and not reviewed_later) or prose.settings(feature.ws)["mode"] != "error":
         return []
     hits = prose.check(feature, prose.doc_names(feature))
     if not hits:
@@ -147,7 +148,7 @@ def _recheck_problems(feature: Feature, st: Dict[str, Any]) -> List[str]:
 
 def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
     from runtime.approvals.gates import design_status, final_status
-    from runtime import groups
+    from runtime import groups, hotfix
     from runtime.verification import failures
     from runtime.verification.plan_check import check_plan
 
@@ -159,6 +160,10 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
         return [f"cannot leave terminal state {cur}"]
     if target in ALWAYS_ALLOWED:
         return []
+    if target == "completed" and hotfix.is_open(st):
+        problems.append("this hotfix is not reviewed yet: it stays open until the human approves "
+                        f"({', '.join(hotfix.pending_gates(feature, st)) or 'nothing is pending'}) with "
+                        "`hr hotfix review design|final --quote`")
     if cur == "blocked":
         if target != st.get("state_before_block"):
             return [f"from blocked you can only return to the previous state ({st.get('state_before_block')})"]
@@ -168,6 +173,9 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
     if target not in TRANSITIONS.get(cur, ()):
         return [f"transition not allowed: {cur} -> {target} (allowed: {', '.join(TRANSITIONS.get(cur, ()) + ALWAYS_ALLOWED)})"]
 
+    deferred = hotfix.is_open(st)
+    if deferred and target in hotfix.GATE_TARGETS:
+        return [hotfix.refusal(target)]
     problems += _wording(feature, target)
     if target in redpill_gates():
         from runtime import redpill
@@ -204,7 +212,8 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
                         "least) and run `hr classify` before moving on")
 
     problems += _floor_problems(feature, st, target)
-    if target in LATE_STATES and st["required_gates"].get("design") and not design_status(feature, st)["valid"]:
+    if (target in LATE_STATES and st["required_gates"].get("design") and not deferred
+            and not design_status(feature, st)["valid"]):
         problems.append("the design gate is required but has no valid approval - it became required after execution "
                         "started. Go back (executing -> clarifying, or rework_required -> planning -> "
                         "awaiting_design_approval) and ask the human to approve the design first")
@@ -213,12 +222,12 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
     if target == "awaiting_design_approval" or (target == "executing" and mode in ("L2", "L3")):
         pc = check_plan(req, feature.task_graph(), feature.test_plan(), mode or "L3")
         problems += [f"[plan hard-fail] {p}" for p in pc["hard_fail"]]
-        if target == "awaiting_design_approval" and not (feature.dir / "design.md").exists():
-            problems.append("design.md is missing")
+        if (target == "awaiting_design_approval" or (target == "executing" and deferred))                 and not (feature.dir / "design.md").exists():
+            problems.append("design.md is missing" + (" (a hotfix still writes it: the later review reads it)" if deferred else ""))
 
     if target == "executing":
         problems += [f"[unresolved requirement] {q}" for q in _open_blocking_questions(req)]
-        if st["required_gates"].get("design") and not design_status(feature, st)["valid"]:
+        if st["required_gates"].get("design") and not deferred and not design_status(feature, st)["valid"]:
             problems.append("no valid design approval (the human approves in chat; recorded with `hr approve design --quote`)")
 
     if cur == "verifying_tasks" and target == "integrating":
@@ -238,7 +247,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
         problems += tests_gate(feature, st, strict=False)
 
     if target in ("awaiting_final_approval", "ready_to_merge") and cur == "integrating":
-        if target == "ready_to_merge" and st["required_gates"].get("final"):
+        if target == "ready_to_merge" and st["required_gates"].get("final") and not deferred:
             problems.append("final approval is required - go to awaiting_final_approval")
         problems += [f"[integration] {p}" for p in tests_gate(feature, st, strict=mode not in LENIENT_MODES)]
         if mode in ("L2", "L3"):
@@ -303,6 +312,8 @@ def _group_guards(feature: Feature, st: Dict[str, Any], cur: str, target: str) -
 
 
 def transition(feature: Feature, target: str, reason: str = "", actor: str = "agent") -> Dict[str, Any]:
+    from runtime import hotfix
+
     if target not in STATES:
         raise HRError(f"unknown state: {target}")
     st = feature.state()
@@ -325,6 +336,8 @@ def transition(feature: Feature, target: str, reason: str = "", actor: str = "ag
         st["kind"] = "feature"
         st["size"] = None
     st["state"] = target
+    if target == "ready_to_merge" and hotfix.is_open(st):
+        hotfix.start_review(feature, st)
     feature.save_state(st)
     feature.emit("state_changed", **{"from": prev, "to": target, "reason": reason, "actor": actor})
     if st.get("kind") != kind:
@@ -333,7 +346,7 @@ def transition(feature: Feature, target: str, reason: str = "", actor: str = "ag
         if groups.place(feature, st):
             st = feature.state()
     _redpill_hooks(feature, prev, target)
-    if target == "awaiting_split_approval":
+    if target == "awaiting_split_approval" or (target in hotfix.DOCUMENT_TARGETS and hotfix.is_open(st)):
         from runtime import docs
 
         docs.render(feature)
@@ -375,6 +388,7 @@ def unblock(feature: Feature, by: str, note: str, proof: Optional[Dict[str, Any]
 
 
 def next_human_decision(feature: Feature, st: Dict[str, Any], lang: str = "en") -> Optional[str]:
+    from runtime import hotfix
     from runtime.i18n import t
 
     s = st["state"]
@@ -393,6 +407,8 @@ def next_human_decision(feature: Feature, st: Dict[str, Any], lang: str = "en") 
         if qs:
             return t(lang, "decide_questions", qs="; ".join(qs[:5]))
     if s == "ready_to_merge":
+        if hotfix.is_open(st):
+            return t(lang, "decide_hotfix", gates=" + ".join(hotfix.pending_gates(feature, st)))
         return t(lang, "decide_merge")
     return None
 
