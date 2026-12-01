@@ -144,6 +144,9 @@ The files fall into two parts, each with its own hash in the approval record:
 
 - **intent**: all of `requirements.json` (requirements, decisions, impact, and whatever else the file
   holds) and `test-plan.json`, the verification contract. Adding a test changes it, so it needs re-approval.
+  When the human chose a UI prototype, `prototype_ref` (its hash) and the bounds taken from it are in
+  `requirements.json`, so the choice is part of what they approve. The overview block and the review page show it
+  ([elicitation](elicitation.md#ui-changes-show-options-first)).
 - **plan**: `design.md` and the plan fields of `task-graph.json`.
 
 `hr approve design` approves both. By default L2 and L3 require both parts, as before. The owner can list modes

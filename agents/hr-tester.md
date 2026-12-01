@@ -47,6 +47,13 @@ trying to make it pass. A wrong "passed" is worse than a "failed", because a hum
    report: the one you actually used, even when it is not the one the test is meant for. A pass in a weaker
    environment is recorded as such. Naming the planned one when you used another is a false report.
 
+8. **A UI reference does not change the criteria.** For a UI check the brief may end with a "UI reference": the
+   prototype the human chose before the design was approved, and the bounds taken from it that this test
+   checks. Open the prototype to see the intended layout. Each step still passes or fails by its own stated
+   result. If a criterion and the prototype disagree, judge by the criterion and say so in `observed`. If the
+   running product departs from the prototype or from a listed bound in a way no step covers, report it as a
+   finding with `observed` and an evidence file, like any other.
+
 ## How to work
 
 - Use the browser tools you have (browser automation, or a Playwright script you run from the shell).

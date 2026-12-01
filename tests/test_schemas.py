@@ -6,6 +6,7 @@ import pytest
 
 from helpers import FAIL_CMD, L0_AXES, PASS_CMD, PY, Repo
 import test_groups
+import test_prototypes as tp
 import test_tester_findings as tf
 
 jsonschema = pytest.importorskip("jsonschema")
@@ -16,7 +17,7 @@ from runtime.state.store import INTERNAL_FILES
 SCHEMA_OF = {INTERNAL_FILES[key]: name for key, name in SCHEMA_FOR.items()}
 SCHEMA_OF["events.jsonl"] = "event.schema.json"
 NO_SCHEMA = {"redpill.json", "redpill-pool.json", "grading-sample.json"}
-NOT_FILES = {"logs", "cache"}
+NOT_FILES = {"logs", "cache", "prototypes"}
 
 
 def check(case, root):
@@ -107,3 +108,19 @@ class GroupFilesTest(test_groups.GroupBase):
         code, out = self.r.hr("transition", "blocked", "--reason", "waiting for the owner")
         self.assertEqual(code, 0, out)
         check(self, self.r.root)
+
+
+class PrototypeFilesTest(tp.Base):
+    def test_the_record_through_options_a_rejection_a_choice_and_a_skip(self):
+        self.two()
+        self.assertIn("prototypes.json", check(self, self.r.root))
+        self.assertEqual(self.pick("none", ["PROTO-001: too dense"])[0], 0)
+        check(self, self.r.root)
+        self.add("c.html", "Medium", width=360)
+        self.add("d.html", "Tall", width=400)
+        self.assertEqual(self.pick("PROTO-004", ["PROTO-004: keep the map"])[0], 0)
+        check(self, self.r.root)
+        self.r.say("never mind, no prototypes for this")
+        self.assertEqual(self.r.hr("clarify", "--ui", "skip", "--quote", "no prototypes for this")[0], 0)
+        self.assertIn("prototypes.json", check(self, self.r.root))
+

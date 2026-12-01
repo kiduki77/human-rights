@@ -34,9 +34,12 @@ hr.cmd
 **/.internal/cache/
 **/evidence/
 **/review.html
+**/.internal/prototypes/
+**/prototypes.html
 """
 
-GITIGNORE_REQUIRED = (".local/", "**/.internal/logs/", "**/.internal/cache/", "**/evidence/", "**/review.html")
+GITIGNORE_REQUIRED = (".local/", "**/.internal/logs/", "**/.internal/cache/", "**/evidence/", "**/review.html",
+                      "**/.internal/prototypes/", "**/prototypes.html")
 
 INTERNAL_FILES = {
     "state": "state.json",
@@ -47,6 +50,7 @@ INTERNAL_FILES = {
     "failures": "failures.json",
     "findings": "findings.json",
     "split": "split.json",
+    "prototypes": "prototypes.json",
 }
 
 LOCK_STALE_AFTER = 30

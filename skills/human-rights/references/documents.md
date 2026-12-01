@@ -55,8 +55,13 @@ and how often the reviewer has to ask again, not by how thorough they look.
   and the tests that check it, and for an empty list the reason. Red pill may change a row of it or leave one out at the
   design gate, never add one. A template
   without the block still renders, and `hr doc-check` does not require it.
+- **A chosen UI prototype is shown, not typed.** After a prototype step ([elicitation](elicitation.md#ui-changes-show-options-first)),
+  the `<!-- hr:prototype -->` block, in the same section as the bounds, lists the options with their hashes, which
+  one the human chose, their notes, and the bounds taken from it. The block is empty when there was no prototype
+  step. Red pill does not plant into it. A template without the block still renders, but `hr doc-check` then
+  refuses an `overview.md` whose feature has a prototype step.
 - Never type result, step, or decision tables by hand. Keep the `<!-- hr:status -->`, `<!-- hr:focus -->`,
-  `<!-- hr:bounds -->`, `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
+  `<!-- hr:bounds -->`, `<!-- hr:prototype -->`, `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
   templates and run `hr render`. The results table shows, per test, who runs it, its pass criteria, and its estimated time.
 - Write in `docs.language` (config), or in the user's language if they ask. Keep IDs, commands and markers as is.
 

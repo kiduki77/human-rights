@@ -222,6 +222,10 @@
         ]
       }
     },
+    "prototype_ref": {
+      "type": "string",
+      "description": "the hash of the prototype the human chose (`hr clarify --ui`): the full value in prototypes.json `chosen.hash`, or a prefix of at least 8 characters. It is part of the intent the human approves"
+    },
     "constraints": {
       "description": "measurable bounds; optional at L2, required at L3 (or say why there are none)",
       "type": "array",
@@ -250,6 +254,10 @@
           "target": {
             "type": "string",
             "description": "the value or range it must stay within; required at L2 and L3"
+          },
+          "prototype_ref": {
+            "type": "string",
+            "description": "set when this bound was taken from the prototype the human chose: the same value as the top-level `prototype_ref`"
           },
           "supersedes": {
             "anyOf": [
@@ -328,6 +336,10 @@
             "type": "string",
             "description": "the words of the request this was clarified from, and how"
           },
+          "prototype_ref": {
+            "type": "string",
+            "description": "set when this bound was taken from the prototype the human chose: the same value as the top-level `prototype_ref`"
+          },
           "supersedes": {
             "anyOf": [
               {
@@ -404,6 +416,10 @@
           "clarified_from": {
             "type": "string",
             "description": "the words of the request this was clarified from, and how"
+          },
+          "prototype_ref": {
+            "type": "string",
+            "description": "set when this bound was taken from the prototype the human chose: the same value as the top-level `prototype_ref`"
           },
           "supersedes": {
             "anyOf": [

@@ -104,6 +104,12 @@ def cmd_review_submit(ws: Any, args: Any) -> int:
     f = ws.resolve(getattr(args, "feature", None))
     cli._revalidate(f)
     st = f.state()
+    if st["state"] == "clarifying":
+        from runtime import prototypes
+
+        if prototypes.active(f):
+            # no gate is open while clarifying; the one block recorded here is the human's pick of a UI prototype
+            return prototypes.submit(ws, args, f, st)
     gate = next((g for g, s in GATE_STATES.items() if s == st["state"]), None)
     if gate is None:
         raise GateError(f"{f.id} is in {st['state']}, and no approval is waiting. A pasted review is recorded only "

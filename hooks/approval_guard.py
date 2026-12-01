@@ -20,6 +20,7 @@ HUMAN_ONLY_COMMANDS = [
     r"hotfix\s+(?:start|review)",
     r"policy\s+(?:set|unset|add|remove|override|accept)",
     r"intent\s+(?:promote|remove|accept)",
+    r"clarify\s+(?:(?:--ui|-f\s+\S+|--feature\s+\S+)\s+)*skip",
     r"autonomy\s+set\s+[\"']?(?:risk-autonomous|intent-driven)",
 ]
 INTERNAL_FILES = [
@@ -27,6 +28,7 @@ INTERNAL_FILES = [
     r"test-results\.json",
     r"failures\.json",
     r"findings\.json",
+    r"prototypes\.json",
     r"events\.jsonl",
     r"review-rounds\.json",
     r"redpill(?:-pool)?\.json",

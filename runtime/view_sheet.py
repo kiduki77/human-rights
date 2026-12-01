@@ -74,10 +74,14 @@ def extend_model(feature: Any, m: Dict[str, Any], st: Dict[str, Any], lang: str)
                      "covered": covered})
     m["impact"] = rows
     plan = {x.get("id"): x for x in feature.test_plan().get("tests", [])}
+    from runtime import prototypes
+
+    m["prototype"] = prototypes.page_model(feature)
     # a drill on the bounds block changes or drops a row here as it does in the table (same rows, same cells)
     m["bounds"] = redpill.plant_bounds(feature, [
         {"id": str(x.get("id", "")), "kind": key, "text": str(x.get("text", "")),
          "target": str(x.get("target") or ""), "clarified": str(x.get("clarified_from") or ""),
+         "prototype": bool(x.get("prototype_ref")),
          "tests": [i for i in x.get("tests") or [] if isinstance(i, str)],
          "checked": any(plan.get(i, {}).get("type") not in (None, "static") for i in x.get("tests") or [])}
         for key, _, _ in BOUNDS for x in bound_items(req, key)])
@@ -176,6 +180,18 @@ def design_sections(sh: Sheet) -> List[Dict[str, Any]]:
         row = _row(sh, k, "SCOPE-1", "", kind="scope", title=S["sec_scope"])
         row["in"], row["out"] = m["scope"]["in"], m["scope"]["out"]
         scope_rows.append(row)
+    # the UI prototype the human chose is part of the intent they approve: it leads the section, and the bounds
+    # taken from it follow
+    proto = m.get("prototype")
+    if proto:
+        meta = _meta(f"{S['fld_proto_hash']}: {proto['hash']}", S["fld_proto_chose"],
+                     f"{S['fld_proto_notes']}: {' / '.join(proto['notes'])}" if proto["notes"] else "",
+                     f"{S['fld_proto_others']}: {', '.join(proto['others'])}" if proto["others"] else "",
+                     f"{S['fld_proto_bounds']}: {', '.join(proto['bounds'])}" if proto["bounds"] else "",
+                     S["fld_proto_changed"] if proto["changed"] else "")
+        scope_rows.append(_row(sh, sh.key(proto["id"]), proto["id"], f"{proto['title']}: {proto['summary']}", meta,
+                               gap=S["fld_proto_changed"] if proto["changed"] else None, state_gap=proto["changed"],
+                               tag="prototype"))
     # constraints, invariants and forbidden changes sit with the scope, each with the tests that check it
     by_test = {x["id"]: x for x in m.get("tests", [])}
     for b in m.get("bounds", []):
@@ -185,7 +201,8 @@ def design_sections(sh: Sheet) -> List[Dict[str, Any]]:
             extra += [sb["k"], sb["criterion_k"]] + [s["k"] for s in sb["steps"]]
         gap = None if b["checked"] else S["no_test_bound"]
         meta = _meta(f"{S['fld_target']}: {b['target']}" if b["target"] else "",
-                     f"{S['fld_clarified']}: {b['clarified']}" if b["clarified"] else "")
+                     f"{S['fld_clarified']}: {b['clarified']}" if b["clarified"] else "",
+                     f"{S['fld_from_prototype']}: {proto['id']}" if b.get("prototype") and proto else "")
         scope_rows.append(_row(sh, sh.key(b["id"]), b["id"], b["text"], meta, subs=subs, gap=gap, state_gap=bool(gap),
                                extra_targets=extra, tag=b["kind"]))
     # what the owner decided for the paths and concepts this change touches: the invariants it must keep, and any entry

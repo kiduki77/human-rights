@@ -162,10 +162,11 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
 
     pc = check_plan(feature.requirements(), feature.task_graph(), feature.test_plan(), st["mode"],
                     environments.of(feature), probe.required(feature, st))
-    from runtime import check_packs, drift
+    from runtime import check_packs, drift, prototypes
 
     pc["hard_fail"] += oracle.plan_problems(feature)[0] + check_packs.plan_problems(feature)[0]
     pc["hard_fail"] += drift.plan_problems(feature)[0]
+    pc["hard_fail"] += prototypes.plan_problems(feature)[0]
     if pc["hard_fail"]:
         raise GateError("cannot approve while plan hard-fails remain:\n  - " + "\n  - ".join(pc["hard_fail"]))
     arts = design_artifacts(feature)

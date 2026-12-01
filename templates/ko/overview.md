@@ -16,6 +16,8 @@
 ## 지켜야 할 것
 <!-- hr:bounds:start -->
 <!-- hr:bounds:end -->
+<!-- hr:prototype:start -->
+<!-- hr:prototype:end -->
 
 ## 핵심 변경
 [FILL: 3-5줄 또는 작은 전/후 비교 표. 변경을 그린 다이어그램은 design.md 에 있으니 여기서 링크]

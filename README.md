@@ -413,6 +413,18 @@ message, refuses it if the plan has changed or no gate is open, and records each
 and the verdict as it would an approval or a change request. A comment on the planted row of a red pill drill
 is a catch, as in chat. The page has no button that approves: a decision still needs your words in chat.
 
+### See options first, for a UI change
+
+Layout, width and density are hard to describe and easy to point at. For a request about UI, the agent runs
+`hr clarify --ui` (the runtime never starts it by itself), writes 2 to 3 offline HTML prototypes, and
+`hr view --prototypes --open` shows them side by side. You pick one, or "none of these", write what to adjust,
+and copy a block into the chat. The agent records it with `hr review-submit --quote`, and your choice becomes part
+of the intent you approve: its hash and the width range, placement, density and preserved regions taken from it
+are in `requirements.json`, in `overview.md`, and on the review page. The tester gets the prototype as a reference
+for the checks that name those bounds. The prototype files are git-ignored; the record (hashes, summaries, your
+choice and words) is committed. A preference that should outlive the feature reaches `.human-rights/intent/` only
+if you ask, through `hr intent promote`.
+
 ## Red pill mode
 
 <div align="center">
@@ -616,7 +628,8 @@ state of the feature. Records that were not visible at approval do not count.
 │   ├── details/                evidence you read only when you need it
 │   └── .internal/              machine data
 │       ├── requirements.json  task-graph.json  test-plan.json     written by the agent
-│       └── state.json  test-results.json  failures.json  events.jsonl  redpill.json  grading-sample.json  logs/    written by hr only
+│       ├── prototypes/         (git-ignored) offline HTML options of a UI change, from `hr clarify --ui`
+│       └── state.json  test-results.json  failures.json  events.jsonl  prototypes.json  redpill.json  grading-sample.json  logs/    written by hr only
 └── groups/GRP-002-login/                   a compound request, split into features
     ├── overview.md             the feature list, shared decisions, what was left out, group checks
     ├── .internal/              split.json, test-plan.json (group checks), state.json, events.jsonl

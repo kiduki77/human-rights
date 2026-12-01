@@ -1106,6 +1106,67 @@ is still one record and one command.
   hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
+
+## Prototype-first intent discovery for UI changes (issue 49)
+
+- **Text questions cannot settle layout.** "A clean mission panel on the right" leaves width, density and hierarchy
+  open, and the human cannot answer until they see options. Inside `clarifying`, the agent writes 2 to 3 offline
+  HTML prototypes, `hr view --prototypes` puts them on one picker page, and the human's choice comes back through
+  `hr review-submit`, the same quote-guarded path a design review takes. New code is `runtime/prototypes.py`
+  (the step, the record, the checks) and `runtime/view_prototypes.py` (the page). Nothing else was rebuilt.
+- **Default chosen for now (open question in the issue): the trigger is a command.** `hr clarify --ui` starts the
+  step. The agent runs it when the request is about UI or the human asks. The runtime never starts it: no flag on
+  `hr classify`, no rule on touched paths. A step that was started is not optional afterwards: `hr transition
+  planning` is refused while it is open, and plan-check hard-fails (so the design gate is too). Only the human can
+  end it without a choice, with `hr clarify --ui skip --quote`, a new human-only command, so an agent cannot start
+  a step and quietly drop it.
+- **Default chosen for now (open question in the issue): the HTML is git-ignored, the record is committed.** The
+  files are in `.internal/prototypes/` (`**/.internal/prototypes/` and the picker page `**/prototypes.html` are
+  added to the workspace `.gitignore`, also for workspaces made before). `.internal/prototypes.json` is committed
+  and written only by the runtime (it is in the hook's protected list): each option's id, title, one-line
+  summary and sha256 (line endings normalised), and the choice with who made it, how, the first line of the block
+  they pasted, and their notes. A fresh checkout has the record and not the files; the hash still identifies what
+  the human chose, and a missing file is a warning, not a failure. A file that is there and differs from the
+  chosen hash is a hard fail ("changed after the human chose it").
+- **The choice is part of the intent that is approved, with no change to the gate.** `requirements.json` holds
+  `prototype_ref` (the chosen hash; the full value or a prefix of at least 8 characters) and the layout and style
+  bounds taken from the prototype as ordinary `constraints`, `invariants` and `forbidden` items (#76) that carry
+  the same `prototype_ref`: a width range and density as constraints with a `target`, placement and preserved
+  regions as forbidden or invariant items. Both are in `requirements.json`, so they are in the intent hash of the
+  split design gate (#47): changing the choice or a bound after approval invalidates the approval and cascades as
+  before. A hard fail in plan-check: `prototype_ref` that is not the hash the human chose (a hand-written one
+  included, since the choice is recorded only by the runtime), a bound whose `prototype_ref` is another hash, and
+  a chosen prototype with no bound that carries it. The existing rule that a test stands behind each bound
+  applies to them.
+- **Where the human sees it.** `overview.md` has a generated `hr:prototype` block in the "What must stay true"
+  section: the options with hashes, the chosen one, their notes, and the ids of the bounds taken from it. The block
+  is empty without a prototype step, so other features show nothing. `hr doc-check` refuses an `overview.md` that
+  lacks the block when a step ran. The review page leads its first section with a row for the chosen prototype
+  (summary, hash, the notes, what was considered instead), and each bound taken from it says so. A comment on the
+  row works like any other, including in a second round. `hr status` names the step and, while it waits, the next
+  human decision.
+- **How the choice is recorded.** The picker page copies `[hrs prototypes FEAT-001 set:<hash>]`, `choice: PROTO-002`
+  (or `none`) and one `- PROTO-002: note` line per note. `hr review-submit` takes it while the feature is
+  `clarifying` with a step open; otherwise it behaves as before. It refuses a page for another set of options (the
+  `set:` hash covers each option's hash, so a changed file makes the page stale), an unknown option, and `none`
+  without a note. `none` keeps the notes, drops the set, and the next options get new ids. A later choice replaces
+  the earlier one, which is kept in `rounds`.
+- **The tester gets the prototype as a reference, not as a criterion.** `hr test-brief` adds the prototype file,
+  summary, the human's notes and the bounds of that prototype that the test checks (the test is named in the
+  bound's `tests`); a test no such bound names gets nothing. The pass criteria stay the judge. `hr-tester` is told
+  to report a departure the steps do not cover as a finding with evidence, like any other.
+- **Repository intent memory is only suggested.** The step never writes `.human-rights/intent/`. At the start it
+  prints the matching `preferences` and `decisions` (read-only), and after the choice it prints the
+  `hr intent promote preferences ... --rejected "<the other options>"` line for the owner to decide in chat. A test
+  checks that nothing under `intent/` is created and no `intent_changed` event is emitted.
+- **Red pill does not plant into the block**, for the reason given for the bounds block (issue 48): a plant would
+  have to read like the human's own choice. It is not in `GATE_BLOCKS`. The results, tasks, steps and decisions
+  tables do not name a prototype id, and the review page row is built from the record, not from a table.
+- **Left out.** The prototypes are not checked for quality or for using the repository's tokens: that is the
+  agent's work and the human's eye. The sandboxed frame stops scripts, so an interactive prototype shows its
+  initial state only. The picker has no responsive-width toggle. The offline check is a pattern check on
+  `src`, `href`, `url()` and `@import` and does not parse the HTML. `hr clarify` has no non-UI mode yet.
+  Constraints are written by the agent from the choice and notes; the runtime does not extract them.
 ## The code review also reports swallowed errors, weakened checks and broken invariants (issue 56)
 
 - **The review asked "is this code needed?" and missed the shortcuts that make a test pass.** An agent can catch

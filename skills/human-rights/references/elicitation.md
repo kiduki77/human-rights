@@ -64,6 +64,43 @@ Proposed defaults: keep the existing MAVLink library; show a toast when a 5th ve
   intended.
 - `requirements.md` is the readable form of this JSON. Note the same revision in it.
 
+## UI changes: show options first
+
+A request such as "add a clean mission panel on the right" leaves layout, width, density and hierarchy open, and
+people often cannot say what they want until they see it. When the request is about UI layout or interaction, or
+the human asks to see options, start the prototype step. The runtime never starts it on its own judgement; you
+do, with `hr clarify --ui`, while the feature is `clarifying`.
+
+1. `hr clarify --ui` creates `.internal/prototypes/` and prints the brief, plus the owner's earlier preferences
+   and decisions that match (read them; do not offer an option the owner has rejected).
+2. Write **2 to 3** HTML files there. Each is one self-contained file (inline CSS, no remote URL, no external
+   script, so it opens offline) that shows a **distinct** layout, width, density or visual hierarchy for the
+   change. Colour variations are not options. Use the repository's own tokens and styles where they exist, and
+   show the regions the change must not disturb.
+3. Register each: `hr clarify --ui add .human-rights/.../.internal/prototypes/narrow.html --title "Narrow panel"
+   --summary "280 px panel, one column, dense"`. The runtime stores its hash. The files are git-ignored; the
+   record in `prototypes.json` is committed.
+4. `hr view --prototypes --open` writes the picker page. The human looks at each option, chooses one (or
+   "none of these"), writes adjustment notes, and copies a block into the chat. Record it with
+   `hr review-submit --quote "<its first line>"`. Never retype it, and never write `prototypes.json`: it holds the
+   human's words and only the runtime writes it. If they choose none, their notes say what to change: write new
+   options and ask again.
+5. From the choice and the notes, write into `requirements.json`: `prototype_ref` (the hash `hr clarify --ui
+   status` prints), and the layout and style bounds the prototype shows, each carrying the same `prototype_ref`:
+   - `constraints`: the width range, the density, any dimension or token, each with a `target`;
+   - `invariants` and `forbidden`: the placement, and the regions that must be preserved ("the map area keeps its
+     size", "the existing toolbar is not moved");
+   - `clarified_from`: the human's note and how you read it. A bound needs tests like any other item, and a test
+     that checks one is given to `hr-tester` together with the prototype (`hr test-brief`).
+6. The runtime will not leave `clarifying` for `planning` while the step is open, and plan-check refuses when
+   `prototype_ref` is not the hash the human chose, when no bound carries it, or when the prototype file changed
+   after the choice. The choice, the notes and the bounds appear in the `hr:prototype` block of `overview.md` and
+   on the review page, so the human approves them with the rest of the intent. If the human decides the feature
+   needs no prototype, they say so in chat and you run `hr clarify --ui skip --quote "<their words>"`.
+
+A chosen preference reaches repository intent memory only if the human asks for it, through `hr intent promote`
+with their words ([intent](intent.md)). Never write `.human-rights/intent/` yourself.
+
 ## Requirements readiness gate
 
 Move on to `investigating` / `planning` only when all of these hold:
