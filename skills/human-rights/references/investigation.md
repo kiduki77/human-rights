@@ -47,6 +47,10 @@ it with the design.
 }
 ```
 
+- Before you write the table, `hr classify --probe` (or `hr impact --scan`) lists what the runtime found
+  without a model: files that usually change together with yours, and surfaces an invariant links to. Each
+  one needs a row here, found by you or not. See
+  [routing](routing.md#the-pre-probe-what-the-runtime-finds-without-a-model).
 - `change`: this place is edited. Name the task (`tasks`).
 - `check`: this place is not edited but must still work. Name a test that would show it broke (`tests`). A
   static check does not count. If no test exists, add one to the plan.

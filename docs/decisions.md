@@ -1106,6 +1106,47 @@ is still one record and one command.
   hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
+
+## A zero-token pre-probe for classification and impact (issue 53)
+
+- **The runtime finds what it can before the agent searches.** The search for other users of a change (issue
+  14) is the agent's, and the runtime cannot tell whether it was thorough. Files that always change together,
+  and surfaces an invariant links to, are facts in `git log` and the owner's files. `hr classify --probe`
+  prints them and records them as `impact_scan`; `hr impact --scan` does the same for the files touched so
+  far. No model reads anything. The probe does not change the mode and the router does not read it: the
+  history bump (`runtime/history.py`) stays the only thing here that can raise `risk`, and it reads event
+  logs, not `git log`.
+- **Default chosen for now (open question in the issue): co-change is scored over the last 200 commits.** A
+  file is a candidate when it changed in at least 3 commits together with the target paths and in at least
+  30% of the commits that touched them. All three numbers are in `config.yaml` (`impact_probe.lookback_commits`,
+  `min_cochanges`, `min_rate`). The rate is over commits that touched the targets, not over all commits, so a
+  busy repository does not hide a pair that changes together every time.
+- **Default chosen for now (open question in the issue): mechanical commits are skipped.** A commit touching
+  more than 50 files (`max_files_per_commit`) is skipped whole. A rename with no content change (`R100`) is
+  dropped, and a commit with nothing else in it is skipped. Lockfiles and generated files (`*.lock`,
+  `package-lock.json`, `*.min.js`, `dist/**`, and the lockfile names `size` already knows) never count, and
+  `impact_probe.ignore` adds globs. A rename that also edits the file counts under its new name only: history is
+  not followed across a rename. Merge commits are not read.
+- **A linked invariant surface is a path the invariant lists that the change does not touch.** The probe takes
+  the active invariants whose `paths` the target paths match, and the other entries of those `paths` are the
+  surfaces. An invariant matched only by `concepts`, or listing one path, has none: the runtime has no
+  deterministic way to read a concept. `hr intent relevant` still shows it.
+- **At L2 and L3 each candidate and surface needs a row in `impact.consumers`.** The plan check, the move to
+  design approval, `hr plan-check` and `hr impact --recheck` refuse an item that no row names. A row names it
+  when its `where` is the path, a folder above it, or inside the glob. The row must still pass the existing
+  checks: a `change` has a task, a `check` a real test, an `unrelated` a reason. Below L2 the list is information.
+  The recheck scans again on the written code and refuses before recording when something new turned up, so a
+  file that started to co-change during the work is not missed.
+- **The gates use the recorded scan when it was made for the paths declared now; otherwise they scan.** A scan
+  recorded for other paths is not trusted, and an agent that never runs `--probe` is still checked, because
+  the gate does the same work without being asked. With no declared path and no diff there is nothing to scan.
+- **Floor, policy and sensitive-path hits are reported, not required.** The floor and policy already raise the
+  mode, and a sensitive-looking name (`auth`, `.env`, `migrations`, ...) is a guess from the path. Requiring a
+  row for each would add rows nobody can answer. The patterns are built in, with `impact_probe.sensitive` for more.
+- **Left out:** no change to `hr classify` scoring, and no use of the scan as an axis input. Candidates are not
+  ranked by anything beyond the rate. A repository with a shallow clone has a short history and finds fewer
+  candidates. The state schema does not describe `impact_scan` (the schema allows extra keys, as for
+  `impact_recheck`).
 ## Checkpoints and rollback of task worktrees (issue 54)
 
 - **A failed task left its worktree in the broken state.** After the failure limit, or a breach of the change
