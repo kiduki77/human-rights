@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import Any, Dict, List, Optional
 
-from runtime import redpill, sample
+from runtime import hotfix, redpill, sample
 from runtime.common import fingerprint
 from runtime.state.store import Feature, Workspace
 
@@ -148,6 +148,7 @@ def feature_metrics(feature: Feature) -> Dict[str, Any]:
         "tokens": manual.get("tokens", 0),
         "agent_seconds": manual.get("agent_seconds", 0),
         "parallel_batches": par,
+        "hotfix": hotfix.stats(st),
         "redpill": redpill.stats(feature),
         "grading_sample": sample.stats([feature]),
     }
@@ -155,6 +156,20 @@ def feature_metrics(feature: Feature) -> Dict[str, Any]:
 
 def _sum_visibility(rows: List[Dict[str, Any]], key: str) -> Dict[str, float]:
     return {v: sum(r[key][v] for r in rows) for v in VISIBILITY}
+
+
+def hotfix_totals(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    found = [r["hotfix"] for r in rows if r.get("hotfix")]
+    waits = [h["review_wait_s"] for h in found if h["status"] == "reviewed" and h["review_wait_s"] is not None]
+    return {
+        "hotfixes": len(found),
+        "reviewed": sum(1 for h in found if h["status"] == "reviewed"),
+        "unreviewed": sum(1 for h in found if h["status"] in ("unreviewed", "overdue")),
+        "overdue": sum(1 for h in found if h["status"] == "overdue"),
+        "dropped": sum(1 for h in found if h["status"] == "dropped"),
+        "reviews_without_drills": sum(h["drills_skipped"] for h in found),
+        "mean_review_wait_s": round(sum(waits) / len(waits), 1) if waits else None,
+    }
 
 
 def aggregate(ws: Workspace) -> Dict[str, Any]:
@@ -185,6 +200,7 @@ def aggregate(ws: Workspace) -> Dict[str, Any]:
         "review_misses": sum(r["review_misses"] for r in rows),
         "total_tokens": sum(r["tokens"] for r in rows),
         "total_test_seconds": round(sum(r["test_seconds"] for r in rows), 2),
+        "hotfix": hotfix_totals(rows),
         "redpill": redpill.progress(ws),
         "grading_sample": sample.workspace_stats(ws),
         "rows": rows,

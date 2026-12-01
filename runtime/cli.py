@@ -158,9 +158,11 @@ def cmd_agents(ws: Workspace, args) -> int:
 
 
 def cmd_new(ws: Workspace, args) -> int:
+    from runtime import hotfix
     from runtime.state import machine
 
     ws.require_init()
+    hotfix.require_none_overdue(ws)
     fid = ws.next_feature_id(args.slug or args.title)
     f = Feature(ws, fid)
     for sub in ("tasks", "details", ".internal"):
@@ -271,9 +273,10 @@ def cmd_split_check(ws: Workspace, args) -> int:
 
 
 def cmd_start(ws: Workspace, args) -> int:
-    from runtime import groups
+    from runtime import groups, hotfix
     from runtime.state import machine
 
+    hotfix.require_none_overdue(ws)
     f = _feature(ws, args)
     st = f.state()
     if groups.is_group(st):
@@ -313,7 +316,7 @@ def cmd_start(ws: Workspace, args) -> int:
 
 
 def _status_data(f: Feature) -> Dict[str, Any]:
-    from runtime import groups, redpill, sample
+    from runtime import groups, hotfix, redpill, sample
     from runtime.approvals.gates import design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
     from runtime.verification import environments, evidence, failures, fidelity
@@ -350,6 +353,8 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "human_flags": [{"item": x["item"], "note": x.get("note", "")} for x in redpill.open_flags(f)],
         "grading_samples": sample.pending(f.ws),
         "block_reason": st.get("block_reason"),
+        "hotfix": hotfix.summary(f, st),
+        "open_hotfixes": [h for h in hotfix.open_in(f.ws) if h["feature_id"] != f.id],
         "git": fp,
         "next_human_decision": next_human_decision(f, st),
     }
@@ -408,15 +413,34 @@ def _format_status(d: Dict[str, Any]) -> str:
                      + " (`hr substitute`; final approval waits for the human's decision on each)")
     if d["block_reason"]:
         lines.append(f"blocked because: {d['block_reason']}")
+    lines += _hotfix_lines(d)
     lines.append(f"next human decision: {d['next_human_decision'] or 'none'}")
     return "\n".join(lines)
 
 
+def _hotfix_lines(d: Dict[str, Any]) -> List[str]:
+    from runtime import hotfix
+
+    lines = []
+    if d.get("hotfix") and d["hotfix"]["status"] in ("unreviewed", "overdue"):
+        lines.append("! " + hotfix.describe(d["hotfix"]))
+    for h in d.get("open_hotfixes", []):
+        due = f", due {h['due_at']}" if h["due_at"] else ""
+        late = ": no new feature starts until it is reviewed" if h["overdue"] else ""
+        lines.append(f"! {'OVERDUE' if h['overdue'] else 'unreviewed'} hotfix in {h['feature_id']} "
+                     f"({h['title']}){due}{late}")
+    return lines
+
+
 def cmd_status(ws: Workspace, args) -> int:
+    from runtime import hotfix
+
     ws.require_init()
     if not args.feature and not ws.active_feature_id():
         feats = ws.list_features()
         print("No active feature." + (f" Features: {', '.join(feats)}" if feats else ""))
+        for line in _hotfix_lines({"open_hotfixes": hotfix.open_in(ws)}):
+            print(line)
         return 0
     f = _feature(ws, args)
     notes = _revalidate(f)
@@ -1000,6 +1024,57 @@ def cmd_approve(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_hotfix(ws: Workspace, args) -> int:
+    from runtime import hotfix, human
+
+    f = _feature(ws, args)
+    _revalidate(f)
+    st = f.state()
+    if args.h_cmd == "start":
+        if args.quote is not None and args.reason:
+            raise HRError("the reason is the human's quoted words: pass --quote alone (--reason is for a human "
+                          "at a terminal, without --quote)")
+        if args.quote is None and not args.reason:
+            raise HRError("a hotfix needs the human's reason, in their own words: --quote \"<their words>\"")
+        who = human.resolve(ws, args.by, args.quote)
+        hotfix.declare(f, st, who.get("quote") or args.reason, who)
+        f.save_state(st)
+        h = st["hotfix"]
+        gates = " and ".join(h["deferred_gates"])
+        print(f"hotfix recorded: {who['by']} via {who['via']} | reason: {h['reason']}")
+        print(f"  deferred: the {gates} approval. The design and final documents are still written, tests and the "
+              "floor check still run, and red pill drills do not run on the review.")
+        print(f"  review within {h['review_hours']:g}h of the change being ready to merge. Until then the feature "
+              "stays open as an unreviewed hotfix, and no new feature starts once the deadline passes.")
+        print("  Next: `hr transition executing` (no design approval is needed).")
+        return 0
+    pending = hotfix.pending_gates(f, st) if hotfix.is_open(st) else []
+    gate = args.gate
+    if gate is None and pending:
+        raise HRError(f"name the gate the human is reviewing: design or final (pending: {', '.join(pending)})")
+    h = st.get("hotfix") or {}
+    since = (h.get("review_started_at") if gate == "final" else h.get("declared_at")) if args.quote is not None else None
+    who = human.resolve(ws, args.by, args.quote, since)
+    proof = human.proof_fields(who)
+    if gate is None:
+        if not hotfix.is_open(st):
+            raise GateError(f"{f.id} has no hotfix waiting for review")
+        hotfix.close(f, st, who["by"], proof)
+        f.save_state(st)
+        print(f"{f.id}: no gate is left to review, hotfix closed")
+        return 0
+    rec = hotfix.review(f, st, gate, who["by"], args.note or "", args.risks or "", proof)
+    f.save_state(st)
+    print(f"deferred {gate} approval recorded: {who['by']} via {who['via']} | "
+          + (f"bundle {rec['bundle_hash'][:12]}" if gate == "design" else f"commit {rec['commit_sha'][:10]}"))
+    left = hotfix.pending_gates(f, st) if hotfix.is_open(st) else []
+    if left:
+        print(f"still to review: {', '.join(left)}")
+    else:
+        print(f"{f.id}: hotfix reviewed. The feature can be completed once it is merged: `hr transition completed`")
+    return 0
+
+
 def cmd_view(ws: Workspace, args) -> int:
     from runtime import view
 
@@ -1448,6 +1523,10 @@ def cmd_metrics(ws: Workspace, args) -> int:
         print(f"  escaped defects: {metrics.fmt_visibility(data['escaped_defects_by_visibility'])}")
         print(f"  intent mismatch: {metrics.fmt_visibility(data['intent_mismatch_by_visibility'])}")
         print(f"  review misses (visible at approval only): {data['review_misses']:.0f}")
+        hf = data["hotfix"]
+        print(f"  hotfixes (review deferred): {hf['hotfixes']}, reviewed {hf['reviewed']} (mean wait "
+              f"{fd(hf['mean_review_wait_s'])}), unreviewed {hf['unreviewed']}, overdue {hf['overdue']}, "
+              f"dropped {hf['dropped']}, reviews without a drill {hf['reviews_without_drills']}")
         print(f"  ungated decisions checked by the human: {sample.fmt(data['grading_sample'])}")
         rp = data["redpill"]
         print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
@@ -1470,6 +1549,10 @@ def cmd_metrics(ws: Workspace, args) -> int:
     print(f"  escaped defects {d['escaped_defects']:.0f} ({metrics.fmt_visibility(d['escaped_defects_by_visibility'])})  |  "
           f"intent mismatch {d['intent_mismatch']:.0f} ({metrics.fmt_visibility(d['intent_mismatch_by_visibility'])})  |  "
           f"review misses {d['review_misses']:.0f}")
+    if d.get("hotfix"):
+        hf = d["hotfix"]
+        print(f"  hotfix: {hf['status']}, review due {hf['due_at'] or 'not started'}, review wait "
+              f"{fd(hf['review_wait_s'])}, drills skipped on {hf['drills_skipped']} gate(s)")
     print(f"  unnecessary question rate {d['unnecessary_question_rate']}  |  tokens {d['tokens']:.0f}  |  agent time {fd(d['agent_seconds'])}")
     print(f"  ungated decisions checked by the human: {sample.fmt(d['grading_sample'])}")
     rp = d["redpill"]
@@ -1862,6 +1945,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--scope")
     sp.add_argument("--note")
     sp.add_argument("--risks", help="residual risks accepted with the final approval")
+    sp = add("hotfix", cmd_hotfix, "[human decision: --quote from chat] start a hotfix that defers the design and final approval, or record the deferred review")
+    sp.add_argument("h_cmd", choices=("start", "review"))
+    sp.add_argument("gate", nargs="?", choices=("design", "final"), help="review: the gate the human is approving")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message (start: this is the reason)")
+    sp.add_argument("--reason", help="start, at a terminal without --quote: the human's reason")
+    sp.add_argument("--note")
+    sp.add_argument("--risks", help="residual risks accepted with the final review")
     sp = add("view", cmd_view, "write the plan as one HTML review page (tree, task graph, gaps, comments) and optionally open it")
     sp.add_argument("--open", action="store_true", help="open the page in the default browser")
     sp.add_argument("--out", help="where to write it (default: review.html next to overview.md)")
