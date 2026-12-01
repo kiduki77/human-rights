@@ -1106,3 +1106,46 @@ is still one record and one command.
   hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
+## Checkpoints and rollback of task worktrees (issue 54)
+
+- **A failed task left its worktree in the broken state.** After the failure limit, or a breach of the change
+  boundary, the feature went to `blocked` and the worktree kept whatever the last attempt left. The runtime now
+  records verified commits and, when the owner opts in, resets the worktree to one before it hands over.
+- **A checkpoint is a commit where tests passed on committed code.** `hr task <id> verified` records it (per
+  worktree, or for the feature when the task has none), and a `hr verify` after which every required
+  integration test passes on a clean tree records the feature's. It is kept in `state.json` (`checkpoint`, and
+  `parallel.worktrees.<task>.checkpoint`) and in a `checkpoint_recorded` event. Never on uncommitted code. A
+  checkpoint inside a worktree is recorded only after the scope check (issue 41) passed, because `verified`
+  refuses before it.
+- **Default chosen for now (open question in the issue): only isolated task worktrees are rolled back.** The
+  feature branch is never reset automatically. A failing run outside a task worktree still blocks the feature;
+  the block reason says the branch was not reset and names the feature's last checkpoint. Before any reset the
+  failed state is saved on the side branch `hr/failed/<FEAT-id>/<TASK-id>/<attempt>` (commits, uncommitted and
+  untracked files, through a temporary index so the worktree is not touched while it is saved), checked to hold
+  the worktree's tree, and the diff and a report go to `.internal/logs/`. If any of that fails, nothing is reset.
+- **Default chosen for now (open question in the issue): opt-in per repo.** `rollback.enabled` is `false` in
+  `config.yaml`. The autonomy profiles (issue 57) may turn it on in a preset later; this change only exposes the
+  key. With it off, nothing changes except that checkpoints are recorded.
+- **Triggers.** A test failing as many times in a row as `verification.max_same_failure_retries` allows, run in
+  a task worktree (`failures.on_failed`, before `force_block`). And `hr task <id> verified` refused by
+  `policy.boundary_problems` for a task in an active worktree. A policy file nobody recorded does not trigger
+  it. A task outside a worktree is only refused, as before. A scope breach (issue 41) is not a trigger: its
+  refusal has a cheap way on (revert, or `hr scope-change`), and a reset would take that away.
+- **Where it goes back to.** The task's checkpoint. With none, the commit the worktree started from
+  (`base_sha`), and the report says so. A checkpoint that is not in the worktree branch's history (a rebase)
+  is not used and nothing is reset. A worktree on another branch than its own is not touched.
+- **The environment comes back.** The shared paths are released before the reset and prepared again after
+  (issue 42), so a junction into the main checkout is never followed by `git clean`, and the worktree has its
+  `.venv` again. The setup command runs again too. Ignored files the failed attempt made stay: they are not
+  part of the saved state either.
+- **After it.** The task is `rework_required`, the worktree stays active at the checkpoint, the feature is
+  `blocked` as an escalation. The block reason carries the checkpoint, branch, diff and report, so
+  `hr status` shows them; `hr status` also lists each rollback. `hr unblock --quote` releases it, as before.
+  The report is in the language of `docs.language`, with secrets redacted; the side branch holds the files as
+  they were.
+- **`hr worktree rollback <task>` does the manual version.** Same saving and reset, no config key (it is an
+  explicit command, and the failed state is saved first), and it does not block the feature.
+- **Left out:** the boundary trigger is checked only at `hr task ... verified`, not on every transition, because
+  a transition cannot say which worktree caused the breach; and `policy.boundary_problems` measures the
+  integration checkout, so a limit crossed only inside a worktree shows once its work is merged. No rollback of
+  the feature branch, and no automatic delete of the `hr/failed/*` branches.

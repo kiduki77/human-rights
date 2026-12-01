@@ -28,6 +28,8 @@ dependencies are `verified`.
    - With uncommitted code changes, results don't count as L2/L3 evidence. Commit and re-run.
    - On failure, fix based on the printed output tail and the log path. When the same test fails as many
      times in a row as the limit allows (default 3), the runtime escalates to a human. Stop there.
+     With `rollback.enabled` and a task worktree, the worktree is first reset to its last verified checkpoint and
+     the failed state is kept on a side branch ([rollback](parallel.md#checkpoints-and-rollback)).
 6. When it passes: `hr task TASK-001 verified`. The runtime binds the run ids, commit SHA, and code tree.
    It refuses first when the task changed a file outside its `scope.paths`.
 7. Links: `hr gh link --task TASK-001 --commit <sha>`. If you opened a draft PR, add `--pr N`.
