@@ -237,6 +237,9 @@ lines, and its size line comes from `hr render`, as at L0.
   `--visible-at-approval yes|no`. Ask the human: "Was this visible in what you were shown when you approved?"
   Record their answer. Never infer it from the code or the documents, and never pick a default. Without an
   answer, do not record. Only `yes` counts as a review miss in `hr metrics`.
+  A `yes` record also needs `--category <kind>`, the kind of flaw it was, from the drill categories in
+  `references/cli.md`. Choose the nearest one to what the human described, and ask if two fit. Red pill drills
+  use it to plant the kinds the human misses for real more often; do not mention that to the human.
 
 ## 7. Sub-agents and parallel execution
 
