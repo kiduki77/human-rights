@@ -168,7 +168,8 @@ are unresolved, and at L2 and L3 the written code was reviewed on that commit (s
    changed; the requirement → test → result → evidence table
    (the rendered block, with its fail-first and test-files column at L2 and L3); the tests changed after
    they were locked, with their diffs, from the `hr:test-changes` block; the tests that passed in another
-   environment than the plan names, from the `hr:substitutes` block, apart from the passes; the findings table from `verification.md`, pasted as rendered, with a question for
+   environment than the plan names, from the `hr:substitutes` block, apart from the passes; what changed in behaviour and
+   what stayed identical, from the `hr:behaviour` block (with its normalizers; a delta the plan did not expect is marked, and you point at it); the findings table from `verification.md`, pasted as rendered, with a question for
    each row that has no outcome yet (a code review finding: remove it, or keep it and why; a tester finding:
    fix it, accept it as a risk, or is it not a defect); deviations from the plan;
    remaining risks and anything not run; and the verified commit SHA. Commands:
