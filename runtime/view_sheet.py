@@ -12,7 +12,7 @@ import random
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from runtime import docs, redpill, review_rounds
+from runtime import docs, drift, redpill, review_rounds
 from runtime.i18n import value
 from runtime.verification.plan_check import BOUNDS, bound_items
 
@@ -74,11 +74,14 @@ def extend_model(feature: Any, m: Dict[str, Any], st: Dict[str, Any], lang: str)
                      "covered": covered})
     m["impact"] = rows
     plan = {x.get("id"): x for x in feature.test_plan().get("tests", [])}
-    m["bounds"] = [{"id": str(x.get("id", "")), "kind": key, "text": str(x.get("text", "")),
-                    "target": str(x.get("target") or ""), "clarified": str(x.get("clarified_from") or ""),
-                    "tests": [i for i in x.get("tests") or [] if isinstance(i, str)],
-                    "checked": any(plan.get(i, {}).get("type") not in (None, "static") for i in x.get("tests") or [])}
-                   for key, _, _ in BOUNDS for x in bound_items(req, key)]
+    # a drill on the bounds block changes or drops a row here as it does in the table (same rows, same cells)
+    m["bounds"] = redpill.plant_bounds(feature, [
+        {"id": str(x.get("id", "")), "kind": key, "text": str(x.get("text", "")),
+         "target": str(x.get("target") or ""), "clarified": str(x.get("clarified_from") or ""),
+         "tests": [i for i in x.get("tests") or [] if isinstance(i, str)],
+         "checked": any(plan.get(i, {}).get("type") not in (None, "static") for i in x.get("tests") or [])}
+        for key, _, _ in BOUNDS for x in bound_items(req, key)])
+    m["owner"] = [x for x in drift.shown(feature, lang) if x["kind"] != "consistent"]
     m["introduces"] = _introduces(feature)
     m["not_verified"] = _not_verified(feature)
     ap = (st.get("approvals") or {}).get("design") or {}
@@ -185,6 +188,11 @@ def design_sections(sh: Sheet) -> List[Dict[str, Any]]:
                      f"{S['fld_clarified']}: {b['clarified']}" if b["clarified"] else "")
         scope_rows.append(_row(sh, sh.key(b["id"]), b["id"], b["text"], meta, subs=subs, gap=gap, state_gap=bool(gap),
                                extra_targets=extra, tag=b["kind"]))
+    # what the owner decided for the paths and concepts this change touches: the invariants it must keep, and any entry
+    # a decision of this feature replaces. Keyed apart from the feature's own ids, which may read alike (INV-001)
+    for o in m.get("owner", []):
+        scope_rows.append(_row(sh, sh.key("owner:" + o["id"]), o["id"], o["text"], _meta(o["note"]),
+                               gap=S["owner_open"] if o["open"] else None, state_gap=o["open"], tag="owner"))
     if scope_rows:
         out.append(_section(1, "scope", S["sec_scope"], S["hint_scope"], scope_rows))
     # 2 what the agent decided

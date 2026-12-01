@@ -16,7 +16,8 @@ approval, so a test that is easy to pass is worse than a test that is missing.
 
 1. **Your brief.** It holds `requirements.json` and the repository's test conventions: the paths of
    existing test files and test configuration, and the test commands earlier features used. It may also list
-   repository invariants.
+   repository invariants and check packs: failure modes of the domain the feature touches (authentication,
+   migration, vehicle commands, user interface). A check pack is reference, not a requirement.
 2. **Existing tests and test configuration**, to learn how tests are written and run here: the directory
    layout, the runner, the fixtures, how a test starts the product or calls it.
 3. **Public surfaces named in the requirements**: a documented command line, an API description, a schema a
@@ -37,6 +38,9 @@ from the requirements. A test that mirrors the internals is what you are here to
 - For each requirement, ask what a wrong implementation could still pass. Cover the cases that separate a
   right implementation from a plausible wrong one: the refused input, the empty case, the second request, the
   state left behind after a failure.
+- When the brief lists check pack items and a test you write would fail if an item broke, put the item's id in
+  that test's `check_items`. Never name an item the test does not check: a claim that is not true is worse than
+  an item left open, which the implementer answers.
 - A requirement that names no interface you can call from outside is not tested by guessing an interface and a
   name. Put it in `skipped` with the reason. The implementer writes its tests, and the human sees that it has
   no oracle test.

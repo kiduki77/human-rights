@@ -193,6 +193,13 @@ def cmd_classify(ws: Workspace, args) -> int:
         declared = list((st.get("routing") or {}).get("declared_paths") or [])
     else:
         declared = [x.strip() for x in args.paths.split(",") if x.strip()]
+    if args.probe:
+        if args.axes:
+            raise HRError("--probe only reports what the runtime finds; it does not classify. Run it first, then "
+                          "`hr classify --axes ...`")
+        return _probe_scan(ws, f, st, declared)
+    if not args.axes:
+        raise HRError("--axes is required (or --probe, to see what the runtime finds before you score)")
     tampered = floor.problem(ws, st, history=True) or policy.problem(ws, st, history=True)
     if tampered:
         raise GateError(tampered)
@@ -200,7 +207,8 @@ def cmd_classify(ws: Workspace, args) -> int:
     touched = floor.touched(ws, st, declared)
     hits = policy.hits(ws, st, declared)
     past = history.evaluate(ws, touched, exclude=f.id)
-    result = route(_read_json_arg(args.axes), flags, ws.config(), hits, past, lang_of(ws))
+    cfg = ws.config()
+    result = route(_read_json_arg(args.axes), flags, cfg, hits, past, lang_of(ws))
     old_probe = (st.get("routing") or {}).get("probe")
     notes = apply_route(st, result, now())
     st["routing"]["declared_paths"] = declared
@@ -217,7 +225,7 @@ def cmd_classify(ws: Workspace, args) -> int:
            history=result["history"])
     gates = ", ".join(sorted({f"{g['gate']} ({g['reason']})" for g in st["gate_reasons"]})) or "none"
     print(f"mode: {st['mode']}  |  required gates: {gates}")
-    for r in result["reasons"] + notes:
+    for r in result["reasons"] + notes + _autonomy_notes(ws, cfg):
         print(f"  - {r}")
     if probe:
         others = probe["consumers"]
@@ -228,6 +236,101 @@ def cmd_classify(ws: Workspace, args) -> int:
               "`--consumers`)")
     _print_size(st)
     _print_intent(ws, declared, [args.concept] if args.concept else [], quiet=True)
+    return 0
+
+
+def _print_scan(found: Dict[str, Any]) -> None:
+    from runtime import probe
+
+    h, cfg = found["history"], found["settings"]
+    print(f"paths: {', '.join(found['paths']) or 'none (pass --paths)'}")
+    print(f"co-changed files (last {cfg['lookback_commits']} commits: {h['commits']} read, {h['bulk']} bulk and "
+          f"{h['renames']} rename-only skipped, {h['with_target']} touched these paths; needs {cfg['min_cochanges']}+ "
+          f"times and {round(cfg['min_rate'] * 100)}%+):")
+    for c in found["cochange"]:
+        print(f"  - {probe.describe({'kind': 'cochange', **c})}")
+    if not found["cochange"]:
+        print("  none")
+    print("linked invariant surfaces:")
+    for inv in found["invariants"]:
+        print(f"  - {inv['id']}: {inv['text']}")
+        for s in inv["surfaces"]:
+            print(f"      also on `{s}`")
+        if not inv["surfaces"]:
+            print("      no other surface")
+    if not found["invariants"]:
+        print("  none")
+    for r in found["policy"]:
+        print(f"policy: `{r['pattern']}` ({r.get('source') or 'floor'}) -> {r['level']}: {', '.join(r['paths'])}")
+    for s in found["sensitive"]:
+        print(f"sensitive ({s['kind']}): {s['path']}")
+    for e in found["errors"]:
+        print(f"could not read: {e}")
+    wanted = probe.items(found)
+    if wanted:
+        print(f"at L2 and L3 each of these {len(wanted)} needs a row in `impact.consumers` "
+              "(change, check or unrelated with a reason)")
+
+
+def _probe_scan(ws: Workspace, f: Feature, st: Dict[str, Any], declared: List[str]) -> int:
+    from runtime import probe
+    from runtime.routing import floor, policy
+
+    tampered = floor.problem(ws, st) or policy.problem(ws, st)
+    if tampered:
+        raise GateError(tampered)
+    found = probe.scan(ws, st, declared)
+    probe.record(f, found)
+    _print_scan(found)
+    return 0
+
+
+def _autonomy_notes(ws: Workspace, cfg: Dict[str, Any]) -> List[str]:
+    from runtime.i18n import lang_of, t
+
+    lang = lang_of(ws)
+    out = []
+    for note in (cfg.get("autonomy") or {}).get("notes") or []:
+        values = {k: (t(lang, v) if k == "why" else v) for k, v in note.items() if k != "key"}
+        out.append(t(lang, note["key"], **values))
+    return out
+
+
+def cmd_autonomy(ws: Workspace, args) -> int:
+    from runtime import autonomy, human
+    from runtime.i18n import lang_of, t
+
+    ws.require_init()
+    lang = lang_of(ws)
+    if args.action == "set":
+        profile = args.profile
+        if profile not in autonomy.PROFILES:
+            raise HRError(f"hr autonomy set <profile>: the profile is one of {', '.join(autonomy.PROFILES)}")
+        if autonomy.is_loosening(ws, profile):
+            autonomy.refuse_without_boundary(ws, lang, profile)
+            who = human.resolve(ws, args.by, args.quote)
+        elif args.quote is not None:
+            who = human.resolve(ws, args.by, args.quote)
+        else:
+            who = {"by": args.by or "agent", "via": "unquoted"}
+        entry = autonomy.set_profile(ws, profile, who)
+        fid = ws.active_feature_id()
+        if fid:
+            actor = "agent" if who["via"] == "unquoted" else f"human:{who['by']}"
+            ws.resolve(fid).emit("autonomy_changed", actor=actor, action=entry["action"], before=entry["from"],
+                                 after=entry["to"], **human.proof_fields(who))
+        print(t(lang, "autonomy_set", action=t(lang, "autonomy_set_" + entry["action"]), before=entry["from"],
+                after=entry["to"], by=who["by"], via=who["via"]))
+        if fid:
+            print(t(lang, "autonomy_apply_later"))
+        return 0
+    cfg = ws.config()
+    a = cfg["autonomy"]
+    print(t(lang, "autonomy_line", effective=a["effective"], requested=a["requested"], owner=a["owner"]))
+    for line in _autonomy_notes(ws, cfg):
+        print(f"  ! {line}")
+    for name in autonomy.PROFILES:
+        print(f"  {'*' if name == a['effective'] else ' '} {name}: {t(lang, 'autonomy_desc_' + name.replace('-', '_'))}")
     return 0
 
 
@@ -357,6 +460,9 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "tasks": {"total": len(tasks), "by_status": _count(t.get("status", "planned") for t in tasks)},
         "tests": {"required": len(summ["rows"]), "by_status": summ["counts"]},
         "worktrees": {k: v.get("status") for k, v in (st.get("parallel") or {}).get("worktrees", {}).items()},
+        "checkpoint": st.get("checkpoint"),
+        "rollbacks": [{"task_id": k, **x} for k, v in (st.get("parallel") or {}).get("worktrees", {}).items()
+                      for x in v.get("rollbacks", [])],
         "unresolved_failures": [x["id"] for x in failures.unresolved(f)],
         "test_changes": [x["test"]["id"] for x in fidelity.pending(f)] if st.get("kind") != "group" else [],
         "substitutes": [x["test"]["id"] for x in environments.pending(f)],
@@ -414,6 +520,12 @@ def _format_status(d: Dict[str, Any]) -> str:
     if d.get("worktrees"):
         lines.append("worktrees: " + ", ".join(f"{k} {v}" for k, v in sorted(d["worktrees"].items()))
                      + (f"  ({len(active_wt)} active)" if active_wt else ""))
+    if d.get("checkpoint"):
+        c = d["checkpoint"]
+        lines.append(f"last verified checkpoint: {c['sha'][:10]} ({c.get('kind')}" + (f", {c['task_id']}" if c.get("task_id") else "") + ")")
+    for x in d.get("rollbacks") or []:
+        lines.append(f"rolled back: {x['task_id']} to {x['checkpoint'][:10]} ({x['trigger']}); failed work on {x['failed_ref']}; "
+                     f"report {x['report']}")
     if d.get("human_flags"):
         lines.append("human review flags: " + "; ".join(f"{x['item']}" + (f" ({x['note']})" if x["note"] else "") for x in d["human_flags"]))
     if d.get("grading_samples"):
@@ -568,12 +680,21 @@ def cmd_plan_check(ws: Workspace, args) -> int:
 
     f = _feature(ws, args)
     st = f.state()
-    res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
+    from runtime import probe
+
+    res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f),
+                     probe.required(f, st))
     from runtime import oracle
 
+    from runtime import check_packs
+
     o_hard, o_warn = oracle.plan_problems(f)
-    res["hard_fail"] += o_hard
-    res["warnings"] += o_warn
+    from runtime import drift
+
+    d_hard, d_warn = drift.plan_problems(f)
+    p_hard, p_warn = check_packs.plan_problems(f)
+    res["hard_fail"] += o_hard + p_hard + d_hard
+    res["warnings"] += o_warn + p_warn + d_warn
     res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
@@ -587,11 +708,20 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     return 0 if res["ok"] else 3
 
 
-def _boundary_gate(f: Feature, st: Dict[str, Any], status: str) -> None:
+def _boundary_gate(f: Feature, st: Dict[str, Any], status: str, task_id: str) -> None:
     from runtime.routing import policy
 
-    if status == "verified":
+    if status != "verified":
+        return
+    try:
         policy.enforce(f, st)
+    except GateError as exc:
+        from runtime.scheduler import checkpoints
+
+        note = checkpoints.on_boundary_breach(f, st, task_id, str(exc))
+        if note:
+            raise GateError(f"{exc}\n{note}")
+        raise
 
 
 def cmd_task(ws: Workspace, args) -> int:
@@ -608,7 +738,7 @@ def cmd_task(ws: Workspace, args) -> int:
     task = next((t for t in graph.get("tasks", []) if t["id"] == args.task_id), None)
     if task is None:
         raise HRError(f"no such task: {args.task_id}")
-    _boundary_gate(f, st, args.status)
+    _boundary_gate(f, st, args.status, task["id"])
     if args.status in ("in_progress", "implemented", "verified") and st["state"] not in ("executing", "verifying_tasks", "integrating"):
         raise GateError(f"implementation/verification status changes are only allowed in executing, verifying_tasks or integrating (current: {st['state']})")
     if args.status == "verified":
@@ -633,6 +763,10 @@ def cmd_task(ws: Workspace, args) -> int:
             "worktree": (st.get("parallel") or {}).get("worktrees", {}).get(task["id"], {}).get("status") == "active",
             "verified_at": now(),
         }
+        if fp["git"] and not fp["dirty"]:
+            from runtime.scheduler import checkpoints
+
+            checkpoints.record_task(f, task["id"], fp["commit_sha"], task["verified_evidence"]["run_ids"])
     prev = task.get("status", "planned")
     task["status"] = args.status
     if args.note:
@@ -750,6 +884,9 @@ def cmd_verify(ws: Workspace, args) -> int:
         runs = runner.run_tests(f, tests, timeout, env, retries, cwd=root_t,
                                 worktree_task=args.task if root_t != ws.root else None, max_parallel=parallel,
                                 rerun_base=args.rerun_base)
+    from runtime.scheduler import checkpoints
+
+    checkpoints.after_verify(f)
     failed = 0
     tests_by_id = {t["id"]: t for t in plan.get("tests", [])}
     for r in runs:
@@ -913,7 +1050,7 @@ def _agent_test(f: Feature, test_id: str) -> Dict[str, Any]:
 
 
 def cmd_test_brief(ws: Workspace, args) -> int:
-    from runtime import review
+    from runtime import check_packs, review
     from runtime.config import agent_settings
     from runtime.verification import runner
 
@@ -956,6 +1093,7 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         'happen ("might", "could theoretically") or has no evidence file is refused, and the whole report with it. '
         "Report only what you reproduced, and drop a lead you cannot."
         + recheck
+        + check_packs.tester_section(f, test)
     )
     out = {"test_id": test["id"], "evidence_dir": rel, "report": f"{rel}/report.json", "prompt": prompt,
            "agent": {"subagent_type": "hr-tester", **agent_settings(ws.config())["tester"]["agent_call"]}}
@@ -963,6 +1101,30 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         _print_json(out)
     else:
         print(prompt)
+    return 0
+
+
+def cmd_check_packs(ws: Workspace, args) -> int:
+    from runtime import check_packs
+
+    f = _feature(ws, args)
+    st = f.state()
+    rows = check_packs.status(f)
+    if args.json:
+        _print_json({"feature_id": f.id, "mode": st.get("mode"), "items": rows,
+                     "packs": [{k: p[k] for k in ("name", "source", "file", "why")} for p in check_packs.active(f)]})
+        return 0
+    if not rows:
+        print("no check pack applies: no flag names one and no changed or declared path matches `check_packs.*_paths`")
+        return 0
+    strict = st.get("mode") in check_packs.STRICT_MODES
+    print("L3: every item needs a test that names it (`check_items`) or an N/A reason (`check_na`); plan-check refuses "
+          "an open one" if strict else f"{st.get('mode')}: the packs are guidance; plan-check does not require answers")
+    for p in check_packs.active(f):
+        print(f"pack {p['name']} ({p['why']}; {p['file']})")
+        for r in (x for x in rows if x["pack"] == p["name"]):
+            mark = {"test": ", ".join(r["tests"]), "na": "N/A: " + str(r["reason"]), "open": "open"}[r["answer"]]
+            print(f"  {r['id']} [{mark}] {r['text']}")
     return 0
 
 
@@ -1252,10 +1414,18 @@ def _probe(args, old: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 
 
 def cmd_impact(ws: Workspace, args) -> int:
-    from runtime import docs
+    from runtime import docs, probe
 
     f = _feature(ws, args)
     st = f.state()
+    declared = list((st.get("routing") or {}).get("declared_paths") or [])
+    if args.scan and args.recheck:
+        raise HRError("--scan and --recheck are two commands: scan first, then record the second search")
+    if args.scan:
+        found = probe.scan(ws, st, declared)
+        probe.record(f, found)
+        _print_scan(found)
+        return 0
     if not args.recheck:
         print(docs.impact_block(f))
         return 0
@@ -1265,6 +1435,14 @@ def cmd_impact(ws: Workspace, args) -> int:
     fp = fingerprint(ws.root)
     if fp.get("dirty") and st.get("mode") in ("L2", "L3"):
         raise GateError("commit first: the second search is recorded for one version of the code")
+    found = probe.scan(ws, st, declared)
+    probe.record(f, found)
+    st = f.state()
+    left = probe.problems(probe.required(f, st), (f.requirements().get("impact") or {}).get("consumers"))
+    if left:
+        raise GateError("the second search is not recorded: the runtime found places the impact table does not "
+                        "answer, in the code as it is now:" + "".join(f"\n  - {x}" for x in left)
+                        + "\nAdd each to requirements.json (a plan change), then run this again")
     st["impact_recheck"] = {"at": now(), "commit_sha": fp.get("commit_sha"), "code_tree": fp.get("code_tree"),
                             "searched": terms, "note": args.note or ""}
     f.save_state(st)
@@ -1412,10 +1590,12 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
-        from runtime import oracle
+        from runtime import check_packs, drift, oracle, probe
 
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
+                                                       environments.of(f), probe.required(f, st))["hard_fail"]
+                     + oracle.plan_problems(f)[0] + check_packs.plan_problems(f)[0]
+                     + drift.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -1566,7 +1746,9 @@ def cmd_worktree(ws: Workspace, args) -> int:
         if not rows:
             print("no worktrees")
         for tid, w in sorted(rows.items()):
-            print(f"{tid} [{w['status']}] {w['branch']}  {w['path']}" + (f"  ({w['status_note']})" if w.get("status_note") else ""))
+            cp = f"  checkpoint {w['checkpoint']['sha'][:10]}" if w.get("checkpoint") else ""
+            print(f"{tid} [{w['status']}] {w['branch']}  {w['path']}{cp}"
+                  + (f"  ({w['status_note']})" if w.get("status_note") else ""))
         return 0
     if not args.task_id:
         raise HRError("task id required")
@@ -1591,6 +1773,16 @@ def cmd_worktree(ws: Workspace, args) -> int:
             worktrees.remove(f, st, args.task_id, force=False)
             f.save_state(st)
             print(f"{args.task_id}: worktree removed")
+        return 0
+    if args.wt_cmd == "rollback":
+        from runtime.scheduler import checkpoints
+
+        res = checkpoints.roll_back(f, args.task_id, "manual")
+        if not res["done"]:
+            raise GateError(f"{args.task_id}: not rolled back: {res['why']}")
+        print(f"{args.task_id}: rolled back to {res['checkpoint'][:10]} ({res['checkpoint_kind']}); "
+              f"failed work kept on {res['failed_ref']}")
+        print(f"  diff: {res['diff']}\n  report: {res['report']}")
         return 0
     if args.wt_cmd == "remove":
         rec = worktrees.remove(f, st, args.task_id, args.force)
@@ -1676,6 +1868,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
               f"dropped {hf['dropped']}, reviews without a drill {hf['reviews_without_drills']}")
         print(f"  ungated decisions checked by the human: {sample.fmt(data['grading_sample'])}")
         print(f"  findings rejected before the human saw them (noise): {triage.fmt(data['findings_triage'])}")
+        print(f"  drift from the owner's intent: {metrics.fmt_drift(data['intent_drift'])}")
         rp = data["redpill"]
         print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
               f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")
@@ -1704,6 +1897,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
     print(f"  unnecessary question rate {d['unnecessary_question_rate']}  |  tokens {d['tokens']:.0f}  |  agent time {fd(d['agent_seconds'])}")
     print(f"  ungated decisions checked by the human: {sample.fmt(d['grading_sample'])}")
     print(f"  findings rejected before the human saw them (noise): {triage.fmt(d['findings_triage'])}")
+    print(f"  global invariants: {metrics.fmt_feature_drift(d['intent_drift'])}")
     rp = d["redpill"]
     print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
           f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")
@@ -2263,8 +2457,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("title")
     sp.add_argument("--slug")
     sp.add_argument("--request")
-    sp = add("classify", cmd_classify, "Adaptive Router (re)classification")
-    sp.add_argument("--axes", required=True, help="JSON, @file, or - (stdin)")
+    sp = add("classify", cmd_classify, "Adaptive Router (re)classification; --probe first lists what the runtime finds without a model")
+    sp.add_argument("--axes", help="JSON, @file, or - (stdin)")
+    sp.add_argument("--probe", action="store_true", help="no classification: list co-changed files, floor and policy hits, "
+                                                       "linked invariant surfaces and sensitive paths for --paths")
     sp.add_argument("--flags", help="physical_safety,vehicle_command,auth,secrets,destructive_migration,irreversible_external")
     sp.add_argument("--paths", help="comma-separated files or globs this change is expected to touch (checked against "
                                     "the owner's floor; omitted keeps the paths from the last classification)")
@@ -2341,6 +2537,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("test-brief", cmd_test_brief, "work order for hr-tester to run an agent test (steps, pass criteria, evidence)")
     sp.add_argument("test_id")
     sp.add_argument("--json", action="store_true")
+    sp = add("check-packs", cmd_check_packs, "the domain check packs that apply to the feature (flags, `check_packs.*_paths`) and how test-plan.json answers each item")
+    sp.add_argument("--json", action="store_true")
     sp = add("oracle-brief", cmd_oracle_brief, "work order for hr-oracle-author: the requirements and the test conventions, nothing of the design (L2, L3; needs oracle.enabled)")
     sp.add_argument("--json", action="store_true")
     sp = add("oracle-submit", cmd_oracle_submit, "[hr-oracle-author only] submit black-box tests: they join the test plan and their files are locked")
@@ -2398,6 +2596,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--note")
     sp = add("impact", cmd_impact, "other places that use what this change touches; --recheck records the search after the code is written")
     sp.add_argument("--recheck", action="store_true")
+    sp.add_argument("--scan", action="store_true", help="record the deterministic candidates (co-changed files, linked "
+                                                      "invariant surfaces) for the paths this change touches")
     sp.add_argument("--searched", help="comma-separated names searched for")
     sp.add_argument("--note")
     sp = add("review-brief", cmd_review_brief, "work order for hr-code-reviewer: review the written code before final approval (L2, L3)")
@@ -2433,8 +2633,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--start", action="store_true")
     sp.add_argument("--max", type=int)
     sp.add_argument("--json", action="store_true")
-    sp = add("worktree", cmd_worktree, "task worktrees: create / merge / remove / list / brief")
-    sp.add_argument("wt_cmd", choices=("create", "merge", "remove", "list", "brief"))
+    sp = add("worktree", cmd_worktree, "task worktrees: create / merge / remove / list / brief / rollback")
+    sp.add_argument("wt_cmd", choices=("create", "merge", "remove", "list", "brief", "rollback"))
     sp.add_argument("task_id", nargs="?")
     sp.add_argument("--force", action="store_true")
     sp.add_argument("--remove", action="store_true", help="with merge: remove the worktree afterwards")
@@ -2513,6 +2713,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("rest", nargs="*", help="set <key> <value> | unset <key> | add <section> <glob> [level] | "
                                             "remove <section> <glob> | override <glob>")
     sp.add_argument("-f", "--feature", help="override and list: FEAT-NNN (default: active feature)")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp = add("autonomy", cmd_autonomy, "[set to a more permissive profile is a human decision: --by, or --quote from chat] "
+             "how much the human reviews: plan-reviewed, risk-autonomous, intent-driven", feature=False)
+    sp.add_argument("action", nargs="?", choices=("show", "set"), default="show")
+    sp.add_argument("profile", nargs="?", help="set: plan-reviewed, risk-autonomous or intent-driven")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     add("merge-check", cmd_merge_check, "can this be merged? (approved code, live GitHub state)")

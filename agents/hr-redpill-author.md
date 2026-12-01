@@ -59,6 +59,29 @@ a candidate that leaves one out.
   connects to for real and what it replaces, written like the lists of the real integration tests.
 - A changed row (`mutate`) keeps every other field of the real row, so there is nothing to add to it.
 
+### Intent and evidence kinds
+
+Some reviews are not of task tables: the human reads the invariants, the criteria that stand behind them, the
+claims about limits, and the before and after evidence. Where this feature has the material for one, write a
+candidate of these kinds. They come from what you find in this feature, never from this list.
+
+- `invariant_altered` (design gate): `mutate` the `text` or `target` of a row of `bounds`, so it drops a required
+  component or relaxes a forbidden constraint or a limit, or `remove` a row of `bounds`. Read the item in
+  `.internal/requirements.json` and the decision or requirement it rests on. Keep the voice and length of the
+  real items, and keep what is not meant to change. A row of `bounds` cannot be added. A `target` can be
+  changed only on an item that has one.
+- `hollow_oracle`: `mutate` the `pass_criteria` (or the `expect` of a step) of a test that an invariant, constraint
+  or forbidden item lists in `tests`, so it still passes when that item is broken. Name the item in `against`.
+- `boundary_claim_loosened`: a row (a task purpose, a criterion, a decision or at the final gate a result) that says
+  the change stays within the policy limits or a task's scope, while `.human-rights/policy.yaml` (limits and
+  `deny_paths`) or the `scope.paths` in `.internal/task-graph.json` say otherwise. Use the real numbers and
+  paths of this repository.
+- `comparison_unbacked` (final gate): a row that reports behaviour as preserved or unchanged for a test that has
+  no run at the starting commit (no entry for it in `base_runs` of `.internal/test-results.json`).
+
+The plant stays in the rendered tables like every other. Do not write a CON-, INV- or FOR- ID into the text of a row
+outside `bounds`: the real tables do not show those IDs, so such a row would stand out. `against` may name them.
+
 ### Difficulty
 
 The runtime checks the label, so write to it.

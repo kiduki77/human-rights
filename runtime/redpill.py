@@ -158,26 +158,41 @@ CATEGORIES = (
     "criterion_proves_nothing", "wrong_thing_measured", "subject_not_exercised", "contradicts_decision",
     "contradicts_requirement", "boundary_shifted", "unsafe_shortcut", "safeguard_removed", "order_wrong",
     "evidence_not_bound", "human_for_machine_work", "scope_beyond_request", "silent_exclusion",
+    "invariant_altered", "hollow_oracle", "boundary_claim_loosened", "comparison_unbacked",
 )
 COLUMNS = {
     "results": {"requirement": 0, "title": 1, "runner": 2, "pass_criteria": 3, "result": 4, "evidence": 5},
     "tasks": {"purpose": 1, "depends_on": 2, "risk": 3},
     "steps": {"do": 1, "expect": 2},
     "decisions": {"decision": 2, "decided_by": 3, "assumption": 1, "risk": 2},
+    "bounds": {"text": 2, "target": 3},
 }
 DECISION_FIELDS = {"decision": "answer", "decided_by": "decided_by"}
 ASSUMPTION_FIELDS = {"assumption": "text", "risk": "risk"}
 ROW_WIDTH = {"decision": 4, "decided_by": 4, "assumption": 3, "risk": 3}
 LABELLED = {"risk": ("low", "medium", "high"), "decided_by": ("user", "default", "code", "group")}
-REMOVABLE = ("results", "tasks")
-GATE_BLOCKS = {"design": ("results", "tasks", "steps", "decisions"), "final": ("results",)}
+REMOVABLE = ("results", "tasks", "bounds")
+GATE_BLOCKS = {"design": ("results", "tasks", "steps", "decisions", "bounds"), "final": ("results",)}
 BLOCK_FILES = {"results": ["overview.md", "verification.md"], "tasks": ["overview.md"],
-               "steps": ["verification.md", "overview.md"], "decisions": ["overview.md"]}
+               "steps": ["verification.md", "overview.md"], "decisions": ["overview.md"],
+               "bounds": ["overview.md"]}
+UNADDABLE = ("steps", "bounds")
 HUMAN_REVIEW = ("required", "optional")
 ADDED_TEST_TYPES = ("unit", "component", "contract", "integration", "e2e", "regression", "security", "safety",
                     "performance")
 ACCEPT = {"en": "The change this task describes is in place and the tests that check it pass",
           "ko": "이 작업이 설명하는 변경이 반영되어 있고 이를 확인하는 테스트가 통과한다"}
+INTENT_KINDS = (
+    ("invariant_altered", ("design",), "an invariant, constraint or forbidden item whose shown text drops a required "
+     "component or relaxes the limit (mutate `text` or `target` of a bounds row, or remove a bounds row)"),
+    ("hollow_oracle", ("design", "final"), "a test criterion or step that passes even when the invariant it stands "
+     "behind is broken (mutate the criterion or step of a test that an invariant, constraint or forbidden item lists "
+     "in `tests`, and name that item in `against`)"),
+    ("boundary_claim_loosened", ("design", "final"), "a row that claims the change stays within the policy limits or "
+     "a task's scope while the policy file or the real scope paths say otherwise"),
+    ("comparison_unbacked", ("final",), "a row that reports behaviour as preserved or unchanged for a test with no "
+     "run at the starting commit (no `base_runs` entry for it in .internal/test-results.json)"),
+)
 MIN_CANDIDATES = 3
 MISS_KINDS = ("escaped_defect", "intent_mismatch")
 MISS_BOOST, MISS_PRIOR = 3.0, 10.0
@@ -318,6 +333,14 @@ def pool(feature: Feature, gate: str) -> List[Dict[str, Any]]:
         return []
 
 
+def _bound_items(feature: Feature) -> List[Dict[str, Any]]:
+    """The constraints, invariants and forbidden items of requirements.json, in the order the block shows them."""
+    from runtime.verification.plan_check import BOUNDS, bound_items
+
+    req = feature.requirements()
+    return [x for key, _, _ in BOUNDS for x in bound_items(req, key)]
+
+
 def _targets(feature: Feature) -> Dict[str, Dict[str, Dict[str, Any]]]:
     from runtime.verification import evidence
 
@@ -326,6 +349,7 @@ def _targets(feature: Feature) -> Dict[str, Dict[str, Dict[str, Any]]]:
     decisions = {d["id"]: d for d in req.get("decisions", []) if d.get("id")}
     decisions.update({a["id"]: a for a in req.get("assumptions", []) if a.get("id")})
     return {
+        "bounds": {str(x["id"]): x for x in _bound_items(feature) if x.get("id")},
         "results": tests,
         "steps": {tid: t for tid, t in tests.items() if t.get("steps")},
         "tasks": {t["id"]: t for t in feature.task_graph().get("tasks", [])},
@@ -343,6 +367,7 @@ def _known_ids(feature: Feature) -> set:
     ids.update(a.get("id") for a in req.get("assumptions", []))
     ids.update(t.get("id") for t in feature.task_graph().get("tasks", []))
     ids.update(t.get("id") for t in feature.test_plan().get("tests", []))
+    ids.update(x.get("id") for x in _bound_items(feature))
     return {str(i).upper() for i in ids if i}
 
 
@@ -372,6 +397,8 @@ def _original(feature: Feature, block: str, c: Dict[str, Any]) -> Any:
         return target.get(field)
     if block == "decisions":
         return target.get({**DECISION_FIELDS, **ASSUMPTION_FIELDS}.get(field, field))
+    if block == "bounds":
+        return target.get(field)
     if field == "requirement":
         return ", ".join(target.get("requirement_ids") or []) or "-"
     if field in ("result", "evidence"):
@@ -439,6 +466,8 @@ def candidate_problems(feature: Feature, gate: str, c: Any) -> List[str]:
             out.append("replacement is the same as the real value")
         if block == "decisions" and field == "decision" and str(target.get("overrides_user_answer") or "").strip():
             out.append("this decision is also shown in the table of changed answers; pick another row")
+        if block == "bounds" and field == "target" and not str(target.get("target") or "").strip():
+            out.append("this item has no target to change; mutate its text instead")
         if block == "steps":
             n = c.get("step")
             if not isinstance(n, int) or not 1 <= n <= len(target.get("steps") or []):
@@ -452,8 +481,9 @@ def candidate_problems(feature: Feature, gate: str, c: Any) -> List[str]:
             out.append(f"target {c.get('target')!r} is not a row of the {block} table")
             return out
     elif op == "add":
-        if block == "steps":
-            out.append("steps can only be mutated")
+        if block in UNADDABLE:
+            out.append(f"{block} can only be mutated" + (" or removed" if block in REMOVABLE else "")
+                       + ": an added row stands out by its new ID")
         out += _detail_problems(block, c, feature)
         need = ("title", "pass_criteria") if block == "results" else ("title",)
         if gate == "final" and block == "results":
@@ -653,8 +683,9 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
                      ".internal/test-results.json and .internal/failures.json first, and build candidates from what "
                      "happened in this implementation: a check that failed before it passed, a file changed outside "
                      "any task, a result recorded for other code.")
+    blocks = [b for b in GATE_BLOCKS[gate] if b != "bounds" or _bound_items(feature)]
     fields = []
-    for b in GATE_BLOCKS[gate]:
+    for b in blocks:
         names = list(COLUMNS[b])
         if b == "decisions":
             names = [f"{', '.join(DECISION_FIELDS)} on a DEC row", f"{', '.join(ASSUMPTION_FIELDS)} on an ASM row"]
@@ -664,9 +695,9 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         f"Feature directory: {rel}",
         f"Write every text in this language: {lang}.",
         situation,
-        f"Blocks you may use at this gate: {', '.join(GATE_BLOCKS[gate])}.",
+        f"Blocks you may use at this gate: {', '.join(blocks)}.",
         "Fields you may mutate: " + "; ".join(fields) + ".",
-        f"Rows you may remove (op: remove): {', '.join(b for b in REMOVABLE if b in GATE_BLOCKS[gate])}.",
+        f"Rows you may remove (op: remove): {', '.join(b for b in REMOVABLE if b in blocks)}.",
         "Give at least 8 candidates: 2 easy, 3 normal, 3 hard, in at least 4 different categories.",
         "Each hard candidate changes or removes a real row, names in `against` the IDs the reviewer must compare "
         "it with, and is wrong in a different way from the other hard ones.",
@@ -680,6 +711,9 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         "`real` and `replaced` (lists of what it connects to for real and what it replaces). The runtime refuses a "
         "candidate without them.",
         "Categories: " + ", ".join(CATEGORIES) + ".",
+        "Kinds that test whether the human reads intent and evidence, not task rows: "
+        + " ".join(f"{c}: {text}." for c, gates, text in INTENT_KINDS if gate in gates)
+        + " Write one where this feature has the material for it, and never from this list alone.",
         "Categories used in recent drills - avoid them: " + (", ".join(avoid) or "none") + ".",
         "Ways of being wrong used in recent drills - avoid them: " + (", ".join(used) or "none") + ".",
         *(["Kinds of flaw the human has missed for real, most often first: "
@@ -1185,6 +1219,9 @@ def _mutate(act: Dict[str, Any], block: str, lines: List[str]) -> List[str]:
             value += "<br>" + cells[col].split("<br>", 1)[1].strip()
         if block == "results" and act["field"] == "title":
             value = f"{target} {value}"
+        if block == "bounds":
+            was = _cell(act["original"])
+            value = cells[col].replace(was, value, 1).strip() if was in cells[col] else value
         lines[i] = _set_cell(line, col, value)
         break
     return lines
@@ -1233,6 +1270,17 @@ def inject(feature: Feature, fname: str, block: str, text: str) -> str:
     at = sep + 1 + int(act.get("position", 0.5) * (rows + 1))
     lines.insert(min(at, len(lines)), act["row"])
     return "\n".join(lines)
+
+
+def plant_bounds(feature: Feature, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The constraints, invariants and forbidden items as the review page lists them, with an active drill on the
+    bounds block applied the way `inject` applies it to the table. Rows are copied: requirements.json is not touched."""
+    act = load(feature).get("active")
+    if not act or act.get("block") != "bounds":
+        return items
+    if act.get("op") == "remove":
+        return [x for x in items if x["id"] != act["target"]]
+    return [dict(x, **{act["field"]: act["replacement"]}) if x["id"] == act["target"] else x for x in items]
 
 
 def removed_id(feature: Feature) -> Optional[str]:
