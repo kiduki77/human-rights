@@ -55,7 +55,7 @@ class L3Test(unittest.TestCase):
         self.r.cleanup()
 
     def _to_design_approval(self, fail_tests=()):
-        install_example_plan(self.r, fail_tests)
+        install_example_plan(self.r, fail_tests, task_files=True)
         self.assertEqual(self.r.hr("transition", "clarifying")[0], 0)
         self.r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command", "--note", "after clarifying")
         self.assertEqual(self.r.hr("transition", "planning")[0], 0)
