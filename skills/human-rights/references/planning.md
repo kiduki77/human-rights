@@ -144,6 +144,33 @@ mock is not used somewhere you did not list, so read the test before you write t
 really does. Both lists are shown under the pass criteria in the tables, and the human approves them with
 the plan. Changing them later is a plan change.
 
+### Tests written by the oracle author (`authored_by: oracle`)
+
+When the owner sets `oracle.enabled: true` in `config.yaml`, L2 and L3 tests are not all written by the
+conversation that designs the feature. An independent agent, `hr-oracle-author`, writes the black-box ones.
+
+1. When `requirements.json` is final, run `hr oracle-brief --json` and spawn `hr-oracle-author` with the
+   `prompt` and the `agent` fields it prints. The brief holds the requirements (without `impact`), the paths of
+   existing tests and test configuration, and the test commands earlier features used. It holds no design, no
+   task graph and no code of the change. Do not add any of that to the prompt, and do not tell the author what
+   you plan to build.
+2. The author writes `integration`, `e2e` and `contract` tests from the acceptance criteria, then runs
+   `hr oracle-submit`. The runtime adds them to `test-plan.json` with `authored_by: oracle`, `level:
+   integration` and `runner: command`, and locks their `test_files` at once. A requirement the author could not
+   test from outside is listed as skipped, and plan-check warns about it.
+3. Unit tests that need names chosen in the design stay yours. Write them as before.
+4. Do not edit an oracle entry. Its title, type, requirements, command, test files, pass criteria, `real`,
+   `replaced`, `environment` and `fail_first` are fixed once it submitted, and plan-check refuses a change or a
+   removal. Link it to your tasks through `task_ids` on the entry and `verification` on the task, which stay
+   open to you. If the tests are wrong, run the brief again and let the author submit again, which is possible
+   until implementation starts.
+5. Implement against the tests. A change to a locked oracle test file does not invalidate the design approval.
+   It is listed at final approval with a diff, like any locked file. Each oracle test is marked in the
+   "Fail first, test files" cell of the results table.
+
+Plan-check refuses a plan with the oracle on and no submission. The `hr:*` tables show the oracle tests like
+any others.
+
 ### How much to re-run (`regression`, `covers`)
 
 - `regression: {"scope": "targeted" | "full", "rationale": "..."}` at the top of the file. Decide it from

@@ -410,6 +410,8 @@ def binding_cell(lang: str, test: Dict[str, Any], results: Dict[str, Any], root:
             lines.append(t(lang, "bind_exempt_reason", reason=esc(ex.get("reason") or "-")))
         else:
             lines.append(t(lang, "bind_exempt_" + str(ex.get("kind") or "regression")))
+    if test.get("authored_by") == "oracle":
+        lines.insert(0, t(lang, "bind_oracle"))
     files = patterns(test)
     lines.append(t(lang, "bind_files", files=", ".join(f"`{esc(f)}`" for f in files)) if files else t(lang, "bind_files_none"))
     return "<br>".join(lines)

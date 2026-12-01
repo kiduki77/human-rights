@@ -646,3 +646,44 @@ few of them. The choices below are the owner's.
   names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
+
+
+## Test authoring apart from implementation (#43)
+
+- **An independent agent writes the black-box tests from the requirements (#43).** `test-plan.json` entries were
+  written by the conversation that designs and implements the feature, so a strong implementer's main failure is a
+  weak test that fits the code. With `oracle.enabled`, `hr oracle-brief` gives `hr-oracle-author` the requirements and
+  the repository's test conventions, and it submits tests with `hr oracle-submit`. The runtime adds them to
+  `test-plan.json` as command tests (`level: integration`, `authored_by: oracle`), so every existing rule (fail
+  first, locks, results table, final approval) applies unchanged. A new gate was not needed.
+- **Default chosen for now (open question in the issue): what the author sees.** The brief holds `requirements.json`
+  without `impact` (it names code locations and task IDs), the paths of existing test files and test configuration
+  found by glob, the `scripts.test` of `package.json`, and the test commands in `test-plan.json` of completed
+  features. It never holds `design.md`, `task-graph.json` or the implementation. The agent is told not to read
+  them, and it has no brief that points at them. The runtime cannot stop a tool call, so this is a rule for the
+  agent and a property of the brief, not an enforced wall. Repository invariants have a place in the brief
+  (`oracle.repository_invariants`, empty now). The store is built in #50 and nothing here depends on it.
+- **Default chosen for now (open question in the issue): which tests it writes.** Only `integration`, `e2e` and
+  `contract`, written from requirements and acceptance criteria. Unit tests that need symbols the design chooses
+  stay with the implementer. A requirement with no interface callable from outside goes in `skipped` with a
+  reason, and plan-check warns about it, so the human sees which requirements have no oracle test.
+- **Default chosen for now (open question in the issue): marking.** `authored_by: oracle` on the entry, shown as a
+  line in the existing "Fail first, test files" cell of the results table. No new column or block, so `hr view`
+  and red pill plants (which copy that cell from a real row) are unaffected.
+- **Default chosen for now (open question in the issue): locking.** The files are locked at submit, with the same
+  `ensure_lock` as fail-first and first-pass locks (`via: oracle`), before any code exists. The base run then
+  fails as usual. A later change shows as a diff at final approval and needs `hr test-change accept`. The lock is
+  taken at submit, not at the first run, because the point is that nothing the implementer does can come before it.
+- **The planner cannot rewrite what the oracle wrote.** `oracle.json` keeps a pin of each entry's title, type,
+  level, runner, requirements, command, test files, pass criteria, `real`, `replaced`, `environment` and
+  `fail_first`. Plan-check refuses a changed or removed oracle entry, and `authored_by: oracle` on any other entry.
+  `task_ids`, `resources`, `covers` and the other fields stay open, because linking tests to tasks is the
+  planner's work. `fail_first: false` is allowed to the author, with a reason, and is shown to the human.
+- **Resubmission is allowed until the feature first enters `executing`.** After that the files are locked and a
+  new submission would replace the lock, so it is refused.
+- **Default chosen for now (open question in the issue): rollout.** Opt-in, `oracle.enabled: false` by default,
+  `oracle.modes: [L2, L3]`. Making it the default for L3 is a later step. With it on, plan-check refuses a plan
+  with no submission, at `awaiting_design_approval` and `executing`, and in `hr plan-check`.
+- **Left out:** any check that the author did not read the design, and any check that a test is good. The lock
+  shows that a test was not weakened. It does not show that it was right. A changed requirement after the
+  submission is a warning, not a refusal, because the author cannot be asked again once implementation has begun.
