@@ -43,6 +43,7 @@ verification:
   default_timeout_seconds: 900
   max_parallel_tests: 4
   environments: []
+  redact_patterns: []
 
 scheduler:
   max_parallel_tasks: 3
@@ -122,13 +123,30 @@ MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable", "inherit")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
+def _split_flow(inner: str) -> List[str]:
+    """Split a flow list on commas that are outside quotes, so `['a{1,3}', 'b']` keeps its regex whole."""
+    parts, buf, quote = [], [], None
+    for ch in inner:
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif ch == ",":
+            parts.append("".join(buf))
+            buf = []
+            continue
+        buf.append(ch)
+    parts.append("".join(buf))
+    return parts
+
+
 def _scalar(raw: str) -> Any:
     raw = raw.strip()
     if raw == "":
         return None
     if raw.startswith("[") and raw.endswith("]"):
         inner = raw[1:-1].strip()
-        return [_scalar(x) for x in inner.split(",")] if inner else []
+        return [_scalar(x) for x in _split_flow(inner)] if inner else []
     if raw[0] in "\"'" and raw[-1] == raw[0]:
         return raw[1:-1]
     low = raw.lower()

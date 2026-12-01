@@ -39,6 +39,27 @@
             "items": {
               "type": "string"
             }
+          },
+          "redactions": {
+            "type": "object",
+            "description": "secrets redacted from what this run or report wrote, before it was saved. Present only when something was redacted",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kinds": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "required": [
+              "count",
+              "kinds"
+            ]
           }
         },
         "required": [

@@ -146,6 +146,16 @@ Field for every test when `verification.environments` is set in the config:
 | `test-plan.json` test | `environment` | the environment the test is meant for, one entry of the list. A run that states another is `passed_in_substitute` |
 | `config.yaml` | `verification.environments` | the owner's list of environment names, strongest first. Empty by default: `environment` is then free text |
 
+Fields for secret redaction (see [integration](integration.md#secrets-in-committed-evidence)):
+
+| File | Field | Meaning |
+|---|---|---|
+| `test-results.json` run or base run | `redactions` | `{count, kinds}`: what was redacted from the output, the report or the evidence of this run. Absent when nothing was |
+| `test-results.json` agent run | `unscanned_evidence` | binary evidence files that were not scanned |
+| `findings.json` review | `redactions` | the same, for the reviewer's report |
+| `events.jsonl` event | `redactions` | how many secrets were removed from the event or its run |
+| `config.yaml` | `verification.redact_patterns` | the owner's extra regexes. Empty by default |
+
 The runtime adds `parallel` to `state.json` (integration branch, worktrees, batches), and adds
 `worktree_task` and `concurrency` to each run in `test-results.json`.
 

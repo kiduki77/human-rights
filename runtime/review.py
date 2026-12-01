@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from runtime import redact
 from runtime.common import EXCLUDE_SPECS, GateError, HRError, fingerprint, git, now
 from runtime.state.store import Feature
 
@@ -218,11 +219,12 @@ def _finding(root: Path, files: Dict[str, str], raw: Any) -> Tuple[List[str], Di
     return errors, row
 
 
-def record(feature: Feature, report: Any) -> Dict[str, Any]:
+def record(feature: Feature, report: Any, report_path: Optional[Path] = None) -> Dict[str, Any]:
     st, fp, base, files = _context(feature)
     root = feature.ws.root
     if not isinstance(report, dict):
         raise HRError("the report must be a JSON object")
+    audit = redact.Audit(redact.for_feature(feature))
     read = {_norm(p) for p in report.get("files_read") or []}
     present = sorted(p for p, s in files.items() if s != "D")
     unread = [p for p in present if p not in read]
@@ -236,6 +238,12 @@ def record(feature: Feature, report: Any) -> Dict[str, Any]:
         rows.append(row)
     if errors:
         raise GateError("the report was refused, nothing is recorded:\n  - " + "\n  - ".join(errors))
+    for row in rows:
+        row["what"] = audit.text(row["what"])
+        if row.get("existing"):
+            row["existing"] = audit.text(row["existing"])
+    if report_path is not None and report_path.is_file():
+        audit.file(report_path, report_path.name, count=False)
     data = load(feature)
     rid = f"REV-{len(data['reviews']) + 1:03d}"
     stamp = now()
@@ -254,10 +262,12 @@ def record(feature: Feature, report: Any) -> Dict[str, Any]:
     review = {"id": rid, "at": stamp, "by": str(report.get("by") or REVIEWER), "base_sha": base,
               "commit_sha": fp["commit_sha"], "code_tree": fp["code_tree"], "files_read": present,
               "findings": [x["id"] for x in data["findings"][start:]]}
+    audit.stamp(review)
     data["reviews"].append(review)
     feature.save("findings", data)
     feature.emit("code_reviewed", review=rid, commit_sha=fp["commit_sha"], code_tree=fp["code_tree"],
-                 files=len(present), findings=review["findings"], closed=closed, actor=f"agent:{review['by']}")
+                 files=len(present), findings=review["findings"], closed=closed, actor=f"agent:{review['by']}",
+                 **redact.event_fields(review))
     return {"review": review, "new": data["findings"][start:], "closed": closed, "open": sorted(still)}
 
 

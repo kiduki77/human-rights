@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
+from runtime import redact
 from runtime.common import (
     LEGACY_DIRNAME,
     SCHEMA_VERSION,
@@ -364,7 +365,10 @@ class Feature:
             "timestamp": now(),
             "actor": data.pop("actor", "runtime"),
         }
+        data, counts = redact.for_events(self).obj(data, redact.SKIP_EVENT_KEYS)
         record.update(data)
+        if counts:
+            record["redactions"] = record.get("redactions", 0) + redact.total(counts)
         record["prev_hash"] = prev[-1].get("hash") if prev else None
         record["hash"] = sha256_bytes(canonical(record))
         self.internal.mkdir(parents=True, exist_ok=True)

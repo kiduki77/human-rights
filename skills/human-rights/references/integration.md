@@ -122,6 +122,37 @@ in the `hr:substitutes` block. It is not `passed`, and nothing is hidden by the 
 Show the human what was not checked in the planned environment, and what could differ there. Do not describe a
 simulator pass as a hardware pass. Without a list, `environment` stays a free-text note and nothing changes.
 
+## Secrets in committed evidence
+
+A failing command, a log or a tester's report can contain an API key, a Bearer token, a cookie or a database
+password, and `test-results.json`, `findings.json`, `events.jsonl` and `evidence/` are committed. The runtime
+redacts before it writes, and you do not need to do anything for it to apply:
+
+- Command output (the log under `.internal/logs/`, `output_tail`, base runs), the tester's and the reviewer's
+  reports (`observed`, `findings`, `what`), a manual note, the text evidence files a step names, and the text of
+  every event. A match becomes `[REDACTED:<kind>]`. Kinds: `private_key`, `url_credentials`, `bearer_token`,
+  `basic_auth`, `auth_header`, `cookie`, `aws_access_key`, `github_token`, `api_key`, `jwt`, `secret` (a value
+  after `PASSWORD=`, `TOKEN:`, `API_KEY=` and similar names), `custom`.
+- The set is conservative. A long hex string (a commit SHA, a content hash) is never redacted, and neither is a
+  value that is a placeholder, a reference or too short (`token_type: bearer`, `password = os.environ[...]`).
+- A run records how many it removed in `redactions` (`{count, kinds}`), and `hr verify` prints it. No key means
+  none were found. The event of that run carries the count.
+- A hash stored for a log or an evidence file is taken over the redacted bytes, so it matches the file on disk. A
+  text evidence file is rewritten in place.
+- Binary evidence (a screenshot, a recording) is not inspected. `hr record-agent` lists those files in
+  `unscanned_evidence` and prints a reminder: look at them before you commit. Do not capture a screen that shows
+  a secret.
+- The locked copies of test files are not redacted: a lock must equal the real file.
+- Redaction is a safety net, not a guarantee. A secret in a shape no pattern knows passes through. The owner adds
+  patterns in `config.yaml`, as single-quoted regexes. A group named `secret` limits the replacement to that group:
+
+```
+verification:
+  redact_patterns: ['ACME-[0-9]{4}', 'session=(?P<secret>[a-z0-9]+)']
+```
+
+An invalid pattern stops `hr verify` and the record commands before anything is written.
+
 ## Tester findings
 
 A finding of `hr-tester` is a defect outside the planned steps. It does not change the step's status, so a

@@ -313,6 +313,11 @@ plan you approve. Changing any of it later invalidates the approval.
   ran. A pass somewhere else is not `passed` but `passed in a substitute environment`, shown with both. At L0
   and L1 it counts as verified. At L2 and L3 final approval lists these separately and waits until you accept
   each one in chat as a disclosed gap, or the test runs again in its planned environment.
+- Before the runtime writes command output, a tester's report, an event or a text evidence file, it replaces
+  secrets (Bearer and Basic headers, cookies, cloud and GitHub keys, private keys, passwords in URLs and in
+  `PASSWORD=`-style assignments) with `[REDACTED:<kind>]` and records how many. The set is conservative, a commit
+  SHA is never touched, and you can add regexes under `verification.redact_patterns`. Screenshots and recordings
+  are not inspected: the runtime reminds you to look at them. Stored hashes are taken over the redacted bytes.
 - The plan names its regression scope (`targeted` or `full`) and why. Each test lists the paths it covers,
   so a later fix re-runs only what it could have broken, and the table shows the estimated run time.
 - Changes that cross a module or process boundary come with a diagram, and so does each task that changes a flow.

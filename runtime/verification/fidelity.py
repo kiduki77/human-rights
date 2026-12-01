@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from runtime import redact
 from runtime.common import EXCLUDED_DIRS, HRError, canonical, code_tree, now, run_shell, sha256_bytes
 from runtime.state.store import Feature
 
@@ -235,20 +236,23 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
     log = feature.logs_dir / f"{rid}-{test['id']}.log"
     header = (f"# {test['id']} {test['command']}\n# before the change: commit {base[:10]}, test files from the "
               f"current tree. exit={rc} started={started}\n").encode()
-    log.write_bytes(header + output)
+    logged, tail, counts = redact.for_feature(feature).log(header, output)
+    log.write_bytes(logged)
     verdict = classify(test["command"], rc)
     run = {
         "run_id": rid, "test_id": test["id"], "spec": spec_hash(test), "status": verdict["status"],
         "before": verdict["before"], "exit_code": rc, "base_sha": base, "code_tree": base_tree,
         "files": hashes(blobs), "worktree_task": job.get("worktree_task"), "environment": environment,
         "recorded_by": "runner", "command": test["command"], "duration_s": round(dur, 2),
-        "log_ref": log.relative_to(root).as_posix(), "log_sha256": sha256_bytes(header + output),
-        "output_tail": output.decode("utf-8", errors="replace")[-1500:], "started_at": started, "finished_at": finished,
+        "log_ref": log.relative_to(root).as_posix(), "log_sha256": sha256_bytes(logged),
+        "output_tail": tail, "started_at": started, "finished_at": finished,
     }
+    redact.stamp_counts(run, counts)
     results.setdefault("base_runs", []).append(run)
     feature.save("test_results", results)
     feature.emit("base_test_finished", test_id=test["id"], status=run["status"], before=run["before"],
-                 exit_code=rc, base_sha=base, run_id=rid, files=run["files"], artifact_ref=run["log_ref"])
+                 exit_code=rc, base_sha=base, run_id=rid, files=run["files"], artifact_ref=run["log_ref"],
+                 **redact.event_fields(run))
     if run["status"] != "passed":
         ensure_lock(feature, test, blobs, rid, "failed_before")
     return run

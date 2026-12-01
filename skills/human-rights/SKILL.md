@@ -54,7 +54,9 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    approval ([integration](references/integration.md#fail-first-and-test-files)). When the owner has set
    `verification.environments`, a run in another environment than the test names is a substitute pass, and you
    state the real one with `--env`: never name the planned environment for a run that happened elsewhere
-   ([integration](references/integration.md#environments)).
+   ([integration](references/integration.md#environments)). The runtime redacts secrets from output, reports and
+   text evidence before it saves them. It does not inspect screenshots or recordings, so do not capture a screen
+   that shows one ([integration](references/integration.md#secrets-in-committed-evidence)).
 4. **No implementation while safety-relevant or core policies are undecided.** If `open_questions` still
    has `blocking` or `safety` items, `hr transition executing` refuses. Ask; don't work around it.
 5. **Don't change code outside the approved scope.** If you need to cross a task boundary, stop and run
