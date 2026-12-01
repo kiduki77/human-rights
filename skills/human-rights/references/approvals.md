@@ -322,7 +322,8 @@ The "read closely" list in `overview.md` (the `hr:focus` block) is built from th
 they are rendered, after the plant is applied, so it never disagrees with them. A planted high-risk task or
 medium-risk assumption is listed like a real one. A decision the plant credits to the user is not listed. A
 removed task is not listed. The list reads no drill data, so it looks the same in a drilled and an undrilled
-render of the same rows.
+render of the same rows. Its lines about the owner's intent are built from the store and the plan, name no table
+row, and leave out a test a removal drill took out of the results table.
 
 ### Candidates are written for the feature
 

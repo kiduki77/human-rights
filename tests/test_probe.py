@@ -437,7 +437,13 @@ class ImpactScanTest(Base):
         self.assertEqual(code, 3, out)
         self.assertIn("src/ui/selector.py, linked by invariant INV-001", out.replace("`", ""))
         self.add_row("src/ui")
-        self.assertEqual(r.hr("plan-check")[0], 0)
+        # the invariant also needs a test or a waiver (intent drift); waive it so only the probe is checked here
+        path = r.feature_dir() / ".internal" / "requirements.json"
+        req = json.loads(path.read_text(encoding="utf-8"))
+        req["intent_waivers"] = [{"id": "INV-001", "reason": "covered by the selector tests of another feature"}]
+        path.write_text(json.dumps(req), encoding="utf-8")
+        code, out = r.hr("plan-check")
+        self.assertEqual(code, 0, out)
 
 
 if __name__ == "__main__":

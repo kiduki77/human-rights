@@ -689,9 +689,12 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     from runtime import check_packs
 
     o_hard, o_warn = oracle.plan_problems(f)
+    from runtime import drift
+
+    d_hard, d_warn = drift.plan_problems(f)
     p_hard, p_warn = check_packs.plan_problems(f)
-    res["hard_fail"] += o_hard + p_hard
-    res["warnings"] += o_warn + p_warn
+    res["hard_fail"] += o_hard + p_hard + d_hard
+    res["warnings"] += o_warn + p_warn + d_warn
     res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
@@ -1587,11 +1590,12 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
-        from runtime import check_packs, oracle, probe
+        from runtime import check_packs, drift, oracle, probe
 
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
                                                        environments.of(f), probe.required(f, st))["hard_fail"]
-                     + oracle.plan_problems(f)[0] + check_packs.plan_problems(f)[0]]
+                     + oracle.plan_problems(f)[0] + check_packs.plan_problems(f)[0]
+                     + drift.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -1864,6 +1868,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
               f"dropped {hf['dropped']}, reviews without a drill {hf['reviews_without_drills']}")
         print(f"  ungated decisions checked by the human: {sample.fmt(data['grading_sample'])}")
         print(f"  findings rejected before the human saw them (noise): {triage.fmt(data['findings_triage'])}")
+        print(f"  drift from the owner's intent: {metrics.fmt_drift(data['intent_drift'])}")
         rp = data["redpill"]
         print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
               f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")
@@ -1892,6 +1897,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
     print(f"  unnecessary question rate {d['unnecessary_question_rate']}  |  tokens {d['tokens']:.0f}  |  agent time {fd(d['agent_seconds'])}")
     print(f"  ungated decisions checked by the human: {sample.fmt(d['grading_sample'])}")
     print(f"  findings rejected before the human saw them (noise): {triage.fmt(d['findings_triage'])}")
+    print(f"  global invariants: {metrics.fmt_feature_drift(d['intent_drift'])}")
     rp = d["redpill"]
     print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
           f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")

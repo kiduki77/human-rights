@@ -1106,6 +1106,57 @@ is still one record and one command.
   hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
+## Conflicts and drift against repository-wide intent (issue 51)
+
+- **Feature by feature each gate passed, and a sequence of features could still contradict an earlier decision.**
+  Nothing read `.human-rights/intent/` at planning or integration. `runtime/drift.py` reads the store and answers
+  four questions for one feature; `plan_check.py` holds the checks; the store is never written by any of it, and
+  stays owner-sealed. A store that no owner decision recorded (`intent.problem`) stops the check at that message,
+  because the file could have been edited to drop an invariant.
+- **Default chosen for now (open question in the issue): linking invariants to code by path globs plus concept
+  tags.** The `paths` and `concepts` of an entry (issue 50) are the link. A feature is linked when a path it
+  declares (`hr classify --paths`) or a task may change (`scope.paths`) matches a glob, or a concept it names
+  (`--concept`, `impact.concept`, `impact.searched`) is a tag; an entry with neither applies to every feature.
+  At integration and final approval the paths the code changed (`floor.touched`) count too. Left out: following
+  imports, so a module that reaches a covered path only through a call is not linked.
+- **Each matching invariant needs a test or a waiver (L2 and L3 only).** A test names it in `covers_intent`, or
+  runs one of the entry's `checks` in its `command`; it must exist, not be `static`, and be required. Without
+  that, `requirements.json` has `intent_waivers: [{id, reason}]`. Default chosen for now: the waiver is written
+  in `requirements.json`, not by a new quoted command, so the human accepts it by approving the design (it is
+  inside the intent hash, so a later change invalidates the approval) and the "read closely" list names it. An
+  agent can write a waiver, but not unseen. A new `hr intent waive --quote` would be the stricter reading.
+  An unknown id in `covers_intent` or a waiver is refused, a waiver nothing needs only warns.
+- **Conflicts with a decision: the runtime finds overlaps, a human decides them.** It cannot read a
+  contradiction. A decision, constraint, invariant or forbidden item whose text holds a `concepts` tag of an
+  active `decisions.yaml` or `invariants.yaml` entry as a whole word, or a path its globs cover, must carry
+  `consistent_with` (they agree) or `supersedes` (it replaces the entry), or plan check refuses and so does the
+  design approval. `supersedes` additionally needs `decided_by: user` or `group` on the item, the rule risky
+  policies already follow, so an agent cannot replace what the owner decided. Overlap by words will sometimes
+  be a false alarm; `consistent_with` clears it and is shown, so the human can check the claim. Preferences are
+  not compared (a decision that picks a rejected alternative is not found).
+- **Nothing resolves or writes.** A superseded entry stays active and still has to be covered until the owner runs
+  `hr intent promote --supersedes ID --quote`. A declared `supersedes` that the owner never records is not
+  detected at completion: left out.
+- **Where it shows.** Plan check (`hr plan-check`, the transition to `awaiting_design_approval`, `approve_design`,
+  `hr check`) lists the refusals. The `hr:focus` list gets a line per matching invariant with what stands behind
+  it, per replaced entry, and per `consistent_with`; the review page gets them as rows of its first section, tagged
+  "owner's rule", keyed `FEAT:owner:ID` because a feature's own `INV-001` reads the same. Red pill does not plant
+  into these and the lines name no table row, so a real row never carries a reference a plant lacks. A test the
+  removal drill left out of the results table is not named. `hr-plan-reviewer` has an "Owner's intent" row.
+- **Integration check.** `[intent drift]` on the transitions to `integrating` and `awaiting_final_approval`
+  recomputes the match with the paths the code changed and refuses an invariant the plan never named and no test
+  or waiver covers. With the intent-only approval (`routing.intent_only_modes`) a test added then is a plan edit
+  that the human is not asked about again; a waiver is in `requirements.json` and is.
+- **Default chosen for now (open question in the issue): drift rate.** `hr metrics` shows, per feature and over
+  all features, a drift rate: features that broke a global invariant (a test guarding one, by `covers_intent` or
+  `checks`, ended `failed` or `error` in a runner event, even if it passed later) or revised one (an
+  `intent_changed` promote with `supersedes` of a decision or invariant while it was active) over all features.
+  The line also gives how many features had a guarding test, so a rate of 0 over none reads differently.
+  Preferences and delegation supersedes do not count. A feature with a failing guard test during development
+  counts, because that is the check doing its job; the rate says how often a feature came near an invariant.
+- **Left out:** a command to list the matches on their own (`hr plan-check` and the focus list show them), checking
+  that a covering test really exercises the invariant, and the oracle brief's `repository_invariants` extension
+  point (issue 48), which is unchanged.
 
 ## Domain check packs for routing flags (issue 46)
 

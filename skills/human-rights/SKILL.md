@@ -163,8 +163,10 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    **Load what the owner already decided.** `hr classify` prints the entries of `.human-rights/intent/` that
    match your `--paths` and `--concept`; run `hr intent relevant --paths ... --concept ...` before you ask
    the user a question at `triaging` or `clarifying`, and do not ask again what an entry already settles.
-   Honor an invariant, or ask the human before departing from it. You cannot change the store. See
-   [intent](references/intent.md).
+   Honor an invariant, or ask the human before departing from it. You cannot change the store. At L2 and L3
+   plan-check also refuses a plan in which a matching invariant has no test (`covers_intent`) or waiver
+   (`intent_waivers`), and a decision that overlaps an entry without `supersedes` or `consistent_with`: show
+   those to the human, never settle them yourself. See [intent](references/intent.md).
    The owner may also set a change boundary (`.human-rights/policy.yaml`): limits on files, code lines, deleted
    test files and new dependencies, forbidden paths, and boundary triggers. `hr task ... verified` and every later
    transition are refused with `[policy]` when the change crosses one. Stop and show it to the human; you cannot

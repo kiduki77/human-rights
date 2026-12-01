@@ -37,7 +37,10 @@ and how often the reviewer has to ask again, not by how thorough they look.
   approving this let happen?". Each line names the ID and the reason. It is a pointer: a listed row is not
   said to be wrong. It holds at most `docs.focus_max` lines (default 7), highest risk first, and counts the
   rest. It is built from the rendered task and decision tables, never from the plan files (see
-  [approvals](approvals.md#red-pill-mode-review-vigilance-drills)). A template that has no focus block still
+  [approvals](approvals.md#red-pill-mode-review-vigilance-drills)), with one exception: lines about the owner's
+  intent (an invariant of `.human-rights/intent/` that matches the change and what stands behind it, an entry a
+  decision replaces, an entry an item says it agrees with) come from the store and the plan, and name no table row.
+  The review page shows the same invariants and replaced entries as rows of its first section. A template that has no focus block still
   renders. Don't write the list yourself; in the "Decision needed" section, say in words the 2-3 things you
   think matter most.
 - **The size of the change is counted, never typed.** The `<!-- hr:size -->` block of `overview.md` (and of
