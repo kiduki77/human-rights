@@ -30,11 +30,11 @@ PHRASES: Dict[str, List[str]] = {
 }
 MAX_EM_DASHES = 2
 SKIP_KEYS = {"id", "key", "command", "covers", "paths", "path", "sources", "ref", "log_ref", "evidence", "depends_on",
-             "task_ids", "requirement_ids", "children", "verification", "environment", "type", "level", "runner",
+             "task_ids", "requirement_ids", "children", "verification", "environment", "type", "level", "runner", "test_files",
              "status", "decided_by", "at", "scope"}
 JSON_FILES = ("requirements", "task_graph", "test_plan", "split")
 FENCE_RE = re.compile(r"```.*?```", re.S)
-BLOCK_RE = re.compile(r"<!-- hr:([a-z]+):start -->.*?<!-- hr:\1:end -->", re.S)
+BLOCK_RE = re.compile(r"<!-- hr:([a-z-]+):start -->.*?<!-- hr:\1:end -->", re.S)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 FILL_RE = re.compile(r"\[FILL(?::[^\]]*)?\]")
 LINK_TARGET_RE = re.compile(r"\]\([^)]*\)")

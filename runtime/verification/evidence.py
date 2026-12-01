@@ -15,10 +15,12 @@ def runner_of(test: Dict[str, Any]) -> str:
     return "agent" if test.get("automation") == "agent" else "human"
 
 
-def _carried(test: Optional[Dict[str, Any]], runs: List[Dict[str, Any]], fp: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _carried(test: Optional[Dict[str, Any]], runs: List[Dict[str, Any]], fp: Dict[str, Any],
+             results: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     from pathlib import Path
 
     from runtime.common import changed_files_since, path_matches
+    from runtime.verification import fidelity
 
     covers = (test or {}).get("covers") or []
     if not covers or not fp.get("root") or fp.get("dirty"):
@@ -29,6 +31,8 @@ def _carried(test: Optional[Dict[str, Any]], runs: List[Dict[str, Any]], fp: Dic
     changed = changed_files_since(Path(fp["root"]), latest.get("commit_sha"), fp.get("commit_sha"))
     if changed is None or any(path_matches(f, covers) for f in changed):
         return None
+    if test and fidelity.changes(results, test, Path(fp["root"])):
+        return None
     return latest
 
 
@@ -36,8 +40,28 @@ def runs_for(results: Dict[str, Any], test_id: str) -> List[Dict[str, Any]]:
     return [r for r in results.get("runs", []) if r.get("test_id") == test_id]
 
 
+def _proven(result: Dict[str, Any], results: Dict[str, Any], fp: Dict[str, Any], test: Optional[Dict[str, Any]],
+            mode: Optional[str]) -> Dict[str, Any]:
+    """A pass of a fail-first test counts only after a failing run before the change, with the same test files."""
+    from pathlib import Path
+
+    from runtime.verification import fidelity
+
+    if not test or result["status"] != "passed" or not fidelity.requires_fail_first(test, mode):
+        return result
+    state = fidelity.proof_state(results, test, Path(fp["root"]) if fp.get("root") else None, result["run"])
+    if state == "ok":
+        return result
+    return {**result, "status": "passed_at_base" if state == "passed" else "no_base"}
+
+
 def status_at(results: Dict[str, Any], test_id: str, fp: Dict[str, Any],
-              test: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+              test: Optional[Dict[str, Any]] = None, mode: Optional[str] = None) -> Dict[str, Any]:
+    return _proven(_status(results, test_id, fp, test), results, fp, test, mode)
+
+
+def _status(results: Dict[str, Any], test_id: str, fp: Dict[str, Any],
+            test: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     runs = runs_for(results, test_id)
     if not runs:
         return {"status": "not_run", "run": None}
@@ -53,7 +77,7 @@ def status_at(results: Dict[str, Any], test_id: str, fp: Dict[str, Any],
         same = [r for r in runs if not r.get("dirty") and r.get("code_tree") == fp.get("code_tree")]
         suffix = ""
     if not same:
-        kept = _carried(test, runs, fp)
+        kept = _carried(test, runs, fp, results)
         if kept:
             return {"status": "passed", "run": kept, "carried": True}
         return {"status": "stale", "run": runs[-1]}
@@ -88,10 +112,10 @@ def required_tests(plan: Dict[str, Any], level: Optional[str] = None, task_id: O
 
 def summarize(plan: Dict[str, Any], results: Dict[str, Any], fp: Dict[str, Any],
               level: Optional[str] = None, lenient: bool = False,
-              tests: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+              tests: Optional[List[Dict[str, Any]]] = None, mode: Optional[str] = None) -> Dict[str, Any]:
     rows = []
     for t in (tests if tests is not None else required_tests(plan, level=level)):
-        st = status_at(results, t["id"], fp, t)
+        st = status_at(results, t["id"], fp, t, mode)
         rows.append({"test": t, **st})
     counts: Dict[str, int] = {}
     for r in rows:

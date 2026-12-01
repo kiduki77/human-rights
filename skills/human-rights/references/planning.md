@@ -80,6 +80,34 @@ Machines first. A human tests only what a machine cannot.
 - For a `command` test, say what the exit code proves: which cases the suite contains, not just "exit 0".
 - Take numeric thresholds only from user decisions or design decisions with stated evidence.
 
+### Fail first and test files (`fail_first`, `test_files`)
+
+A pass shows nothing when the test would have passed anyway, and nothing holds the test code still after
+it passed. At L2 and L3, two fields on each `command` test deal with that.
+
+- `test_files`: the paths or globs of the files that decide the result, for example
+  `["tests/unit/test_registry.py"]`. A directory means every file under it. Plan-check refuses a
+  `command` test without it, and a path outside the repository. The runtime keeps the hashes and a copy of
+  these files. Name the test file and any data file the assertions read. A helper, fixture or `conftest.py`
+  that the test imports is bound only if you name it, so name the ones that hold assertions.
+- `fail_first`: on by default for every `command` test of new behaviour. `hr verify` runs it against the
+  commit the feature started from, with the test files of the current tree, and accepts a later pass only
+  after a failing run. Write the test first, or at least before the code it checks. Tests of `type:
+  "regression"` and `"static"` are exempt: they are expected to pass before the change.
+- A test that cannot fail before the change sets `"fail_first": false` and `"fail_first_reason": "..."`:
+  a configuration check with no old state, a new file with nothing to import yet that no error would
+  describe. Plan-check refuses `false` without a reason, and the reason is rendered next to the test for
+  the human. "It is slow" and "it is hard" are not reasons. If the test checks old behaviour, it is a
+  regression test: use that type.
+- An error before the change counts as failing. A test that imports a module that does not exist yet fails
+  that way. It is recorded and shown as "failed before: error", apart from "failed before:
+  assertion/failure", so the human can tell them apart. The runtime separates the two only for pytest
+  (exit 1 is a failed test, 2, 3, 4 and 5 are not). For any other runner it records the exit code.
+- Both fields are part of `test-plan.json`, so changing them later is a plan change.
+- Environment the base run needs and the working tree has (an installed virtualenv, `node_modules`, a built
+  artifact) is not in the temporary worktree. A run that fails for that reason shows as an error. Read the
+  log before you trust it.
+
 ### How much to re-run (`regression`, `covers`)
 
 - `regression: {"scope": "targeted" | "full", "rationale": "..."}` at the top of the file. Decide it from
@@ -118,7 +146,8 @@ Machines first. A human tests only what a machine cannot.
    missing verification method, a dependency cycle, a risky policy decided without the user, an
    unresolved interface conflict, an open blocking or safety question, (L2/L3) a task linked to no
    requirement, (L2/L3) no integration test, a
-   human test without `human_reason`, an agent or human test whose steps lack `expect`, no `regression`
+   human test without `human_reason`, (L2/L3) a `command` test without `test_files`, (L2/L3) `fail_first:
+   false` without a reason, an agent or human test whose steps lack `expect`, no `regression`
    scope and rationale, a task without `changes_flow`, or (L2/L3) no `impact` in `requirements.json`, an
    impact row without evidence, a `change` row without a task, a `check` row without a real test, or an
    `unrelated` row without a reason ([investigation](investigation.md#impact-other-places-that-use-it)).

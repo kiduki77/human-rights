@@ -327,3 +327,63 @@ Six questions shaped the design early on. This is how v0.1 settles them. Every o
 - **A task with no requirement is refused at L2 and L3.** `plan-check` turns the warning into a hard fail
   there, because those levels have a design gate and a human reads each task. At L0 and L1 it stays a
   warning: small changes often have one task and one sentence of intent.
+
+## Fail first, and test files bound to the test (issues 9 and 8)
+
+The premise: once a human approves a plan, the implementation must do what was approved. The weakest link was the
+test code. A command test passed on exit code 0, with nothing to show the test could fail, and the code the
+command ran was bound to nothing, so an assertion could be weakened after it passed.
+
+- **At L2 and L3 a command test of new behaviour fails before the change, by default.** The issue left open
+  whether `fail_first` is the default or opt-in. The owner chose the default. Tests of type `regression` and `static` are exempt, since they are expected to pass before the
+  change. Any other test opts out with `fail_first: false` and a stated `fail_first_reason`, and the reason is
+  rendered next to the test so the human reads it at the design gate. An explicit `fail_first: true` is honoured
+  on any type.
+- **The run before the change uses the current test files on the starting commit.** `hr verify` makes a
+  temporary git worktree of `state.git.base_sha`, copies in the files `test_files` names from the current tree,
+  runs the command and removes the worktree. The working tree is never touched. The result is stored beside the
+  other runs, as `base_runs` in `test-results.json`, and not among `runs`, so no existing reader of `runs`
+  treats a run of old code as a result for the current code. A pass counts only when a failing base run exists
+  for the same command and the same test files, at a different code state.
+- **An error before the change counts as failing, and is shown as one.** A test of code that does not exist yet
+  usually fails by importing it. The owner accepted that, and wanted the two told apart: "failed before: error"
+  and "failed before: assertion/failure". Only pytest is told apart by exit code (1 is a failed test, 2, 3, 4
+  and 5 are usage, collection or no tests). For any other runner the exit code is recorded and shown as it is,
+  because a guess would be wrong for some of them.
+- **A test that passes before the change is not evidence, and the human decides what it is.** It is a regression
+  test (re-typed, which is a plan change that invalidates the design approval as usual), or it does not test the
+  change (the test is fixed). `hr base-pass` records that decision with the human's quote, like the other chat
+  decisions. The record does not make the test count. Only a failing base run does.
+- **The base run is not a clean environment.** The temporary worktree has the committed files of the starting
+  commit and the test files. A dependency that lives only in the working tree (an installed virtualenv,
+  `node_modules`) is missing, and the run then fails as an error. That is recorded, and the log shows why, but it
+  is weak evidence. It is left for the reader of the log, and noted in the planning guide.
+- **A test names the files that decide its result (`test_files`).** Plan-check requires it for every command
+  test at L2 and L3, including regression and static ones. Paths and globs are allowed, a directory means every
+  file under it, and a path outside the repository is refused.
+- **The lock is taken at the failing base run, not at the first pass.** The plan was to record the hashes when a
+  test first passes, and for a fail-first test after its failing base run. The runtime locks a fail-first test at
+  the failing base run itself. The common way around the check is to fail first, then edit the test until it
+  passes, and a lock taken at the pass would record the edited test. A test that need not fail first is locked
+  at its first clean pass. Each lock keeps the hash and a copy of every file, under `logs/locks/`, so the diff can
+  be shown.
+- **The design approval is not re-opened when a test file changes.** The owner leaves agents running without
+  watching, and a design re-approval after every test fix would stop them at each one. The change is surfaced at final
+  approval instead: the result goes stale as for any change, the test is listed under "Tests changed after they
+  were locked" with the diff of each file since the lock, and the approval is refused until the human accepts
+  each change in chat (`hr test-change accept`, quote required, denied by the hook without one) or the file is
+  put back. Accepting locks the test again at the new content. A file that was absent at the lock and appears
+  under a named path counts as a change.
+- **The lock does not keep a changed test from running.** A weakened test still runs, and its result still goes
+  stale as usual. The lock only makes sure a human sees the change before the final approval.
+- **Only the named files are bound.** A helper, fixture, `conftest.py` or test data that the test imports can
+  change without a trace, and a test run by an agent or a human has no file to bind. This is stated in the
+  planning and integration guides. Binding the transitive imports would need a language-specific analysis, and a
+  wrong one would give a false sense of cover.
+- **Where it shows.** The results table has one more column at L2 and L3, "Fail first, test files": whether the
+  test must fail first and what happened, or why it is exempt, and the files. The new block `hr:test-changes`
+  in `verification.md` and `overview.md` holds the diffs. Both blocks are optional in templates, as the other
+  generated blocks are, and the block is not one a red pill plant touches. A planted test row gets the same extra
+  cell, taken from a real row in the same state, so it is not the one row without it.
+- **Left out:** running the base run in a clean checkout with the dependencies installed, a base run for agent
+  and human tests, and a guess at which helper files a test depends on.

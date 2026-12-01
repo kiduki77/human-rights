@@ -85,6 +85,28 @@ TEXT: Dict[str, Dict[str, str]] = {
         "focus_more": "{n} more rows match and are not listed here. They are in the tables below.",
         "focus_none": "No row below is decided by someone other than you, assumed at medium or high risk, or a "
                       "high-risk task, and no routing flag is set.",
+        "test_binding": "Fail first, test files",
+        "bind_must": "must fail before the change (not run yet)",
+        "bind_failed": "failed before: {how}",
+        "bind_passed_before": "passes before the change: not accepted until the human decides",
+        "bind_decided_regression": "passes before the change. The human says it is a regression test: re-type it in the plan",
+        "bind_decided_fix": "passes before the change. The human says it does not test the change: fix the test",
+        "bind_changed": "test files changed since the run before the change: run again",
+        "bind_exempt_regression": "not required to fail first: regression test",
+        "bind_exempt_static": "not required to fail first: static check",
+        "bind_exempt_reason": "not required to fail first: {reason}",
+        "bind_files": "files: {files}", "bind_files_none": "files: none named",
+        "no_test_changes": "_no locked test file has changed_",
+        "test_changes_intro": "These tests changed after they were locked, and final approval waits for your decision on "
+                              "each. The diff shows every change since the lock. Accept a change in chat, or the file "
+                              "goes back to what it was.",
+        "test_changes_none_pending": "No locked test file differs from its locked content now.",
+        "test_changes_accepted_head": "Accepted earlier",
+        "test_changes_accepted_row": "{test}: {files} accepted by {who} at {at}",
+        "change_modified": "changed", "change_added": "added", "change_deleted": "deleted",
+        "diff_locked": "when locked", "diff_now": "now", "diff_more": "... {n} more diff lines not shown",
+        "diff_unavailable": "_the locked content is not available, so there is no diff to show_",
+        "diff_binary": "_a binary file changed_",
     },
     "ko": {
         "item": "항목", "value": "값", "state": "상태", "mode": "모드", "unclassified": "미분류",
@@ -164,6 +186,27 @@ TEXT: Dict[str, Dict[str, str]] = {
         "focus_more": "조건에 맞는 행 {n}개는 여기에 싣지 않았습니다. 아래 표에 있습니다.",
         "focus_none": "아래 표에는 사용자가 아닌 쪽이 결정한 것, 위험 보통 이상으로 가정한 것, 위험 높음 작업이 없고 "
                       "라우팅 플래그도 없습니다.",
+        "test_binding": "먼저 실패 확인, 테스트 파일",
+        "bind_must": "변경 전에 실패해야 함 (아직 실행 안 됨)",
+        "bind_failed": "변경 전에 실패함: {how}",
+        "bind_passed_before": "변경 전에도 통과함: 사람이 결정하기 전에는 증거로 인정 안 함",
+        "bind_decided_regression": "변경 전에도 통과함. 사람이 회귀 테스트라고 판단함: 계획에서 유형을 바꿔야 함",
+        "bind_decided_fix": "변경 전에도 통과함. 사람이 이 변경을 검증하지 않는 테스트라고 판단함: 테스트를 고쳐야 함",
+        "bind_changed": "변경 전 실행 뒤 테스트 파일이 바뀜: 다시 실행해야 함",
+        "bind_exempt_regression": "먼저 실패할 필요 없음: 회귀 테스트",
+        "bind_exempt_static": "먼저 실패할 필요 없음: 정적 검사",
+        "bind_exempt_reason": "먼저 실패할 필요 없음: {reason}",
+        "bind_files": "파일: {files}", "bind_files_none": "파일: 지정 안 됨",
+        "no_test_changes": "_고정된 뒤 바뀐 테스트 파일 없음_",
+        "test_changes_intro": "아래 테스트는 고정된 뒤 바뀌었고, 최종 승인은 각각에 대한 결정을 기다립니다. diff 는 고정 "
+                              "이후의 모든 변경을 보여줍니다. 채팅으로 변경을 수락하거나, 파일을 원래대로 되돌립니다.",
+        "test_changes_none_pending": "고정된 내용과 달라진 테스트 파일은 지금 없다.",
+        "test_changes_accepted_head": "앞서 수락한 변경",
+        "test_changes_accepted_row": "{test}: {files} 을(를) {who} 가 {at} 에 수락함",
+        "change_modified": "수정됨", "change_added": "추가됨", "change_deleted": "삭제됨",
+        "diff_locked": "고정 당시", "diff_now": "현재", "diff_more": "... diff {n}줄 더 있음 (여기에 싣지 않음)",
+        "diff_unavailable": "_고정 당시 내용을 구할 수 없어 diff 를 보일 수 없다_",
+        "diff_binary": "_바이너리 파일이 바뀜_",
     },
 }
 
@@ -208,11 +251,15 @@ MARKS = {
         "passed": "✅ pass", "failed": "❌ fail", "stale": "⚠️ not re-run since code changed", "not_run": "⏳ not run",
         "passed_uncommitted": "✅ pass (uncommitted)", "failed_uncommitted": "❌ fail (uncommitted)",
         "unbound_passed": "✅ pass (not version-bound)", "unbound_failed": "❌ fail (not version-bound)",
+        "no_base": "⚠️ not accepted: no failing run before the change",
+        "passed_at_base": "⚠️ not accepted: passes before the change",
     },
     "ko": {
         "passed": "✅ 통과", "failed": "❌ 실패", "stale": "⚠️ 코드 변경 후 재실행 안 됨", "not_run": "⏳ 미실행",
         "passed_uncommitted": "✅ 통과 (커밋 전)", "failed_uncommitted": "❌ 실패 (커밋 전)",
         "unbound_passed": "✅ 통과 (버전 미고정)", "unbound_failed": "❌ 실패 (버전 미고정)",
+        "no_base": "⚠️ 증거로 인정 안 함: 변경 전 실패 기록 없음",
+        "passed_at_base": "⚠️ 증거로 인정 안 함: 변경 전에도 통과함",
     },
 }
 

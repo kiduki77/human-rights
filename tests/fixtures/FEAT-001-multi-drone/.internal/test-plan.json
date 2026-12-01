@@ -12,6 +12,9 @@
         "REQ-001"
       ],
       "command": "pytest tests/unit/test_registry.py",
+      "test_files": [
+        "tests/unit/test_registry.py"
+      ],
       "environment": "local",
       "pass_criteria": "all pass",
       "required": true
@@ -28,6 +31,9 @@
         "REQ-002"
       ],
       "command": "pytest tests/unit/test_command_router.py",
+      "test_files": [
+        "tests/unit/test_command_router.py"
+      ],
       "environment": "local",
       "pass_criteria": "all pass",
       "required": true
@@ -44,6 +50,9 @@
         "REQ-004"
       ],
       "command": "pytest tests/integration/test_reconnection.py",
+      "test_files": [
+        "tests/integration/test_reconnection.py"
+      ],
       "environment": "sitl",
       "pass_criteria": "all pass",
       "required": true
@@ -60,6 +69,9 @@
         "REQ-002"
       ],
       "command": "pytest tests/ui/test_vehicle_selector.py",
+      "test_files": [
+        "tests/ui/test_vehicle_selector.py"
+      ],
       "environment": "local",
       "pass_criteria": "all pass",
       "required": true
@@ -79,6 +91,9 @@
         "REQ-003"
       ],
       "command": "pytest tests/e2e/test_multi_vehicle_command.py --sitl 4",
+      "test_files": [
+        "tests/e2e/test_multi_vehicle_command.py"
+      ],
       "environment": "sitl-4",
       "pass_criteria": "AC-001, AC-002 and AC-003 met",
       "required": true,
@@ -96,6 +111,9 @@
         "REQ-004"
       ],
       "command": "pytest tests/e2e/test_link_failure_isolation.py --sitl 4",
+      "test_files": [
+        "tests/e2e/test_link_failure_isolation.py"
+      ],
       "environment": "sitl-4",
       "pass_criteria": "AC-004 met (vehicle B command latency within +50 ms)",
       "required": true,
@@ -113,6 +131,9 @@
         "REQ-005"
       ],
       "command": "pytest tests/regression -m single_vehicle",
+      "test_files": [
+        "tests/regression"
+      ],
       "environment": "sitl-1",
       "pass_criteria": "all pass",
       "required": true,

@@ -112,7 +112,7 @@ L3_AXES = json.dumps({
 })
 
 
-def install_example_plan(repo: Repo, fail_tests=()) -> Path:
+def install_example_plan(repo: Repo, fail_tests=(), fail_first: bool = False) -> Path:
     fdir = repo.feature_dir()
     for name in ("requirements.json", "task-graph.json"):
         shutil.copy(EXAMPLE / ".internal" / name, fdir / ".internal" / name)
@@ -120,6 +120,9 @@ def install_example_plan(repo: Repo, fail_tests=()) -> Path:
     for t in plan["tests"]:
         if t.get("command"):
             t["command"] = FAIL_CMD if t["id"] in fail_tests else PASS_CMD
+            if not fail_first and t["type"] not in ("regression", "static"):
+                t["fail_first"] = False
+                t["fail_first_reason"] = "the fixture command passes whatever the code does"
     (fdir / ".internal" / "test-plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
     for name in ("overview.md", "requirements.md", "design.md", "verification.md"):
         shutil.copy(EXAMPLE / name, fdir / name)

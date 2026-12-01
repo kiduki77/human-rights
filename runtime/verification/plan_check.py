@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Set
 
 TASK_STATUSES = ("planned", "in_progress", "implemented", "verified", "rework_required", "blocked", "cancelled")
@@ -80,7 +81,7 @@ def check_plan(req: Dict[str, Any], graph: Dict[str, Any], plan: Dict[str, Any],
             hard.append(f"risky policy {d.get('id')} decided without the user (decided_by={d.get('decided_by')})")
 
     strict = mode in ("L2", "L3")
-    t_hard, t_warn = test_problems(tests, tasks, strict)
+    t_hard, t_warn = test_problems(tests, tasks, strict, bind=strict)
     hard += t_hard
     warn += t_warn
     if strict:
@@ -222,7 +223,32 @@ def impact_problems(req: Dict[str, Any], tasks: Dict[str, Dict[str, Any]], tests
     return hard
 
 
-def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, Any]], strict: bool):
+def bound_problems(tid: str, t: Dict[str, Any]) -> List[str]:
+    """A command test names the files that decide its result, and says why when it need not fail first."""
+    out: List[str] = []
+    files = t.get("test_files")
+    if isinstance(files, str):
+        files = [files]
+    named = [f for f in files if isinstance(f, str) and f.strip()] if isinstance(files, list) else []
+    if not named or len(named) != len(files):
+        out.append(f"{tid}: a command test needs `test_files`: the files whose content decides its result, as paths "
+                   "or globs. The runtime keeps their content from the first run and lists any later change at "
+                   "final approval")
+    for f in named:
+        text = f.strip().replace("\\", "/")
+        if text.startswith("/") or re.match(r"^[A-Za-z]:", text) or ".." in text.split("/"):
+            out.append(f"{tid}: test_files entry {f!r} must be a path or glob inside the repository")
+    ff = t.get("fail_first")
+    if ff is not None and not isinstance(ff, bool):
+        out.append(f"{tid}: `fail_first` must be true or false")
+    if ff is False and not str(t.get("fail_first_reason") or "").strip():
+        out.append(f"{tid}: `fail_first: false` needs `fail_first_reason`: why this test cannot fail before the change. "
+                   "The human reads it next to the test")
+    return out
+
+
+def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, Any]], strict: bool,
+                  bind: bool = False):
     from runtime.verification.evidence import runner_of
 
     hard: List[str] = []
@@ -232,6 +258,8 @@ def test_problems(tests: Dict[str, Dict[str, Any]], tasks: Dict[str, Dict[str, A
         steps = t.get("steps") or []
         if runner == "command" and not t.get("command"):
             hard.append(f"{tid}: runner is command but there is no command")
+        if bind and runner == "command":
+            hard += bound_problems(tid, t)
         if runner != "command":
             if not steps:
                 hard.append(f"{tid}: a test run by {'an agent' if runner == 'agent' else 'a human'} needs `steps`, "
