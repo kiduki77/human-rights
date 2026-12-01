@@ -14,6 +14,10 @@
 <!-- hr:substitutes:start -->
 <!-- hr:substitutes:end -->
 
+## Changed behaviour / Preserved behaviour
+<!-- hr:behaviour:start -->
+<!-- hr:behaviour:end -->
+
 ## Steps for agent and human tests
 <!-- hr:steps:start -->
 <!-- hr:steps:end -->

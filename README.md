@@ -313,6 +313,14 @@ plan you approve. Changing any of it later invalidates the approval.
   ran. A pass somewhere else is not `passed` but `passed in a substitute environment`, shown with both. At L0
   and L1 it counts as verified. At L2 and L3 final approval lists these separately and waits until you accept
   each one in chat as a disclosed gap, or the test runs again in its planned environment.
+- A script test can set `compare_base: true`. `hr verify` also runs it at the commit the feature started from
+  (the same temporary worktree and the same run a fail-first test uses, so it is not run twice), keeps the
+  normalized output of both under `evidence/<TEST-ID>/`, and the documents and the review page show a "Changed
+  behaviour / Preserved behaviour" block: what the output and exit code were before and after. Timestamps, UUIDs,
+  durations, localhost ports, memory addresses and the working directory are replaced before comparing, and the
+  block lists them. The owner can add regexes in `verification.compare_normalize`. A change the plan did not
+  expect (a regression test whose output changed) is marked. Only script tests are compared, not agent steps or
+  screenshots.
 - The plan names its regression scope (`targeted` or `full`) and why. Each test lists the paths it covers,
   so a later fix re-runs only what it could have broken, and the table shows the estimated run time.
 - Changes that cross a module or process boundary come with a diagram, and so does each task that changes a flow.

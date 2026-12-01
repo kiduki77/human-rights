@@ -122,6 +122,36 @@ in the `hr:substitutes` block. It is not `passed`, and nothing is hidden by the 
 Show the human what was not checked in the planned environment, and what could differ there. Do not describe a
 simulator pass as a hardware pass. Without a list, `environment` stays a free-text note and nothing changes.
 
+## Behaviour before and after
+
+A green test says assertions passed. It does not show what changed in how the system behaves and what stayed
+the same. A `command` test can set `"compare_base": true` in `test-plan.json` to show that:
+
+- `hr verify` runs it at `state.git.base_sha`, in the temporary worktree and with the test files of the current
+  tree, and again on the current code. A fail-first test already has that base run, so the same run is used
+  and the test is not run at the base twice. A compared test that need not fail first gets one base run too,
+  recorded in `base_runs`. It is not locked by it.
+- The output (standard output and error together) and the exit code of both runs are compared. The runtime
+  keeps the normalized outputs as `evidence/<TEST-ID>/before.txt` and `after.txt`, and the result on the run
+  as `compare`.
+- Before comparing, the parts that differ from run to run are replaced: ISO-8601 timestamps and common
+  date-times (`<TIME>`), UUIDs (`<UUID>`), durations such as `0.123s` (`<DURATION>`), localhost ports
+  (`localhost:<PORT>`), memory addresses such as `0x7f3a9c1d2b40` (`<ADDR>`), and the directory the test ran in
+  (`<ROOT>`). The owner can add regexes in `verification.compare_normalize` (`<CUSTOM-n>`). The `hr:behaviour`
+  block lists every normalizer in force and, per test, how many parts each replaced, so the human can see what
+  was masked.
+- The block "Changed behaviour / Preserved behaviour" in `overview.md` and `verification.md`, and a section of
+  the review page at final approval, list the tests whose output or exit code changed, with a diff of the
+  normalized output, and the tests whose behaviour is identical. A test that could not be compared (no run
+  yet, not run again since the code changed, the starting commit could not be checked out) is listed apart.
+- A test may say what it expects: `"compare_expect": "same"` or `"changed"`. A `regression` test expects
+  `same`. A delta the other way is marked **unexpected**, in the block, on the review page, and in the
+  `hr verify` output. The mark asks the human to look. It does not block anything.
+
+Only command tests are compared. Agent steps and screenshots are not, and plan-check refuses `compare_base` on
+them. The comparison is as good as the command's output: a test that prints nothing shows nothing, so choose
+a command whose output is the behaviour (an API or CLI response, a printed report).
+
 ## Tester findings
 
 A finding of `hr-tester` is a defect outside the planned steps. It does not change the step's status, so a

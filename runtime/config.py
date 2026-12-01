@@ -43,6 +43,7 @@ verification:
   default_timeout_seconds: 900
   max_parallel_tests: 4
   environments: []
+  compare_normalize: []
 
 scheduler:
   max_parallel_tasks: 3

@@ -14,6 +14,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `github.auto_merge` | `false` | Even when `true`, merging needs `hr merge-check` to pass |
 | `verification.max_same_failure_retries` | `3` | The same test failing this many times in a row (on committed code) blocks the feature until a human decides |
 | `verification.default_timeout_seconds` | `900` | Per-test timeout |
+| `verification.compare_normalize` | `[]` | Regexes for parts of a test's output that change from run to run, beyond the built-in ones (timestamps, UUIDs, durations, localhost ports, memory addresses, the working directory). Used by tests with `compare_base: true`. Each match is replaced by `<CUSTOM-n>` in both outputs before they are compared, and the regex is listed in the rendered block. The config reader splits a list on commas, so a regex holds none: write `\x2c` for a literal comma and `\d\d?\d?` for `\d{1,3}` |
 | `verification.max_parallel_tests` | `4` | Max tests at once. Only `parallel_safe: true` tests run concurrently, never two that share a `resources` entry; `exclusive: true` tests always run alone |
 | `scheduler.max_parallel_tasks` | `3` | Max tasks implemented at once in separate worktrees (`1` = sequential) |
 | `scheduler.worktree_root` | `""` | Where task worktrees live. Empty: a sibling `<repo>.hr-worktrees/` directory, so test runners and linters in the main checkout never pick up the copies |

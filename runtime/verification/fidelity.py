@@ -245,13 +245,41 @@ def ensure_base(feature: Feature, job: Dict[str, Any], timeout: int, environment
         "log_ref": log.relative_to(root).as_posix(), "log_sha256": sha256_bytes(header + output),
         "output_tail": output.decode("utf-8", errors="replace")[-1500:], "started_at": started, "finished_at": finished,
     }
+    run.update(keep_output(root, log, output))
     results.setdefault("base_runs", []).append(run)
     feature.save("test_results", results)
     feature.emit("base_test_finished", test_id=test["id"], status=run["status"], before=run["before"],
                  exit_code=rc, base_sha=base, run_id=rid, files=run["files"], artifact_ref=run["log_ref"])
-    if run["status"] != "passed":
+    if run["status"] != "passed" and requires_fail_first(test, feature.state().get("mode")):
         ensure_lock(feature, test, blobs, rid, "failed_before")
     return run
+
+
+def keep_output(root: Path, log: Path, output: bytes) -> Dict[str, str]:
+    """The raw output of a run before the change, next to its log, for the comparison with the run after it (issue 55)."""
+    out = log.with_suffix(".out")
+    out.write_bytes(output)
+    return {"output_ref": out.relative_to(root).as_posix(), "output_sha256": sha256_bytes(output)}
+
+
+def base_output(feature: Feature, test: Dict[str, Any], src: Path) -> Dict[str, Any]:
+    """What the test printed at the starting commit, from the run `ensure_base` recorded with the current test
+    files. `{"run": ..., "output": bytes}`, or `{"reason": ...}` when there is none to compare with."""
+    runs = base_runs(feature.test_results(), test)
+    if not runs:
+        if not (feature.state().get("git") or {}).get("base_sha"):
+            return {"reason": "no starting commit is recorded for this feature"}
+        return {"reason": "the test could not run at the starting commit"}
+    last = runs[-1]
+    if last.get("files") != current_hashes(src, test):
+        return {"reason": "the test files changed since the run at the starting commit"}
+    path = feature.ws.root / str(last.get("output_ref") or "")
+    if not last.get("output_ref") or not path.is_file():
+        return {"reason": "the run at the starting commit kept no output"}
+    data = path.read_bytes()
+    if sha256_bytes(data) != last.get("output_sha256"):
+        return {"reason": "the output kept from the run at the starting commit was changed"}
+    return {"run": last, "output": data}
 
 
 # ---- locked test files ------------------------------------------------------------------------------------------

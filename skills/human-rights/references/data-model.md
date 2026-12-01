@@ -139,6 +139,19 @@ Fields for L2 and L3 `command` tests:
 | `test-plan.json` test | `fail_first: false` | opt out of the failing run before the change. Needs `fail_first_reason`. Tests of type `regression` and `static` are exempt without it |
 | `test-plan.json` test | `fail_first_reason` | why the test cannot fail before the change. Rendered next to the test |
 
+Fields for `command` tests that compare behaviour with the starting commit ([integration](integration.md#behaviour-before-and-after)):
+
+| File | Field | Meaning |
+|---|---|---|
+| `test-plan.json` test | `compare_base: true` | also run the test at `state.git.base_sha` and keep both outputs, normalized, under `evidence/<TEST-ID>/`. Command tests only: plan-check refuses it on an agent or human test |
+| `test-plan.json` test | `compare_expect` | `same` or `changed`: what the plan expects. A delta the other way is marked unexpected. A test of type `regression` expects `same` without it |
+| `config.yaml` | `verification.compare_normalize` | extra regexes whose matches are replaced (`<CUSTOM-n>`) in both outputs before they are compared. The config reader splits a list on commas, so a regex holds none (`\x2c` for a literal comma, `\d\d?\d?` for `\d{1,3}`) |
+
+The runtime records the comparison on the run as `compare` in `test-results.json` (`state` is `changed`, `preserved`
+or `unavailable`, with the exit codes, the line counts, the paths and hashes of `before.txt` and `after.txt`, and how
+often each normalizer replaced something), and keeps the raw output of a run at the starting commit next to its log
+(`output_ref` in `base_runs`).
+
 Field for every test when `verification.environments` is set in the config:
 
 | File | Field | Meaning |

@@ -383,6 +383,10 @@ def final_sections(sh: Sheet) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
                     [("comment", S["act_comment"])], decision=f["open"], title=f["what"])
         frows.append(frow)
     out.append(_section(4 if changed else 3, "findings", S["sec_findings"], S["hint_findings"], frows))
+    # behaviour before and after, when a test is set to compare it
+    beh = behaviour_table(sh)
+    if beh:
+        out.append(_section(0, "behaviour", S["sec_behaviour"], S["hint_behaviour"], [], table=beh))
     # 5 size
     out.append(_section(5 if changed else 4, "size", S["sec_size"], "", [], table=size_table(sh)))
     renumber(out)
@@ -398,6 +402,31 @@ def changed_after_pass(feature: Any) -> List[Dict[str, Any]]:
     """Hook: tests whose file changed after the test first passed. The data is built on another branch; until it is
     here the section is left out. Return rows of {id, title, meta} to show it."""
     return []
+
+
+def behaviour_table(sh: Sheet) -> Optional[Dict[str, Any]]:
+    from runtime.verification import behaviour
+
+    found = behaviour.rows(sh.feature)
+    if not found:
+        return None
+    S, lang = sh.S, sh.m["lang"]
+    body: List[List[str]] = []
+    for r in found:
+        c = r["compare"]
+        state = S["beh_" + r["state"]] if r["state"] in ("changed", "preserved") else S["beh_not_compared"]
+        what = behaviour.delta(lang, c) if r["state"] in ("changed", "preserved") else behaviour.why_not(lang, r)
+        if not r["expect"]:
+            expected = "-"
+        else:
+            expected = S["beh_unexpected_" + r["expect"]] if r["unexpected"] else S["beh_as_planned"]
+        body.append([f"{r['test']['id']} {r['test'].get('title') or ''}", state, what, expected])
+    count = lambda s: sum(1 for r in found if r["state"] == s)
+    other = len(found) - count("changed") - count("preserved")
+    unexpected = sum(1 for r in found if r["unexpected"])
+    total = [S["size_total"], S["beh_counts"].format(c=count("changed"), p=count("preserved"), n=other), "",
+             S["beh_unexpected_n"].format(n=unexpected) if unexpected else ""]
+    return {"head": [S["beh_test"], S["beh_state"], S["beh_what"], S["beh_expected"]], "rows": body, "total": total}
 
 
 def size_table(sh: Sheet) -> Optional[Dict[str, Any]]:
