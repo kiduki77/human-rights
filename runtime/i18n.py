@@ -738,5 +738,61 @@ VIEW["ko"].update({
 })
 
 
+# The prototype-first step (`hr clarify --ui`): the block in overview.md, the picker page, and the review page.
+TEXT["en"].update({
+    "decide_prototype": "choose a UI direction on the picker page (`hr view --prototypes --open`) and paste it into chat",
+    "proto_col_id": "ID", "proto_col_option": "Prototype", "proto_col_shows": "What it shows", "proto_col_hash": "Hash",
+    "proto_col_status": "Status", "proto_chosen": "**Chosen**", "proto_changed": "the file changed after the choice",
+    "proto_open": "_The human has not chosen yet._",
+    "proto_skipped": "_The human decided this feature needs no prototype step ({by})._",
+    "proto_chosen_line": "Chosen by {by} ({via}, {at}): {id}. The choice is part of the intent that is approved.",
+    "proto_note": "The human's note on {id}: {text}",
+    "proto_bounds": "Bounds taken from it, in the list above: {ids}",
+    "proto_no_bounds": "_No constraint, invariant or forbidden item is taken from it yet._",
+})
+TEXT["ko"].update({
+    "decide_prototype": "선택 페이지(`hr view --prototypes --open`)에서 UI 방향을 고르고 채팅에 붙여 넣어 주세요",
+    "proto_col_id": "ID", "proto_col_option": "프로토타입", "proto_col_shows": "보여 주는 것", "proto_col_hash": "해시",
+    "proto_col_status": "상태", "proto_chosen": "**선택됨**", "proto_changed": "선택 뒤 파일이 바뀌었음",
+    "proto_open": "_사람이 아직 고르지 않았음._",
+    "proto_skipped": "_이 기능에는 프로토타입 단계가 필요 없다고 사람이 정했음 ({by})._",
+    "proto_chosen_line": "{by}님이 선택 ({via}, {at}): {id}. 이 선택은 승인하는 의도의 일부입니다.",
+    "proto_note": "{id}에 대한 사람의 의견: {text}",
+    "proto_bounds": "여기서 가져온 제한 (위 목록): {ids}",
+    "proto_no_bounds": "_여기서 가져온 제약, 불변 조건, 금지 사항이 아직 없음._",
+})
+VIEW["en"].update({
+    "choice_key": "choice", "word_none": "none", "tag_prototype": "prototype",
+    "fld_proto_hash": "Hash", "fld_proto_notes": "Your notes", "fld_proto_chose": "You chose it",
+    "fld_proto_others": "Considered instead", "fld_proto_changed": "The file changed after the choice",
+    "fld_proto_bounds": "Bounds taken from it", "fld_from_prototype": "From prototype",
+    "pp_page_title": "Choose a UI direction - {id}", "pp_h1": "Choose a UI direction",
+    "pp_lead": "Look at each option, pick one, and say what to adjust. Nothing is decided until you paste the "
+               "copied choice into the chat.",
+    "pp_pick": "Choose this one", "pp_none": "None of these fit", "pp_chosen_before": "Chosen earlier",
+    "pp_notes": "Adjustment notes (optional)", "pp_notes_none": "What should change in the options? (required)",
+    "pp_notes_ph": "For example: narrower, keep the map visible, less dense", "pp_hash": "hash",
+    "pp_frame": "Prototype {id}: {title}", "pp_copy": "Copy my choice", "pp_preview": "What will be pasted",
+    "pp_need_choice": "Choose one option first.", "pp_need_note": "Say what should change in the options.",
+    "pp_copied": "Copied. Paste it into the chat.", "pp_copy_failed": "Could not copy. Select the text below and copy it yourself.",
+    "pp_foot": "The choice is recorded from your chat message, not from this page.",
+})
+VIEW["ko"].update({
+    "choice_key": "선택", "word_none": "없음", "tag_prototype": "프로토타입",
+    "fld_proto_hash": "해시", "fld_proto_notes": "내 의견", "fld_proto_chose": "내가 고른 것",
+    "fld_proto_others": "대신 검토한 것", "fld_proto_changed": "선택 뒤 파일이 바뀌었음",
+    "fld_proto_bounds": "여기서 가져온 제한", "fld_from_prototype": "프로토타입에서",
+    "pp_page_title": "UI 방향 선택 - {id}", "pp_h1": "UI 방향 선택",
+    "pp_lead": "각 안을 보고 하나를 고른 뒤, 고칠 점을 적어 주세요. 복사한 선택을 채팅에 붙여 넣기 전에는 아무것도 정해지지 않습니다.",
+    "pp_pick": "이것으로 선택", "pp_none": "맞는 안이 없음", "pp_chosen_before": "이전에 고른 것",
+    "pp_notes": "고칠 점 (선택)", "pp_notes_none": "안에서 무엇을 바꿔야 하나요? (필수)",
+    "pp_notes_ph": "예: 더 좁게, 지도는 계속 보이게, 덜 빽빽하게", "pp_hash": "해시",
+    "pp_frame": "프로토타입 {id}: {title}", "pp_copy": "내 선택 복사", "pp_preview": "붙여 넣을 내용",
+    "pp_need_choice": "먼저 하나를 고르세요.", "pp_need_note": "안에서 무엇을 바꿔야 하는지 적어 주세요.",
+    "pp_copied": "복사했습니다. 채팅에 붙여 넣으세요.", "pp_copy_failed": "복사하지 못했습니다. 아래 글을 직접 선택해 복사하세요.",
+    "pp_foot": "선택은 이 페이지가 아니라 채팅 메시지로 기록됩니다.",
+})
+
+
 def page_strings(lang: str) -> Dict[str, str]:
     return dict(VIEW.get(lang, VIEW["en"]))

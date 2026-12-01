@@ -37,7 +37,8 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    `redpill on|off|reveal`,
    `hotfix start|review`,
    `policy set|unset|add|remove|override|accept`,
-   `intent promote|remove|accept`;
+   `intent promote|remove|accept`,
+   `clarify --ui skip`;
    `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
    never retype its comments. The runtime checks the quote against the message a hook captured from the
@@ -220,7 +221,7 @@ lines, and its size line comes from `hr render`, as at L0.
 
 | Step | State | What to do | Reference |
 |---|---|---|---|
-| Clarify intent | `clarifying` | 3-5 questions per round, then answers into `requirements.json` and `requirements.md` | [elicitation](references/elicitation.md) |
+| Clarify intent | `clarifying` | 3-5 questions per round, then answers into `requirements.json` and `requirements.md`. For a UI change, show 2 to 3 offline prototypes first (`hr clarify --ui`): the human's choice goes into `requirements.json` as `prototype_ref` with the bounds taken from it | [elicitation](references/elicitation.md#ui-changes-show-options-first) |
 | Investigate code | `investigating` | Evidence-backed findings, Verified/Inferred/Unknown, in `details/codebase.md` | [investigation](references/investigation.md) |
 | Alternatives & design | `planning` | Compare alternatives only when real ones exist; list in `design.md` what it introduces and the existing thing each new part replaces; write `design.md` and `details/research.md` | [investigation](references/investigation.md) |
 | Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests; with `oracle.enabled`, the black-box tests come from `hr-oracle-author`), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |

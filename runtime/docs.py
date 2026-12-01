@@ -277,6 +277,14 @@ def bounds_block(feature: Feature) -> str:
     return "\n".join(out) or t(lang, "no_bounds")
 
 
+def prototype_block(feature: Feature) -> str:
+    """The UI prototype the human chose, which is part of the intent they approve. Empty without a prototype step.
+    Red pill never plants into it, as for the bounds."""
+    from runtime import prototypes
+
+    return prototypes.block(feature, lang_of(feature.ws))
+
+
 def _decided(lang: str, x: Dict[str, Any]) -> str:
     d = x.get("disposition") or {}
     if not d:
@@ -581,7 +589,8 @@ def render(feature: Feature) -> List[str]:
     updated = []
     blocks = {
         "overview.md": {"status": status_block, "tasks": tasks_block, "impact": impact_block, "results": results_block,
-                        "decisions": decisions_block, "bounds": bounds_block, "features": features_block, "shared": shared_block,
+                        "decisions": decisions_block, "bounds": bounds_block, "prototype": prototype_block,
+                        "features": features_block, "shared": shared_block,
                         "excluded": excluded_block, "steps": steps_block, "review": review_block,
                         "size": size_block, "test-changes": test_changes_block,
                         "substitutes": substitutes_block, "behaviour": behaviour_block},
@@ -634,6 +643,11 @@ def check_docs(feature: Feature) -> Dict[str, List[str]]:
             for b in spec["blocks"]:
                 if f"<!-- hr:{b}:start -->" not in text:
                     errors.append(f"{fname}: missing generated block <!-- hr:{b}:start/end --> (keep it from the template)")
+            if (fname == "overview.md" and "<!-- hr:prototype:start -->" not in text and not group
+                    and prototype_block(feature)):
+                errors.append("overview.md: the human took part in a UI prototype step, so the generated block "
+                              "<!-- hr:prototype:start/end --> must be here (templates/overview.md has it, under "
+                              "'What must stay true')")
             sections = sum(1 for l in lines if l.startswith("## "))
             if sections < spec["min_sections"]:
                 errors.append(f"{fname}: only {sections} '## ' sections (template has at least {spec['min_sections']})")

@@ -81,6 +81,13 @@ human made in it (`decided_by: user` or `group`) that no entry cites yet, with t
 reference, and writes nothing. Tell the human which ones could outlive the feature and ask. Run
 `hr intent promote` only on their reply, with their words as the quote.
 
+The same holds for a UI prototype the human chose in `clarifying` ([elicitation](elicitation.md#ui-changes-show-options-first)).
+The choice lives in the feature (`prototypes.json`, `prototype_ref` in `requirements.json`). When the human says
+it should hold for later features too, run `hr intent promote preferences --text "..." --rejected "<the options
+they turned down>" --from FEAT-NNN --quote "<their words>"`; the runtime prints that line after the choice and
+writes nothing. At the start of a prototype step it prints the entries of `preferences` and `decisions` that
+match, so new options do not repeat one the owner rejected.
+
 ## Seal and guard
 
 Like the floor: every promote, remove and accept writes `intent.seal`, a hash of each file's parsed content

@@ -160,9 +160,9 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
         raise GateError(f"design approval is only possible in awaiting_design_approval (current: {st['state']})")
     pc = check_plan(feature.requirements(), feature.task_graph(), feature.test_plan(), st["mode"],
                     environments.of(feature))
-    from runtime import oracle
+    from runtime import oracle, prototypes
 
-    pc["hard_fail"] += oracle.plan_problems(feature)[0]
+    pc["hard_fail"] += oracle.plan_problems(feature)[0] + prototypes.plan_problems(feature)[0]
     if pc["hard_fail"]:
         raise GateError("cannot approve while plan hard-fails remain:\n  - " + "\n  - ".join(pc["hard_fail"]))
     arts = design_artifacts(feature)

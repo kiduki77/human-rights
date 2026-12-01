@@ -62,6 +62,9 @@ def plan_texts(feature: Feature) -> Dict[str, str]:
     for key, _, _ in BOUNDS:
         for x in bound_items(req, key):
             out[str(x.get("id"))] = str(x.get("text", ""))
+    from runtime import prototypes
+
+    out.update(prototypes.digest_texts(feature))
     return out
 
 
@@ -86,6 +89,9 @@ def plan_digests(feature: Feature) -> Dict[str, str]:
     for key, _, _ in BOUNDS:
         for x in bound_items(req, key):
             out[str(x.get("id"))] = _digest(x)
+    from runtime import prototypes
+
+    out.update({k: _digest(v) for k, v in prototypes.digest_texts(feature).items()})
     return out
 
 

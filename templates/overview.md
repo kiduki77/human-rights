@@ -16,6 +16,8 @@
 ## What must stay true
 <!-- hr:bounds:start -->
 <!-- hr:bounds:end -->
+<!-- hr:prototype:start -->
+<!-- hr:prototype:end -->
 
 ## Key changes
 [FILL: 3-5 lines or a small before/after table. The diagram of the change lives in design.md: link it here]

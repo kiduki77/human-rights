@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "prototypes.json",
+  "type": "object",
+  "description": "The prototype-first step of clarifying (hr clarify --ui). Written only by the runtime. The HTML files are git-ignored under .internal/prototypes/; this committed record keeps each one's hash and summary, and the option the human chose, with their words.",
+  "required": [
+    "options",
+    "chosen"
+  ],
+  "properties": {
+    "started_at": {
+      "type": "string"
+    },
+    "options": {
+      "description": "the prototypes the human is choosing between now (2 to 3 when the picker is built)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "file",
+          "hash"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^PROTO-\\d+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "one line: the layout, width and density this option shows"
+          },
+          "file": {
+            "type": "string",
+            "description": "path under the feature folder, always under .internal/prototypes/"
+          },
+          "hash": {
+            "type": "string",
+            "description": "sha256 of the file with line endings normalised to LF"
+          },
+          "added_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chosen": {
+      "description": "the option the human chose, or null while they have not",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "hash",
+            "by",
+            "at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^PROTO-\\d+$"
+            },
+            "hash": {
+              "type": "string",
+              "description": "the full hash; requirements.json `prototype_ref` is this value or a prefix of at least 8 characters"
+            },
+            "title": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "via": {
+              "type": "string"
+            },
+            "quote": {
+              "type": "string",
+              "description": "the first line of the block the human pasted"
+            },
+            "prompt_sha256": {
+              "type": "string"
+            },
+            "notes": {
+              "description": "the human's adjustment notes by option id",
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rounds": {
+      "description": "earlier sets of options and what the human did with them: chose one (replaced by a later choice) or chose none",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "outcome",
+          "options"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "chosen",
+              "none"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chosen": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "description": "set when the human decided that this feature needs no prototype step",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "by",
+            "at"
+          ],
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "via": {
+              "type": "string"
+            },
+            "quote": {
+              "type": "string"
+            },
+            "prompt_sha256": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

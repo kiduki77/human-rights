@@ -325,7 +325,7 @@ def cmd_start(ws: Workspace, args) -> int:
 
 
 def _status_data(f: Feature) -> Dict[str, Any]:
-    from runtime import groups, hotfix, redpill, sample
+    from runtime import groups, hotfix, prototypes, redpill, sample
     from runtime.approvals.gates import design_parts, design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
     from runtime.verification import environments, evidence, failures, fidelity
@@ -361,6 +361,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "test_changes": [x["test"]["id"] for x in fidelity.pending(f)] if st.get("kind") != "group" else [],
         "substitutes": [x["test"]["id"] for x in environments.pending(f)],
         "human_flags": [{"item": x["item"], "note": x.get("note", "")} for x in redpill.open_flags(f)],
+        "prototype": prototypes.status_data(f) if st.get("kind") != "group" else None,
         "grading_samples": sample.pending(f.ws),
         "block_reason": st.get("block_reason"),
         "hotfix": hotfix.summary(f, st),
@@ -416,6 +417,10 @@ def _format_status(d: Dict[str, Any]) -> str:
                      + (f"  ({len(active_wt)} active)" if active_wt else ""))
     if d.get("human_flags"):
         lines.append("human review flags: " + "; ".join(f"{x['item']}" + (f" ({x['note']})" if x["note"] else "") for x in d["human_flags"]))
+    if d.get("prototype"):
+        p = d["prototype"]
+        lines.append(f"UI prototype: {p['phase']}, {p['options']} option(s)"
+                     + (f", chosen {p['chosen']} (prototype_ref {p['hash']})" if p["chosen"] else ""))
     if d.get("grading_samples"):
         lines.append("ungated decisions to review: " + ", ".join(d["grading_samples"])
                      + " (`hr sample show <id>`: the scores next to the diff, and one question for the human)")
@@ -569,11 +574,12 @@ def cmd_plan_check(ws: Workspace, args) -> int:
     f = _feature(ws, args)
     st = f.state()
     res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
-    from runtime import oracle
+    from runtime import oracle, prototypes
 
     o_hard, o_warn = oracle.plan_problems(f)
-    res["hard_fail"] += o_hard
-    res["warnings"] += o_warn
+    p_hard, p_warn = prototypes.plan_problems(f)
+    res["hard_fail"] += o_hard + p_hard
+    res["warnings"] += o_warn + p_warn
     res["ok"] = not res["hard_fail"]
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
@@ -957,8 +963,14 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         "Report only what you reproduced, and drop a lead you cannot."
         + recheck
     )
+    from runtime import prototypes
+
+    ui = prototypes.tester_reference(f, test["id"])
+    if ui:
+        prompt += prototypes.tester_text(ui, ws.root)
     out = {"test_id": test["id"], "evidence_dir": rel, "report": f"{rel}/report.json", "prompt": prompt,
-           "agent": {"subagent_type": "hr-tester", **agent_settings(ws.config())["tester"]["agent_call"]}}
+           "agent": {"subagent_type": "hr-tester", **agent_settings(ws.config())["tester"]["agent_call"]},
+           **({"ui_reference": ui} if ui else {})}
     if args.json:
         _print_json(out)
     else:
@@ -1182,14 +1194,28 @@ def cmd_view(ws: Workspace, args) -> int:
 
     f = _feature(ws, args)
     _revalidate(f)
-    path = view.write(f, args.out)
-    print(f"review page: {path}")
+    if args.prototypes:
+        from runtime import view_prototypes
+
+        path = view_prototypes.write(f, args.out)
+        print(f"prototype picker page: {path}")
+        print("Ask the human to choose there and paste the copied block into the chat, then record it with "
+              "`hr review-submit --quote \"<its first line>\"`.")
+    else:
+        path = view.write(f, args.out)
+        print(f"review page: {path}")
     if args.open:
         import webbrowser
 
         if not webbrowser.open(path.resolve().as_uri()):
             print("could not open a browser; open the file yourself")
     return 0
+
+
+def cmd_clarify(ws: Workspace, args) -> int:
+    from runtime import prototypes
+
+    return prototypes.cmd_clarify(ws, args)
 
 
 def cmd_review_respond(ws: Workspace, args) -> int:
@@ -1412,10 +1438,11 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
-        from runtime import oracle
+        from runtime import oracle, prototypes
 
         problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
-                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]]
+                                                       environments.of(f))["hard_fail"] + oracle.plan_problems(f)[0]
+                     + prototypes.plan_problems(f)[0]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -2375,6 +2402,18 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("view", cmd_view, "write the plan as one HTML review page (tree, task graph, gaps, comments) and optionally open it")
     sp.add_argument("--open", action="store_true", help="open the page in the default browser")
     sp.add_argument("--out", help="where to write it (default: review.html next to overview.md)")
+    sp.add_argument("--prototypes", action="store_true",
+                    help="write the prototype picker page instead (the human chooses a UI direction; default file: prototypes.html)")
+    sp = add("clarify", cmd_clarify, "[skip is a human decision: --quote from chat] prototype-first step of clarifying for a UI change: start it, register prototypes, see where it stands")
+    sp.add_argument("--ui", action="store_true", help="the prototype-first step for UI changes (the only kind there is so far)")
+    sp.add_argument("action", nargs="?", choices=("start", "add", "status", "skip"), default="start",
+                    help="start (default): begin the step and print what to do; add: register a prototype; "
+                         "status; skip: the human decides this feature needs no prototype")
+    sp.add_argument("file", nargs="?", help="add: the HTML file, directly under .internal/prototypes/ of the feature")
+    sp.add_argument("--title", help="add: a short name for the option")
+    sp.add_argument("--summary", help="add: one line on the layout, width and density it shows")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="skip: the human's exact words from their latest chat message")
     sp = add("review-submit", cmd_review_submit, "[human decision: --quote from chat] record the review block the human pasted into chat")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the first line of the pasted review block, as the human sent it")

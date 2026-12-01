@@ -71,7 +71,7 @@ def row_html(S: Dict[str, str], row: Dict[str, Any], sec: str, mode: str, folded
             flags += " " + name + '="1"'
     attrs = ('data-k="' + e(row["k"]) + '" data-sec="' + e(sec) + '" data-targets="' + e(" ".join(row["targets"])) + '"'
              + flags)
-    tag = f"<span class=\"tag\">{e(S['tag_' + row['tag']])}</span> " if row["tag"] in ("impact", "env", "finding", "new", "constraints", "invariants", "forbidden") and ("tag_" + row["tag"]) in S else ""
+    tag = f"<span class=\"tag\">{e(S['tag_' + row['tag']])}</span> " if row["tag"] in ("impact", "env", "finding", "new", "constraints", "invariants", "forbidden", "prototype") and ("tag_" + row["tag"]) in S else ""
     idc = f"<code class=\"id\">{e(row['id'])}</code>"
     if kind == "scope":
         body = (f"<div class=\"two\"><div><div class=\"cap\">{e(S['scope_in'])}</div>"
