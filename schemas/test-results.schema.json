@@ -213,6 +213,20 @@
                 "observed"
               ]
             }
+          },
+          "environments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the owner's list of environments when the run was recorded. Present only while verification.environments is set"
+          },
+          "target_environment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the environment the test named when the run was recorded"
           }
         },
         "additionalProperties": true,
@@ -441,6 +455,53 @@
           "test_id",
           "choice",
           "base_run"
+        ]
+      }
+    },
+    "substitute_acceptances": {
+      "type": "array",
+      "description": "the human's acceptance of a substitute pass, a pass in another environment than the test names. Covers one run",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "prompt_sha256": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "test_id",
+          "run_id"
         ]
       }
     }

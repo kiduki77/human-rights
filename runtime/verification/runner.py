@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from runtime.common import HRError, fingerprint, now, run_shell, sha256_bytes
 from runtime.state.store import Feature
+from runtime.verification import environments
 
 
 def _next_id(prefix: str, existing: List[Dict[str, Any]]) -> str:
@@ -107,6 +108,7 @@ def _record_result(feature: Feature, res: Dict[str, Any], environment: str, max_
         "worktree_hash": fp["worktree_hash"],
         "worktree_task": where,
         "environment": environment,
+        **environments.stamp(feature, test),
         "recorded_by": "runner",
         "command": test["command"],
         "exit_code": res["rc"],
@@ -128,6 +130,12 @@ def _record_result(feature: Feature, res: Dict[str, Any], environment: str, max_
     else:
         fail_mod.on_passed(feature, test, run)
         _check_fidelity(feature, test, run, res["job"]["cwd"])
+        if environments.is_substitute(test, run):
+            run["substitute"] = True
+            run["note"] = ((run["note"] + ". ") if run.get("note") else "") + (
+                f"ran in {run['environment']}, the plan says {test.get('environment')}: shown as a substitute pass. "
+                "At L2 and L3 final approval waits for the human to accept it, or for a run in "
+                f"{test.get('environment')}")
     return run
 
 
@@ -228,7 +236,8 @@ def record_agent(feature: Feature, test: Dict[str, Any], report: Dict[str, Any],
         "code_tree": fp["code_tree"],
         "dirty": fp["dirty"],
         "worktree_hash": fp["worktree_hash"],
-        "environment": test.get("environment") or "agent",
+        "environment": environments.report_environment(feature, test, report.get("environment")),
+        **environments.stamp(feature, test),
         "recorded_by": f"agent:{report.get('by') or 'hr-tester'}",
         "steps": results,
         "findings": [t for t in (str(x).strip() for x in (report.get("findings") or [])) if t],
@@ -272,6 +281,7 @@ def record_manual(feature: Feature, test: Dict[str, Any], passed: bool, by: str,
         "dirty": fp["dirty"],
         "worktree_hash": fp["worktree_hash"],
         "environment": environment,
+        **environments.stamp(feature, test),
         "recorded_by": f"human:{by}",
         "note": note,
         "evidence": evidence,

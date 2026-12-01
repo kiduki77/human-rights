@@ -14,7 +14,7 @@ the same fact into several places.
 | `task-graph.json` | agent (`status` / `verified_evidence` via `hr task`) | tasks |
 | `test-plan.json` | agent (in L0/L1, `hr verify --adhoc` may add tests) | tests |
 | `state.json` | **runtime only** | state, mode, gates, approvals, git/GitHub links |
-| `test-results.json` | **runtime only** | `runs`: result, commit_sha, code_tree, dirty, log hash. `base_runs`: the runs of fail-first tests against `state.git.base_sha` (status, `before` as `failure`, `error` or `exit`, exit code, base commit and tree, test file hashes, log). `locks`: per test, the hashes of its `test_files` at the lock, how it was locked (`failed_before` or `first_pass`), and the changes the human accepted. `base_decisions`: what the human decided for a test that passed before the change |
+| `test-results.json` | **runtime only** | `runs`: result, commit_sha, code_tree, dirty, log hash. `base_runs`: the runs of fail-first tests against `state.git.base_sha` (status, `before` as `failure`, `error` or `exit`, exit code, base commit and tree, test file hashes, log). `locks`: per test, the hashes of its `test_files` at the lock, how it was locked (`failed_before` or `first_pass`), and the changes the human accepted. `base_decisions`: what the human decided for a test that passed before the change. A run also keeps `environment` (where it ran) and, while the owner's list is set, `environments` and `target_environment`. `substitute_acceptances`: the human's acceptance of a substitute pass, per run |
 | `failures.json` | **runtime only** (classify with `hr failures --classify`) | FAIL-NNN records |
 | `findings.json` | **runtime only** (`hr record-review`, `hr record-agent`, `hr finding accept\|dismiss\|fix`) | reviews of the written code (REV-NNN, bound to a commit and code tree) and all findings of the feature (FND-NNN). A `code-review` finding has kind, file and lines. A `tester` finding has the test, the run and the commit that found it. Each has a `disposition`: `removed`, `reported_again`, `accepted`, `fixed` (with the commit and the re-run) or `not_defect` |
 | `events.jsonl` | **runtime only** | hash-chained event log (tamper evidence) |
@@ -138,6 +138,13 @@ Fields for L2 and L3 `command` tests:
 | `test-plan.json` test | `test_files: [..]` | required: paths or globs of the files that decide the result. The runtime locks their content |
 | `test-plan.json` test | `fail_first: false` | opt out of the failing run before the change. Needs `fail_first_reason`. Tests of type `regression` and `static` are exempt without it |
 | `test-plan.json` test | `fail_first_reason` | why the test cannot fail before the change. Rendered next to the test |
+
+Field for every test when `verification.environments` is set in the config:
+
+| File | Field | Meaning |
+|---|---|---|
+| `test-plan.json` test | `environment` | the environment the test is meant for, one entry of the list. A run that states another is `passed_in_substitute` |
+| `config.yaml` | `verification.environments` | the owner's list of environment names, strongest first. Empty by default: `environment` is then free text |
 
 The runtime adds `parallel` to `state.json` (integration branch, worktrees, batches), and adds
 `worktree_task` and `concurrency` to each run in `test-results.json`.

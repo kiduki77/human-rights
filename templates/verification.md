@@ -14,6 +14,12 @@ A script test names the files that decide its result. The runtime keeps their co
 <!-- hr:test-changes:start -->
 <!-- hr:test-changes:end -->
 
+## Passed in another environment than planned
+A test names the environment it is meant for, from the list the owner sets in the config. A run that happened somewhere else is shown here as a substitute pass, with both environments. At L0 and L1 it counts as verified. At L2 and L3 final approval waits for your decision on each: accept it in chat as a disclosed gap, or the test runs again in the planned environment.
+
+<!-- hr:substitutes:start -->
+<!-- hr:substitutes:end -->
+
 ## Steps for agent and human tests
 Each step passes only if the stated result is observed. An agent attaches evidence per step.
 

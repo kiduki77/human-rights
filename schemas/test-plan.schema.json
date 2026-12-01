@@ -62,7 +62,8 @@
             ]
           },
           "environment": {
-            "type": "string"
+            "type": "string",
+            "description": "the environment the test is meant for. With verification.environments in the config: one entry of that list"
           },
           "pass_criteria": {
             "type": "string"

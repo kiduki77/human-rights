@@ -316,7 +316,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
     from runtime import groups, redpill, sample
     from runtime.approvals.gates import design_status, final_status
     from runtime.state.machine import STATE_LABELS, next_human_decision
-    from runtime.verification import evidence, failures, fidelity
+    from runtime.verification import environments, evidence, failures, fidelity
 
     st = f.state()
     fp = fingerprint(f.ws.root)
@@ -346,6 +346,7 @@ def _status_data(f: Feature) -> Dict[str, Any]:
         "worktrees": {k: v.get("status") for k, v in (st.get("parallel") or {}).get("worktrees", {}).items()},
         "unresolved_failures": [x["id"] for x in failures.unresolved(f)],
         "test_changes": [x["test"]["id"] for x in fidelity.pending(f)] if st.get("kind") != "group" else [],
+        "substitutes": [x["test"]["id"] for x in environments.pending(f)],
         "human_flags": [{"item": x["item"], "note": x.get("note", "")} for x in redpill.open_flags(f)],
         "grading_samples": sample.pending(f.ws),
         "block_reason": st.get("block_reason"),
@@ -402,6 +403,9 @@ def _format_status(d: Dict[str, Any]) -> str:
     if d.get("test_changes"):
         lines.append("tests changed after they were locked: " + ", ".join(d["test_changes"])
                      + " (`hr test-change`; final approval waits for the human's decision on each)")
+    if d.get("substitutes"):
+        lines.append("passed in another environment than planned: " + ", ".join(d["substitutes"])
+                     + " (`hr substitute`; final approval waits for the human's decision on each)")
     if d["block_reason"]:
         lines.append(f"blocked because: {d['block_reason']}")
     lines.append(f"next human decision: {d['next_human_decision'] or 'none'}")
@@ -519,11 +523,12 @@ def _after_child(ws: Workspace, f: Feature, st: Dict[str, Any]) -> None:
 
 
 def cmd_plan_check(ws: Workspace, args) -> int:
+    from runtime.verification import environments
     from runtime.verification.plan_check import check_plan
 
     f = _feature(ws, args)
     st = f.state()
-    res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3")
+    res = check_plan(f.requirements(), f.task_graph(), f.test_plan(), st.get("mode") or "L3", environments.of(f))
     f.emit("plan_checked", ok=res["ok"], hard_fail=len(res["hard_fail"]), warnings=len(res["warnings"]))
     if args.json:
         _print_json(res)
@@ -608,7 +613,7 @@ def _print_base(r: Dict[str, Any]) -> int:
 
 
 def cmd_verify(ws: Workspace, args) -> int:
-    from runtime.verification import evidence, runner
+    from runtime.verification import environments, evidence, runner
 
     f = _feature(ws, args)
     _revalidate(f)
@@ -654,12 +659,14 @@ def cmd_verify(ws: Workspace, args) -> int:
                 jobs.append({"test": t, "cwd": root_t, "worktree_task": wt})
         if not jobs:
             raise HRError("no tests to run")
-        runs = runner.run_jobs(f, jobs, timeout, args.env, retries, parallel, args.rerun_base)
+        env = environments.run_environment(ws.config(), [j["test"] for j in jobs], args.env, "local")
+        runs = runner.run_jobs(f, jobs, timeout, env, retries, parallel, args.rerun_base)
     else:
         if not tests:
             raise HRError("no tests to run")
         root_t = code_root(f, st, args.task)
-        runs = runner.run_tests(f, tests, timeout, args.env, retries, cwd=root_t,
+        env = environments.run_environment(ws.config(), tests, args.env, "local")
+        runs = runner.run_tests(f, tests, timeout, env, retries, cwd=root_t,
                                 worktree_task=args.task if root_t != ws.root else None, max_parallel=parallel,
                                 rerun_base=args.rerun_base)
     failed = 0
@@ -677,6 +684,8 @@ def cmd_verify(ws: Workspace, args) -> int:
         if r.get("accepted") is False:
             line = line.replace("[PASS]", "[PASS, NOT ACCEPTED]", 1)
             failed += 1
+        elif r.get("substitute"):
+            line = line.replace("[PASS]", "[PASS, IN SUBSTITUTE]", 1)
         if r.get("note"):
             line += f"\n        {r['note']}"
         if r.get("failure"):
@@ -719,6 +728,39 @@ def cmd_test_change(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_substitute(ws: Workspace, args) -> int:
+    from runtime import human
+    from runtime.verification import environments
+
+    f = _feature(ws, args)
+    if args.action == "accept":
+        if not args.ids:
+            raise HRError("name the tests: `hr substitute accept TEST-001 --quote \"<their words>\"`")
+        who = human.resolve(ws, args.by, args.quote, _gate_since(f, args))
+        for item in environments.accept(f, args.ids, who["by"], human.proof_fields(who)):
+            print(f"{item['test']['id']}: pass in {item['run'].get('environment')} (planned: "
+                  f"{item['test'].get('environment')}) accepted as a disclosed gap by {who['by']} via {who['via']}")
+        return 0
+    rows = environments.rows(f)
+    results = f.test_results()
+    if args.json:
+        _print_json([{"test": r["test"]["id"], "planned": r["test"].get("environment"),
+                      "ran_in": r["run"].get("environment"), "run": r["run"]["run_id"],
+                      "accepted": environments.acceptance(results, r["run"])} for r in rows])
+        return 0
+    if not rows:
+        print("no test passed in another environment than the plan names")
+    for r in rows:
+        acc = environments.acceptance(results, r["run"])
+        print(f"{r['test']['id']}: planned {r['test'].get('environment')}, ran in {r['run'].get('environment')}"
+              + (f" - accepted by {acc['by']}" if acc else ""))
+    if environments.pending(f):
+        print("Final approval waits for the human to accept each one in chat (`hr substitute accept <id> --quote "
+              "\"<their words>\"`), or for the test to run again in its planned environment "
+              "(`hr verify --env <name>`).")
+    return 0
+
+
 def cmd_base_pass(ws: Workspace, args) -> int:
     from runtime import human
     from runtime.verification import fidelity
@@ -752,7 +794,10 @@ def cmd_record_manual(ws: Workspace, args) -> int:
         if pending:
             raise GateError("machine tests come first: a human result is recorded only after every script and "
                             "agent test passes on the current code. Still open: " + ", ".join(pending))
-    run = runner.record_manual(f, test, args.result == "passed", who["by"], args.note or "", args.evidence, args.env,
+    from runtime.verification import environments
+
+    env = environments.run_environment(ws.config(), [test], args.env, "manual")
+    run = runner.record_manual(f, test, args.result == "passed", who["by"], args.note or "", args.evidence, env,
                                int(cfg.get("max_same_failure_retries", 3)), human.proof_fields(who))
     print(f"{run['run_id']} {test['id']} = {run['status']} (reviewer: {who['by']}, via {who['via']})")
     return 0
@@ -798,10 +843,16 @@ def cmd_test_brief(ws: Workspace, args) -> int:
                '  "rechecked": [{"finding": "<FND-id>", "present": true|false, "observed": "<what you saw>", '
                '"evidence": "<path of the evidence file, required when present is false>"}]\n'
                "Findings to check:\n" + "\n".join(f"  {x['id']}: {x['what']}" for x in waiting)) if waiting else ""
+    from runtime.verification import environments
+
+    envs = environments.of(f)
+    where = (f"Say where you ran the steps: add \"environment\": one of {', '.join(envs)} to report.json. If it is not "
+             f"{test.get('environment')}, the pass is recorded as a substitute pass.\n") if envs else ""
     prompt = (
         f"You are hr-tester. Run {test['id']} \"{test.get('title', '')}\" for feature {f.id}.\n"
         f"Repository root: {ws.root}\n"
         f"Environment: {test.get('environment') or 'not specified'}\n"
+        + where +
         f"Overall pass criteria (approved by the human, do not reinterpret): {test.get('pass_criteria')}\n\n"
         f"Steps, in order. Each step passes only if its stated result is observed exactly:\n{steps}\n\n"
         f"For every step save one evidence file (screenshot, recording, or captured output) under {rel}/ "
@@ -1169,6 +1220,7 @@ def cmd_doc_check(ws: Workspace, args) -> int:
 
 def cmd_check(ws: Workspace, args) -> int:
     from runtime import docs, schema_check
+    from runtime.verification import environments
     from runtime.verification.plan_check import check_plan
 
     f = _feature(ws, args)
@@ -1182,7 +1234,8 @@ def cmd_check(ws: Workspace, args) -> int:
     problems += [f"[approval] {n}" for n in _revalidate(f)]
     st = f.state()
     if st.get("mode") in ("L2", "L3") and f.path("task_graph").exists():
-        problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"])["hard_fail"]]
+        problems += [f"[plan] {p}" for p in check_plan(f.requirements(), f.task_graph(), f.test_plan(), st["mode"],
+                                                       environments.of(f))["hard_fail"]]
     problems += [f"[docs] {p}" for p in docs.check_docs(f)["errors"]]
     print("integrity check: " + ("OK" if not problems else f"{len(problems)} problem(s)"))
     for p in problems:
@@ -1756,11 +1809,18 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--adhoc-id")
     sp.add_argument("--title")
     sp.add_argument("--type", default="regression")
-    sp.add_argument("--env", default="local")
+    sp.add_argument("--env", help="where the tests ran. With verification.environments in the config: one of "
+                    "its entries (required when a test names its environment). Default: local")
     sp.add_argument("--timeout", type=int)
     sp.add_argument("--rerun-base", action="store_true", help="run fail-first tests before the change again, "
                     "even when a run with the same test files is recorded")
     sp = add("test-change", cmd_test_change, "[accept is a human decision: --by, or --quote from chat] test files that changed after their test was locked")
+    sp.add_argument("action", nargs="?", choices=("list", "accept"), default="list")
+    sp.add_argument("ids", nargs="*", metavar="TEST-ID")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp.add_argument("--json", action="store_true")
+    sp = add("substitute", cmd_substitute, "[accept is a human decision: --by, or --quote from chat] tests that passed in another environment than the plan names")
     sp.add_argument("action", nargs="?", choices=("list", "accept"), default="list")
     sp.add_argument("ids", nargs="*", metavar="TEST-ID")
     sp.add_argument("--by")
@@ -1778,7 +1838,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     sp.add_argument("--note")
     sp.add_argument("--evidence")
-    sp.add_argument("--env", default="manual")
+    sp.add_argument("--env", help="where the test was done. With verification.environments in the config: one of "
+                    "its entries (required when the test names its environment). Default: manual")
     sp = add("test-brief", cmd_test_brief, "work order for hr-tester to run an agent test (steps, pass criteria, evidence)")
     sp.add_argument("test_id")
     sp.add_argument("--json", action="store_true")

@@ -42,6 +42,7 @@ verification:
   max_same_failure_retries: 3
   default_timeout_seconds: 900
   max_parallel_tests: 4
+  environments: []
 
 scheduler:
   max_parallel_tasks: 3

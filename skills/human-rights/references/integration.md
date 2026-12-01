@@ -96,6 +96,32 @@ test data or a mocked module that the test imports can change without a trace, a
 or a human has no file to bind. Name the helper files that hold assertions. The locked copy proves a file is
 unchanged, not that the test is good.
 
+## Environments
+
+The owner can list the environments in `.human-rights/config.yaml`, strongest first:
+
+```
+verification:
+  environments: [hardware, staging, sim]
+```
+
+With a list, every test in `test-plan.json` names the one it is meant for in `environment`, and plan-check
+refuses a name that is not on the list. Say where a run happened, and say it truthfully: `hr verify --env sim`,
+`hr record-manual ... --env hardware`, and `"environment": "sim"` in the tester's `report.json`. Without `--env`
+the runtime refuses to record a run of a test that names an environment.
+
+When the two differ the result is `passed_in_substitute`, shown with both environments in the results table and
+in the `hr:substitutes` block. It is not `passed`, and nothing is hidden by the table:
+
+- At L0 and L1 it counts as verified.
+- At L2 and L3 it counts for task and state gates, and final approval is refused until the human accepts each
+  one in chat (`hr substitute accept TEST-004 --quote "<their words>"`, denied by the hook without a quote), or
+  the test runs again in its planned environment. The acceptance covers that run only. The final approval
+  record keeps the list of substitute passes.
+
+Show the human what was not checked in the planned environment, and what could differ there. Do not describe a
+simulator pass as a hardware pass. Without a list, `environment` stays a free-text note and nothing changes.
+
 ## Tester findings
 
 A finding of `hr-tester` is a defect outside the planned steps. It does not change the step's status, so a

@@ -55,9 +55,18 @@ def _proven(result: Dict[str, Any], results: Dict[str, Any], fp: Dict[str, Any],
     return {**result, "status": "passed_at_base" if state == "passed" else "no_base"}
 
 
+def _substituted(result: Dict[str, Any], test: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """A pass in another environment than the test names is a substitute pass, not a pass."""
+    from runtime.verification import environments
+
+    if result["status"] not in ("passed", "passed_uncommitted") or not environments.is_substitute(test, result["run"]):
+        return result
+    return {**result, "status": environments.SUBSTITUTE + result["status"][len("passed"):]}
+
+
 def status_at(results: Dict[str, Any], test_id: str, fp: Dict[str, Any],
               test: Optional[Dict[str, Any]] = None, mode: Optional[str] = None) -> Dict[str, Any]:
-    return _proven(_status(results, test_id, fp, test), results, fp, test, mode)
+    return _substituted(_proven(_status(results, test_id, fp, test), results, fp, test, mode), test)
 
 
 def _status(results: Dict[str, Any], test_id: str, fp: Dict[str, Any],
@@ -90,9 +99,9 @@ def _status(results: Dict[str, Any], test_id: str, fp: Dict[str, Any],
 
 
 def is_pass(status: str, lenient: bool) -> bool:
-    if status == "passed":
+    if status in ("passed", "passed_in_substitute"):
         return True
-    return lenient and status in ("passed_uncommitted", "unbound_passed")
+    return lenient and status in ("passed_uncommitted", "unbound_passed", "passed_in_substitute_uncommitted")
 
 
 def required_tests(plan: Dict[str, Any], level: Optional[str] = None, task_id: Optional[str] = None,
