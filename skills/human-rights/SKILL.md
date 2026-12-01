@@ -36,7 +36,7 @@ If you break one of these, the whole workflow is pointless. When in doubt, take 
    `sample answer`,
    `redpill on|off|reveal`,
    `hotfix start|review`,
-   `policy set|unset|add|remove|override|accept`;
+   `policy set|unset|add|remove|override|accept`,
    `intent promote|remove|accept`;
    `redpill off` also needs `--reason` with the human's reason).
    A review the human pasted from the browser page is recorded with `hr review-submit --quote "<its first line>"`:
