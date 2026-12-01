@@ -183,7 +183,8 @@ class FirstReviewTest(SheetBase):
 
     def test_counts_come_from_the_rows(self):
         total = len([r for r in rows(self.text) if r["count"]])
-        self.assertEqual(total, 1 + 3 + 6 + 5 + 2)
+        # scope, the bounds (3 constraints, 3 invariants, 3 forbidden), decisions, requirements, tasks, new parts
+        self.assertEqual(total, 1 + 9 + 3 + 6 + 5 + 2)
 
     def test_the_bar_offers_both_copies_and_the_rail_has_keys(self):
         for needle in ('id="copy-approve"', 'id="copy-changes"', 'id="show-preview"', "data-bar-comments",
