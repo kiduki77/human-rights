@@ -179,6 +179,8 @@ ADDED_TEST_TYPES = ("unit", "component", "contract", "integration", "e2e", "regr
 ACCEPT = {"en": "The change this task describes is in place and the tests that check it pass",
           "ko": "이 작업이 설명하는 변경이 반영되어 있고 이를 확인하는 테스트가 통과한다"}
 MIN_CANDIDATES = 3
+MISS_KINDS = ("escaped_defect", "intent_mismatch")
+MISS_BOOST, MISS_PRIOR = 3.0, 10.0
 MAX_NUMBER_ONLY = 1
 RECENT_TECHNIQUES = 3
 LEFT_OUT = {"en": "{id} (left out of the table)", "ko": "{id} (표에서 빠짐)"}
@@ -573,6 +575,38 @@ def recent_techniques(ws: Workspace, n: int = RECENT_TECHNIQUES) -> List[str]:
     return [h["technique"] for h in workspace_history(ws)[-n:] if h.get("technique")]
 
 
+def missed_for_real(ws: Workspace) -> Dict[str, int]:
+    """Records of a defect or intent mismatch that was visible at approval, per drill category. One record counts
+    once whatever its value. Records that were not visible, or have no category, are not counted."""
+    out: Dict[str, int] = {}
+    for fid in ws.list_features():
+        for e in Feature(ws, fid).events():
+            if (e.get("event") == "metric_recorded" and e.get("kind") in MISS_KINDS
+                    and e.get("visible_at_approval") == "yes" and e.get("category") in CATEGORIES):
+                out[e["category"]] = out.get(e["category"], 0) + 1
+    return out
+
+
+def category_weights(ws: Workspace) -> Dict[str, float]:
+    """Weight of each category the human missed for real, 1 for every other. With n records in all and k in a
+    category, its weight is 1 + MISS_BOOST * k / (n + MISS_PRIOR): 1.27 after one record, never above 4."""
+    missed = missed_for_real(ws)
+    total = sum(missed.values())
+    return {c: 1 + MISS_BOOST * k / (total + MISS_PRIOR) for c, k in missed.items()}
+
+
+def _pick(rng: random.Random, items: List[Dict[str, Any]], weights: Dict[str, float]) -> Dict[str, Any]:
+    if not weights:
+        return rng.choice(items)
+    w = [weights.get(c.get("category"), 1.0) for c in items]
+    x = rng.random() * sum(w)
+    for item, wi in zip(items, w):
+        x -= wi
+        if x < 0:
+            return item
+    return items[-1]
+
+
 def brief(feature: Feature, gate: str) -> Dict[str, Any]:
     from runtime.config import agent_settings
     from runtime.i18n import lang_of
@@ -583,6 +617,7 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
     agent = agent_settings(feature.ws.config())["redpill_author"]
     avoid = recent_categories(feature.ws)
     used = recent_techniques(feature.ws)
+    missed = sorted(missed_for_real(feature.ws).items(), key=lambda kv: (-kv[1], kv[0]))
     rel = feature.dir.relative_to(feature.ws.root).as_posix()
     example = {"candidates": [
         {"op": "mutate", "block": "results", "target": "TEST-012", "field": "pass_criteria",
@@ -647,6 +682,10 @@ def brief(feature: Feature, gate: str) -> Dict[str, Any]:
         "Categories: " + ", ".join(CATEGORIES) + ".",
         "Categories used in recent drills - avoid them: " + (", ".join(avoid) or "none") + ".",
         "Ways of being wrong used in recent drills - avoid them: " + (", ".join(used) or "none") + ".",
+        *(["Kinds of flaw the human has missed for real, most often first: "
+           + ", ".join(f"{c} ({k})" for c, k in missed) + ". Write more of them where this feature's own state "
+           "supports one, and keep the other categories: the content of a candidate still comes from this feature, "
+           "and the set must not show which kinds are favoured."] if missed else []),
         "Submit with:",
         f"  .human-rights/hr redpill seed --gate {gate} -f {feature.id} --from <a JSON file you write outside the repository>",
         "JSON shape:",
@@ -936,7 +975,7 @@ def _plant(feature: Feature, gate: str, rng: random.Random) -> Dict[str, Any]:
     unseen = [c for c in fresh if how[id(c)] not in used]
     choices = unseen or fresh or [c for c in at_tier if how[id(c)] not in used] or at_tier
     if choices:
-        return _from_candidate(feature, gate, rng.choice(choices), rng)
+        return _from_candidate(feature, gate, _pick(rng, choices, category_weights(feature.ws)), rng)
     if tier == "hard":
         act = _hard(feature, gate, rng)
         if act:

@@ -535,6 +535,13 @@ the approval, could not have been seen, and no drill can lower that count. So bo
 yes, no and unknown separately. Only yes counts as a review miss, and records entered before this option
 existed show as unknown.
 
+A record that was visible at approval also takes `--category`, the kind of flaw it was, one of the red pill
+drill categories (`wrong_thing_measured`, `silent_exclusion`, `safeguard_removed`, and so on). Red pill drills
+then plant the kinds the human has missed for real a little more often. It is a tilt: one record changes the odds
+only slightly, the weight never goes above four times that of a kind never missed, and the rule that the same
+kind or way of being wrong is not planted twice in a row still comes first. The plant is still written from the
+state of the feature. Records that were not visible at approval do not count.
+
 ## Reference
 
 <details>

@@ -473,6 +473,28 @@ command ran was bound to nothing, so an assertion could be weakened after it pas
   cell, taken from a real row in the same state, so it is not the one row without it.
 - **Left out:** running the base run in a clean checkout with the dependencies installed, a base run for agent
   and human tests, and a guess at which helper files a test depends on.
+- **Red pill drills lean toward the kinds the human has missed for real (#4).** `metrics record` takes
+  `--category`, one of the drill categories, for `escaped_defect` and `intent_mismatch`. It is required when the
+  record is visible at approval (`yes`), because a problem that could not be seen in review cannot become a plant
+  that can be caught in review, and only those records count. A record that was not visible, or has no category
+  (entered before this change), is not counted. The category is the agent's reading of what the human described,
+  so unlike visibility it may be asked about but is not left to the human alone. The weight only changes the
+  draw among the candidates that are already allowed: the agent still writes them from the state of the feature,
+  and the runtime still drops the categories and ways of being wrong used in the last drills before it draws, so
+  the no-repeat rule is applied first and the tilt never overrides it. With `k` records in a category and `n` in
+  all (each record counts once, whatever its value), the weight of the category is `1 + 3k / (n + 10)` and every
+  other category has 1. One record gives 1.27 against 1, so it moves a choice between two candidates from 50% to
+  56% and cannot decide the next ten drills. The weight is bounded below 4, so even a long run of the same miss
+  leaves other kinds at one in five or more. The prior of 10 is what keeps few records small. With no records
+  the draw is the old uniform one. The brief for `hr-redpill-author` lists the kinds with their counts, most
+  often first, and asks for more candidates of them where the feature supports one and for the other
+  categories to be kept, so the set does not show which kinds are favoured. Nothing else shows the weights:
+  `hr redpill status`, `hr metrics` and the review page say nothing about them, and the brief is read only by
+  the coordinator, like the lists of recent categories it already holds. **Left out:** the built-in catalog
+  (`redpill.author: builtin`) and the fallback when no candidate fits are not tilted, to keep the
+  change small: they have few kinds, and the agent-written pool is where the kinds of flaw vary. A recorded kind
+  that no candidate in the pool has simply has no effect.
+
 
 ## What an integration test connects to for real (issue 12)
 
