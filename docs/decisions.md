@@ -646,3 +646,57 @@ few of them. The choices below are the owner's.
   names the platform accessibility APIs as examples only (Windows UI Automation, macOS Accessibility, AT-SPI
   on Linux), and says a tool must be tried on the target OS before a plan relies on it. A plan names its tool
   and the OS in `environment`. Once one has been tried, it can be named here and in the planning guide.
+
+
+## History feeds routing risk (issue 58)
+
+The routing thresholds started as heuristics, and the metrics said where things went wrong but never changed a
+grade. A module that keeps failing should not be scored from scratch each time.
+
+- **The runtime adds 1 to `risk`; the agent has no say.** `hr classify` reads the event logs of the other
+  features, finds the modules the touched paths fall in, and adds 1 to the effective `risk` when one of them
+  triggers. There is no flag to skip it, and the axes the agent sends are stored unchanged beside the effective
+  score. The bump is once, however many modules trigger, and never above 3. It stacks with the +1 for an
+  unconfirmed low-confidence axis only up to 3. Nothing lowers a score from history. The numbers go in
+  `routing.reasons` (the classify output, `state.json`, the `classified` event), so the human sees why a change
+  that looked small got a design gate.
+- **A module is the top-level path prefix, or the first two segments under `src/`, `lib/`, `app/` or
+  `packages/`.** Plain and predictable, and it needs no configuration for the common layouts. A file at the top of
+  the repository, and `.human-rights/`, have no module. A feature counts toward every module it touches, so a wide
+  feature spreads its incidents across modules. A finished feature keeps its touched paths in a
+  `touched_recorded` event, so a later rebase or squash cannot lose them. Older features use their declared paths
+  and the diff to the last head seen.
+- **Count all escaped defects and intent mismatches, whatever their visibility at approval.** The review-miss
+  numbers measure the reviewer's attention and keep counting only what was visible. This measures where things go
+  wrong, so a defect nobody could have seen in review still says the module is risky.
+- **Triggers: one escaped defect or intent mismatch, or three rework rounds, in the last 90 days.** Rework is entries
+  to `rework_required`. Failures are reported in `hr metrics --by-path` and do not trigger, because a retried test
+  is the process working. Older records stop counting at the window edge, so a module that has been quiet is not
+  penalized forever. The thresholds are in `config.yaml` (`routing_history`).
+- **A module needs at least 5 completed features before its history counts.** With fewer, one bad feature would
+  decide the grade. The classify output still prints a line when the history would have applied, so the human sees
+  what is being ignored. Only completed features count toward the sample. Incidents and rework count from any
+  feature but the one being classified, which does not count itself.
+- **The bump is checked again from `executing` onward.** An agent that does not declare `--paths` has no touched
+  paths at the first classification. A transition from `executing` onward is refused with `[history]` when the
+  touched paths now fall in a module whose history applies and the last classification did not, as the floor
+  guard does for the floor. The check compares modules, not scores, so a history that eased since is not a reason
+  to block.
+- **A clean streak is a suggestion in `hr metrics --by-path`, as text only.** Ten completed features in a row, each
+  with no incident, no rework and verification coverage of 0.8 or more, in a module that does not trigger. The text
+  says the owner may consider relaxing its gate policy. Nothing reads it back: there is no code path that lowers a
+  score or removes a gate from history, so only the owner changes a policy.
+
+**Default chosen for now (open question in the issue):** minimum sample of 5 completed features per module,
+configurable (`routing_history.min_features`).
+**Default chosen for now (open question in the issue):** decay window of 90 days for incidents and rework,
+configurable (`routing_history.window_days`).
+**Default chosen for now (open question in the issue):** the bump is +1 to `risk`, at most, recorded in
+`routing.reasons` with the numbers; the clean-streak suggestion is text in `hr metrics` only.
+**Default chosen for now (open question in the issue):** a module is the top-level prefix, or two segments under a
+common source root; every escaped defect and intent mismatch counts.
+
+- **Left out:** protection of the thresholds. They live in `config.yaml`, which the agent can edit, as
+  `grading_sample.one_in` does, and a hand edit that raises them is not detected. Also left out: failures as a
+  trigger, and a per-module gate policy for the suggestion to point at (the only per-path policy today is the
+  floor).

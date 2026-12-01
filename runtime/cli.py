@@ -180,7 +180,8 @@ def cmd_new(ws: Workspace, args) -> int:
 
 
 def cmd_classify(ws: Workspace, args) -> int:
-    from runtime import sample
+    from runtime import history, sample
+    from runtime.i18n import lang_of
     from runtime.routing import floor
     from runtime.routing.router import apply_route, route
 
@@ -194,8 +195,10 @@ def cmd_classify(ws: Workspace, args) -> int:
     tampered = floor.problem(ws, st, history=True)
     if tampered:
         raise GateError(tampered)
-    hits = floor.hits(floor.load(ws), floor.touched(ws, st, declared))
-    result = route(_read_json_arg(args.axes), flags, ws.config(), hits)
+    touched = floor.touched(ws, st, declared)
+    hits = floor.hits(floor.load(ws), touched)
+    past = history.evaluate(ws, touched, exclude=f.id)
+    result = route(_read_json_arg(args.axes), flags, ws.config(), hits, past, lang_of(ws))
     old_probe = (st.get("routing") or {}).get("probe")
     notes = apply_route(st, result, now())
     st["routing"]["declared_paths"] = declared
@@ -206,7 +209,8 @@ def cmd_classify(ws: Workspace, args) -> int:
     f.save_state(st)
     sample.on_classified(f)
     f.emit("classified", mode=st["mode"], flags=result["flags"], effective_scores=result["effective_scores"],
-           required_gates=st["required_gates"], note=args.note or "", size=st["size"], floor=result["floor"])
+           required_gates=st["required_gates"], note=args.note or "", size=st["size"], floor=result["floor"],
+           history=result["history"])
     gates = ", ".join(sorted({f"{g['gate']} ({g['reason']})" for g in st["gate_reasons"]})) or "none"
     print(f"mode: {st['mode']}  |  required gates: {gates}")
     for r in result["reasons"] + notes:
@@ -1482,6 +1486,33 @@ def cmd_worktree(ws: Workspace, args) -> int:
     raise HRError("unknown worktree command")
 
 
+def _print_by_path(ws: Workspace, args) -> int:
+    from runtime import history
+    from runtime.i18n import lang_of, t
+
+    ws.require_init()
+    data = history.by_path(ws)
+    if args.json:
+        _print_json(data)
+        return 0
+    lang, cfg = lang_of(ws), data["settings"]
+    print(t(lang, "by_path_header", days=cfg["window_days"], min=cfg["min_features"], t_inc=cfg["incidents"],
+            t_rw=cfg["rework_rounds"]))
+    for m in data["modules"]:
+        flag = t(lang, "by_path_raises") if m["raises_risk"] else (t(lang, "by_path_small") if m["triggers"] else "")
+        print("  " + t(lang, "by_path_row", module=m["module"], features=m["features"], done=m["completed"],
+                       rate=m["rework_rate"], rw=m["rework_rounds"], rw_recent=m["rework_rounds_recent"],
+                       fl=m["failures"], ed=m["escaped_defects"], ed_recent=m["escaped_defects_recent"],
+                       im=m["intent_mismatches"], im_recent=m["intent_mismatches_recent"]) + flag)
+    if not data["modules"]:
+        print("  " + t(lang, "by_path_none"))
+    if data["suggestions"]:
+        print(t(lang, "by_path_suggest_header"))
+        for x in data["suggestions"]:
+            print("  " + t(lang, "by_path_suggest", module=x["module"], n=x["streak"], cov=x["mean_coverage"]))
+    return 0
+
+
 def cmd_metrics(ws: Workspace, args) -> int:
     from runtime import metrics, redpill, sample
 
@@ -1509,6 +1540,8 @@ def cmd_metrics(ws: Workspace, args) -> int:
         print(f"recorded {args.kind}={args.value:g}")
         return 0
     fd = metrics.fmt_duration
+    if args.by_path:
+        return _print_by_path(ws, args)
     if args.all:
         ws.require_init()
         data = metrics.aggregate(ws)
@@ -2023,6 +2056,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("metrics", cmd_metrics, "time, rework, coverage and cost metrics (record: host-reported values)")
     sp.add_argument("m_cmd", nargs="?", choices=("show", "record"), default="show")
     sp.add_argument("--all", action="store_true")
+    sp.add_argument("--by-path", action="store_true", help="rework, failures, escaped defects and intent mismatches per module")
     sp.add_argument("--json", action="store_true")
     sp.add_argument("--kind")
     sp.add_argument("--value", type=float, default=1)

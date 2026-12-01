@@ -146,6 +146,9 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    Pass `--paths` with the files you expect to touch. The owner may have marked paths that always need a
    higher level (`.human-rights/floor.yaml`); the runtime raises the mode when your paths, or later the diff, hit
    one, whatever you scored. You cannot change that file. See the floor in [routing](references/routing.md).
+   The runtime also adds 1 to `risk` when a module you touch has recent escaped defects, intent mismatches or
+   rework, from its own event logs. It is printed in the classify output: show those lines to the human. There
+   is no flag to skip it, and you do not score around it.
    For L2 and L3, **decide the size in the same command**: `--size single|compound --size-reason "..."`.
    Compound means the request holds two or more results that can each be verified and shipped on their
    own. See [splitting](references/splitting.md). A request that is plainly compound (a specification

@@ -134,6 +134,15 @@ def _floor_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[s
             f"`hr classify --axes ... --paths \"{paths}\"` so the floor applies"]
 
 
+def _history_problems(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
+    from runtime import history
+
+    if target not in FLOOR_STATES or not st.get("routing"):
+        return []
+    found = history.problem(feature, st)
+    return [found] if found else []
+
+
 def _recheck_problems(feature: Feature, st: Dict[str, Any]) -> List[str]:
     from runtime.common import fingerprint
 
@@ -214,6 +223,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
                         "least) and run `hr classify` before moving on")
 
     problems += _floor_problems(feature, st, target)
+    problems += _history_problems(feature, st, target)
     if (target in LATE_STATES and st["required_gates"].get("design") and not deferred
             and not design_status(feature, st)["valid"]):
         problems.append("the design gate is required but has no valid approval - it became required after execution "
@@ -351,7 +361,10 @@ def transition(feature: Feature, target: str, reason: str = "", actor: str = "ag
     if target == "completed":
         from runtime import sample
 
+        from runtime import history
+
         sample.on_completed(feature)
+        history.on_completed(feature)
     if target == "awaiting_split_approval" or (target in hotfix.DOCUMENT_TARGETS and hotfix.is_open(st)):
         from runtime import docs
 
