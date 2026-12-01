@@ -308,6 +308,11 @@ plan you approve. Changing any of it later invalidates the approval.
   re-open the design approval, so an unattended agent can keep working. The change goes to final approval
   instead: it lists each file with the diff since the lock, and approval waits until you accept each change in
   chat or the file is put back. Only the files a test names are bound. A helper or fixture it imports is not.
+- You can set a short list of environments in the config (`verification.environments`, strongest first, for
+  example `[hardware, staging, sim]`). A test names the environment it is meant for, and a run states where it
+  ran. A pass somewhere else is not `passed` but `passed in a substitute environment`, shown with both. At L0
+  and L1 it counts as verified. At L2 and L3 final approval lists these separately and waits until you accept
+  each one in chat as a disclosed gap, or the test runs again in its planned environment.
 - The plan names its regression scope (`targeted` or `full`) and why. Each test lists the paths it covers,
   so a later fix re-runs only what it could have broken, and the table shows the estimated run time.
 - Changes that cross a module or process boundary come with a diagram, and so does each task that changes a flow.

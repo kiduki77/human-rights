@@ -518,6 +518,43 @@ answered the three open questions of the issue.
   of what was reviewed beyond the approvals themselves. A problem found in the review is fixed as rework in the same
   feature.
 
+## A pass in a weaker environment than planned (issue 10)
+
+The premise: a test meant for hardware that passed in a simulator looked the same as one that passed on the
+hardware. The result says what was checked and where. This is the same idea as `stale` and `not_run`.
+
+- **Environments are named from a short list the owner sets in the config.** The issue left open a list against
+  free text with a yes/no field. The owner chose the list: `verification.environments`, ordered, strongest first,
+  for example `[hardware, staging, sim]`. A name that is not on the list cannot be compared, so plan-check
+  refuses it, and refuses a test with no `environment` while a list is set. Without a list nothing changes and
+  `environment` stays a free-text note, which keeps every existing plan valid.
+- **A test names its target, a run states where it ran.** The target is the test's `environment`. A run keeps
+  its `environment` (already recorded). `hr verify --env` and `hr record-manual --env` must name an entry of the
+  list when a test names an environment, so the default of `local` or `manual` cannot stand in for the target by
+  accident. An agent's report names it in `environment`. The tester may name any entry, and the brief says to
+  state the one actually used.
+- **A different environment is a different status: `passed_in_substitute`.** It is not `passed`. The check
+  compares the run with the test's current target, so a target changed in the plan after a run does not carry
+  an old pass over. A run records the list in force (`environments`) and the target (`target_environment`), and
+  only runs recorded under a list are compared. A run in a stronger environment than the target is also a
+  substitute: the owner decided "differs", not "weaker", and the order of the list is for the reader.
+- **At L0 and L1 a substitute pass counts as verified.** The issue left it open. The owner chose that it counts,
+  shown with both environments. At L2 and L3 it also counts for the task and state gates, so a feature can
+  reach final approval, and the refusal is at final approval only.
+- **At L2 and L3 final approval waits for each one.** It is refused until the human accepts each substitute
+  pass in chat as a disclosed gap (`hr substitute accept <TEST> --quote`, denied by the hook without a quote,
+  like `test-change accept` and `base-pass`), or the test runs again in its target environment. An acceptance
+  covers one run: a later run in the substitute environment, even of the same test, is asked about again. The
+  final approval record keeps the list of substitute passes with both environments.
+- **Where it shows.** No new column. The result cell of a substitute row says `pass in a substitute environment
+  (planned: hardware, ran in: sim)`, and `gap accepted by <who>` once accepted, so `view._result_rows` still
+  reads six or seven cells. The new block `hr:substitutes` in `verification.md` and `overview.md` lists them
+  apart from the passes. A red pill plant takes no part in the block. A planted passing row copies the result
+  cell of a real substitute row in about the share they have, so it is not the one plain pass among flagged ones.
+- **Left out:** an environment per run of a group, a ranking that lets a stronger environment stand in for a
+  weaker one, and a check that the command a script test runs really targets the environment `--env` names. The
+  runtime takes the stated environment as given, as it takes `--by`.
+
 ## Measuring how often the model scores too low
 
 The floor covers the paths the owner named. The rest of the L0 and L1 decisions were never read unless

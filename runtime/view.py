@@ -123,7 +123,8 @@ def _result_rows(lang: str, text: str) -> List[Dict[str, Any]]:
 
 
 def _result_class(lang: str, cell: str) -> str:
-    for key, cls in (("passed", "pass"), ("failed", "fail"), ("stale", "stale"), ("not_run", "notrun")):
+    for key, cls in (("passed", "pass"), ("failed", "fail"), ("stale", "stale"), ("not_run", "notrun"),
+                     ("passed_in_substitute", "stale")):
         if cell.startswith(mark(lang, key).split(" (")[0]):
             return cls
     return ""

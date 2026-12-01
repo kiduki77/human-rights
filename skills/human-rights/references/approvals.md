@@ -151,7 +151,8 @@ are unresolved, and at L2 and L3 the written code was reviewed on that commit (s
    new dependencies; at L2 and L3 a row per task next to its purpose); what actually
    changed; the requirement → test → result → evidence table
    (the rendered block, with its fail-first and test-files column at L2 and L3); the tests changed after
-   they were locked, with their diffs, from the `hr:test-changes` block; the findings table from `verification.md`, pasted as rendered, with a question for
+   they were locked, with their diffs, from the `hr:test-changes` block; the tests that passed in another
+   environment than the plan names, from the `hr:substitutes` block, apart from the passes; the findings table from `verification.md`, pasted as rendered, with a question for
    each row that has no outcome yet (a code review finding: remove it, or keep it and why; a tester finding:
    fix it, accept it as a risk, or is it not a defect); deviations from the plan;
    remaining risks and anything not run; and the verified commit SHA. Commands:
@@ -179,6 +180,10 @@ Size: 6 files added, 2 changed; code +310 / -12, tests +190 / -0; 1 new dependen
    On "that change to the test is fine" for a test changed after it was locked:
    `hr test-change accept TEST-004 --quote "<words>"`. Otherwise restore the file to its locked content.
    The runtime refuses the approval while a changed test has neither outcome.
+   On "that pass in the simulator is fine" for a test that passed in another environment than the plan names
+   (L2 and L3): `hr substitute accept TEST-004 --quote "<words>"`. The gap is disclosed in the final approval
+   record. Otherwise the test runs again in its planned environment (`hr verify --test TEST-004 --env <name>`).
+   The runtime refuses the approval while a substitute pass has neither outcome.
    On approval it moves to `ready_to_merge`.
 
 The size numbers come from `git diff` between `state.git.base_sha`, the commit the feature started from, and

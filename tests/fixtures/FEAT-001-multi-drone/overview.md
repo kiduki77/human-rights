@@ -39,6 +39,10 @@ Not verified: nothing has run yet (design stage). TEST-013 is a human check with
 <!-- hr:test-changes:start -->
 <!-- hr:test-changes:end -->
 
+## Passed in another environment than planned
+<!-- hr:substitutes:start -->
+<!-- hr:substitutes:end -->
+
 ## Decisions and assumptions
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

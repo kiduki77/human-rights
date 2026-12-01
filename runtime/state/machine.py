@@ -151,6 +151,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
     from runtime.approvals.gates import design_status, final_status
     from runtime import groups, hotfix
     from runtime.verification import failures
+    from runtime.verification import environments
     from runtime.verification.plan_check import check_plan
 
     cur = st["state"]
@@ -221,7 +222,7 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
 
     req = feature.requirements()
     if target == "awaiting_design_approval" or (target == "executing" and mode in ("L2", "L3")):
-        pc = check_plan(req, feature.task_graph(), feature.test_plan(), mode or "L3")
+        pc = check_plan(req, feature.task_graph(), feature.test_plan(), mode or "L3", environments.of(feature))
         problems += [f"[plan hard-fail] {p}" for p in pc["hard_fail"]]
         if (target == "awaiting_design_approval" or (target == "executing" and deferred))                 and not (feature.dir / "design.md").exists():
             problems.append("design.md is missing" + (" (a hotfix still writes it: the later review reads it)" if deferred else ""))

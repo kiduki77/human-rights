@@ -36,6 +36,10 @@
 <!-- hr:test-changes:start -->
 <!-- hr:test-changes:end -->
 
+## 계획과 다른 환경에서 통과한 테스트
+<!-- hr:substitutes:start -->
+<!-- hr:substitutes:end -->
+
 ## 결정과 가정
 <!-- hr:decisions:start -->
 <!-- hr:decisions:end -->

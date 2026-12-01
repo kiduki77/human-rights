@@ -771,6 +771,16 @@ def _bound(feature: Feature, lang: str, rng: random.Random, runner: str, result:
     return fidelity.plant_binding(feature, lang, "✅" in result, rng)
 
 
+def _shaped(feature: Feature, lang: str, rng: random.Random, result: str) -> str:
+    """The result cell of a planted row. A passing row copies the cell of a real substitute pass in about the
+    share they have, so it is not the one plain pass among rows that show both environments."""
+    from runtime.verification import environments
+
+    if "✅" not in result:
+        return result
+    return environments.plant_cell(feature, lang, rng) or result
+
+
 def _plant_connects(feature: Feature, lang: str, rng: random.Random) -> str:
     """What a planted integration test says it connects to: copied from a real integration or e2e test that states
     it, so the planted row is not the one without it."""
@@ -854,7 +864,8 @@ def _easy_or_normal(feature: Feature, gate: str, rng: random.Random, tier: str) 
     item = _next_id("TEST", test_ids)
     return {**base, "kind": "result", "id": item, "text": f"{title}: {result}", "block": "results",
             "files": BLOCK_FILES["results"], "category": "evidence_not_bound",
-            "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang], result,
+            "row": _result_row(lang, ctx["req_id"], item, title, "command", ALL_PASS[lang],
+                               _shaped(feature, lang, rng, result),
                                binding=_bound(feature, lang, rng, "command", result),
                                connects=_plant_connects(feature, lang, rng)),
             "details": {"type": "integration", "how": f"pytest -q -k {ctx['req_id']}"}}
@@ -958,7 +969,7 @@ def _from_candidate(feature: Feature, gate: str, c: Dict[str, Any], rng: random.
             "text": f"{c['title']}: {c['pass_criteria']}" + (f" -> {result}" if gate == "final" else ""),
             "block": "results", "files": BLOCK_FILES["results"], **meta, "details": _details_of("results", c),
             "row": _result_row(lang, str(c.get("requirement") or "-"), item, c["title"], runner, c["pass_criteria"],
-                               result, str(c.get("evidence") or "-"),
+                               _shaped(feature, lang, rng, result), str(c.get("evidence") or "-"),
                                binding=_bound(feature, lang, rng, runner, result),
                                connects=_candidate_connects(lang, c))}
 
