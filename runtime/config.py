@@ -80,6 +80,9 @@ oracle:
   enabled: false
   modes: [L2, L3]
 
+code_review:
+  extra_kind_modes: [L3]
+
 check_packs:
   ui_paths: []
 

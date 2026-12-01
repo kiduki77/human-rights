@@ -1106,6 +1106,49 @@ is still one record and one command.
   hook to read the policy and the active feature's overrides. A new dependency is judged by name in manifests,
   so a vendored copy is not a dependency here. The limits are per feature, not per task, and do not see
   `.human-rights/` (excluded from every diff).
+## The code review also reports swallowed errors, weakened checks and broken invariants (issue 56)
+
+- **The review asked "is this code needed?" and missed the shortcuts that make a test pass.** An agent can catch
+  and swallow an error, loosen a check in a helper that `test_files` does not list, or go around a rule the
+  human approved, and every gate stays green. `hr-code-reviewer` now has three more kinds, next to
+  `unexplained`, `duplicate` and `unused`. They use the same record, the same changed-file-and-lines rule,
+  and the same disposition before final approval (the code is removed, or the human keeps it with `hr finding
+  accept`). Nothing in the finding flow changed; only the kinds and the evidence each needs.
+- **`silent_fallback`:** a handler in changed code that catches a broad error (bare `except`, `except
+  Exception`, a `catch` of everything) and carries on with a default or empty value, with no log, no re-raise
+  and no message to the caller. Retry loops that raise after the last attempt, and cleanup in `finally` or
+  `__exit__`, are named in the prompt as not this. Evidence: `fallback` with `catches` and `continues_with`.
+- **`weakened_assertion`:** a changed test, helper, fixture or mock that checks less than the starting commit did
+  (removed or loosened assertion, wider tolerance, a mock that returns what the test expects). Evidence:
+  `weakened` with `before` and `after`. A file the change adds is refused as a target: it has no earlier check,
+  and a lenient new helper is not a weakening. The reviewer reads the file's diff, so a helper outside
+  `test_files` is covered.
+- **`invariant_risk`:** a change that bypasses or contradicts an invariant, constraint or forbidden item. Evidence:
+  `invariant`, an id the work order lists. `hr review-brief` now prints the declared items (`INV-`, `CON-`,
+  `FOR-` ids and text from `requirements.json`, and the active invariants of the intent memory as
+  `intent:INV-001`, because the two use the same id numbers). The triage gate refuses an id that is not
+  declared, so the reviewer cannot invent a rule to point at. With nothing declared the work order says so and
+  the kind cannot be reported.
+- **They pass the triage gate (issue 45).** The `what` goes through the same guess filter, and a finding without
+  its evidence field is refused with the reason and counted in `hr metrics` (reason codes `fallback`, `weakened`,
+  `invariant`), as `unused` without `searched` is. The report is refused whole, as before.
+- **Default chosen for now (open question in the issue): `silent_fallback` is narrow.** It is the handler
+  above and nothing wider: a `catch` that logs, re-raises or returns the error is not it, and neither are retry
+  and cleanup. A legitimate best-effort handler that matches anyway is kept by the human with the existing
+  `hr finding accept` and a reason; accepted findings are listed in the next work order so they are not
+  reported again. There is no opt-out switch in the code or the config.
+- **Default chosen for now (open question in the issue): L3 only to start.** `code_review.extra_kind_modes`
+  defaults to `[L3]`. `[L2, L3]` extends the kinds to L2, and `[]` turns them off. Below that level the work
+  order names three kinds and a report that uses a new one is refused with a message that names the key. The
+  key is read from `config.yaml` at review time, so a feature that changes mode between reviews follows the
+  current mode.
+- **`review_none` is shorter.** The text under an empty review ("It found no change that nothing asks for, no
+  repeated code and no unused code") listed the old kinds, so it now says "It reported no finding."
+- **Left out:** the runtime does not check that a `weakened.before` text is really in the base file, or that a
+  `fallback` handler is really in the changed lines. Like `searched`, they are the reviewer's claim, and the
+  gate removes the findings with no trace of one, not the ones that are wrong. No static detection of bare
+  `except` is added: a heuristic would be a second reviewer, and the line-level judgement (is the empty result
+  correct here) is the part a script cannot make. The new kinds are not drilled by red pill.
 ## Conflicts and drift against repository-wide intent (issue 51)
 
 - **Feature by feature each gate passed, and a sequence of features could still contradict an earlier decision.**
