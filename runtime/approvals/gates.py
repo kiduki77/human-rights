@@ -158,9 +158,10 @@ def approve_design(feature: Feature, st: Dict[str, Any], by: str, scope: str, no
         raise HRError("--by (approver) is required")
     if not deferred and st["state"] != "awaiting_design_approval":
         raise GateError(f"design approval is only possible in awaiting_design_approval (current: {st['state']})")
+    from runtime import oracle, probe
+
     pc = check_plan(feature.requirements(), feature.task_graph(), feature.test_plan(), st["mode"],
-                    environments.of(feature))
-    from runtime import oracle
+                    environments.of(feature), probe.required(feature, st))
 
     pc["hard_fail"] += oracle.plan_problems(feature)[0]
     if pc["hard_fail"]:

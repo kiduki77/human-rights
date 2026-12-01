@@ -64,9 +64,12 @@ def on_failed(feature: Feature, test: Dict[str, Any], run: Dict[str, Any], max_r
     feature.emit("failure_recorded", failure_id=f["id"], test_id=test["id"], retry_count=f["retry_count"],
                  escalated=escalate)
     if escalate:
+        from runtime.scheduler import checkpoints
         from runtime.state import machine
 
-        machine.force_block(feature, f"{f['id']}: {test['id']} failed {f['retry_count']} times in a row - human decision needed")
+        reason = f"{f['id']}: {test['id']} failed {f['retry_count']} times in a row - human decision needed"
+        note = checkpoints.on_failure_limit(feature, f, run)
+        machine.force_block(feature, reason + (f" | {note}" if note else ""))
     return {"id": f["id"], "retry_count": f["retry_count"], "escalated": f["status"] == "escalated"}
 
 

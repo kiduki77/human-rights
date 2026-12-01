@@ -5,6 +5,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 
 | Key | Default | Meaning |
 |---|---|---|
+| `autonomy.profile` | `plan-reviewed` | How much the human reviews: `plan-reviewed`, `risk-autonomous` or `intent-driven`. A named preset over the `routing.*` and `oracle.*` keys below, not a separate mechanism (see [Autonomy profiles](#autonomy-profiles)). A hand edit can only make it stricter: a more permissive value is ignored until the owner decides it with `hr autonomy set --quote` |
 | `routing.design_gate_modes` | `[L2, L3]` | Modes that always require design approval, on top of the gates the router forces |
 | `routing.intent_only_modes` | `[]` | Modes whose design approval covers intent only: `requirements.json` and `test-plan.json`. Editing `design.md` or the plan fields of `task-graph.json` then keeps the approval. A safety or approval flag keeps both parts required. Empty: L2 and L3 require both (see [approvals](approvals.md#design-approval-intent-and-plan)) |
 | `routing.final_gate_modes` | `[L3]` | Modes that always require final approval |
@@ -21,6 +22,7 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `scheduler.worktree_root` | `""` | Where task worktrees live. Empty: a sibling `<repo>.hr-worktrees/` directory, so test runners and linters in the main checkout never pick up the copies |
 | `worktree.setup_command` | `""` | A shell command that runs inside every fresh worktree, after `worktree.shared_paths` are in place: the temporary worktree of a `fail_first` base run and each task worktree. For example `npm ci`, or `python -m venv .venv && .venv/bin/pip install -r requirements.txt`. A failing setup (any non-zero exit, or a timeout) is an environment error: the base run is not accepted as a failing run, and a task worktree is kept but marked `[SETUP FAILED]` in `hr worktree create` and in the worker's brief. Runs with the per-test timeout (`verification.default_timeout_seconds`) |
 | `worktree.shared_paths` | `[]` | Paths of the main checkout that a fresh worktree needs and git does not carry (`.venv`, `node_modules`, `build`). Relative to the repository root. Each is a symlink to the original. On Windows without the right to make symlinks, a directory becomes a junction and a file is copied; a directory that cannot be junctioned is copied. A path that does not exist, is already in the worktree, or is not inside the repository is skipped and the skip is recorded. The links are removed before the worktree is, so the original is never touched. Because `.venv/` in a `.gitignore` does not match a link, a task worktree adds the links git does not already ignore to `.git/info/exclude` (local, never committed) so they do not count as uncommitted changes |
+| `rollback.enabled` | `false` | Opt-in. When a test fails as many times in a row as `verification.max_same_failure_retries` allows, or `hr task <id> verified` is refused by the change boundary (`policy.yaml`), and the task is in a task worktree, the runtime saves the failed state on the branch `hr/failed/<FEAT-id>/<TASK-id>/<attempt>`, writes the diff and a report under `.internal/logs/`, resets the worktree to its last verified checkpoint (the commit it started from when it has none), sets the task to `rework_required` and blocks the feature. The feature branch is never reset automatically. See [parallel](parallel.md#checkpoints-and-rollback) |
 | `groups.max_active_children` | `1` | How many features of one group may be in progress at once. The human's review is the bottleneck, so the default is one |
 | `redpill.enabled` | `false` | Red pill mode: occasionally plant a plausible but unacceptable item in the approval tables and refuse rubber-stamp approvals (see [approvals](approvals.md#red-pill-mode-review-vigilance-drills)). Turn it off with `hr redpill off --reason`, which logs who, when, and why. A hand edit of this key is not detected |
 | `redpill.one_in` | `10` | Drill frequency: about 1 in N approval requests |
@@ -39,6 +41,12 @@ on auto-merge, widens parallelism, or turns red pill mode off. To change policy,
 | `routing_history.rework_rounds` | `3` | Rework rounds in the window that raise `risk` by 1 |
 | `routing_history.clean_streak` | `10` | Completed features in a row with no incident and no rework before `hr metrics --by-path` suggests the owner consider relaxing the gate policy. It never relaxes anything |
 | `routing_history.clean_coverage` | `0.8` | Verification coverage each of those features needs. A value that is not a number at least 1 (0 for the coverage) falls back to the default |
+| `impact_probe.lookback_commits` | `200` | How many of the latest non-merge commits the pre-probe (`hr classify --probe`, `hr impact --scan`) reads for files changed together (see [routing](routing.md#the-pre-probe-what-the-runtime-finds-without-a-model)) |
+| `impact_probe.min_cochanges` | `3` | Commits that must touch a candidate and the target paths together |
+| `impact_probe.min_rate` | `0.3` | Share of the commits that touched the target paths in which the candidate changed too. A number from just above 0 up to 1 |
+| `impact_probe.max_files_per_commit` | `50` | A commit that touches more files than this (bulk formatting, mass renames) is skipped |
+| `impact_probe.ignore` | `[]` | More globs left out of the scan, besides the built-in lockfiles and generated files (`*.lock`, `package-lock.json`, `*.min.js`, `dist/**`, ...). A glob with no `/` matches a file name anywhere |
+| `impact_probe.sensitive` | `[]` | More globs the pre-probe reports as sensitive paths, besides its built-in patterns (authentication, secrets, payment, migrations, cryptography) |
 | `docs.language` | `en` | Language of everything humans read under `.human-rights/`: templates (`templates/<lang>/`), rendered tables, red pill plants. `en` or `ko`. The structural checks are language-agnostic |
 | `docs.l0_summary_max_lines` | `15` | Length budget for an L0 `overview.md` |
 | `docs.overview_max_lines` | `120` | Length budget for an L2/L3 `overview.md` |
@@ -63,6 +71,38 @@ A `config.yaml` written before `code_reviewer` existed has no value for it and g
 
 The main conversation (the planner and coordinator) always runs on the session's own model; pick it with
 `/model`. `hr agents` shows what each sub-agent will run with.
+
+## Autonomy profiles
+
+`autonomy.profile` names a preset over settings that already exist. The profile in force is written into the
+loaded config, so the router, the design gate and the oracle read it without knowing profiles exist. `hr autonomy`
+shows the profile in force and what each one gives up.
+
+| Profile | What it sets | What the human gives up |
+|---|---|---|
+| `plan-reviewed` (default) | nothing: the `routing.*` keys apply as written, as before | nothing |
+| `risk-autonomous` | `routing.intent_only_modes` gains `L2` and `L3` (intent approval only, the agent changes `design.md` and the plan fields of `task-graph.json` on its own); `routing.final_gate_modes` gains `L2` and `L3` | reading the plan. Still decides at final acceptance (L2, L3), on findings, and when a `policy.yaml` limit is crossed |
+| `intent-driven` | as `risk-autonomous`, but `routing.final_gate_modes` is `[]`, `oracle.enabled` is `true` and `oracle.modes` holds `L2` and `L3` | the final look at each change. Still called for a safety flag, a floor or policy path, a crossed limit, a finding, or a risk to accept |
+
+- **Always on, in every profile.** `physical_safety` and `vehicle_command` and the approval flags keep both gates
+  and both design parts. A path the owner marked `L2` or `L3` in `floor.yaml`, or in `policy.yaml` `paths` or
+  `triggers`, adds a design and a final gate for that feature in `risk-autonomous` and `intent-driven`, because
+  without it that rule would no longer put a human in front of the change. `policy.yaml` limits and `deny_paths`
+  are checked as before.
+- **Needs a boundary.** The two permissive profiles act on their own only inside `policy.yaml` `limits`. They are in
+  force only while the owner's sealed `policy.yaml` sets at least one limit. Without it the strictest profile applies
+  and `hr autonomy` and `hr classify` say why.
+- **Only the owner loosens it.** `hr autonomy set risk-autonomous|intent-driven` is a quoted human decision, like
+  `hr redpill off`. It writes `config.yaml`, the record `autonomy.seal` (who, when, how, the quote) and a line in
+  `autonomy-log.jsonl`, and emits `autonomy_changed` on the active feature. A hook denies the agent's writes to the
+  seal and the log. The profile in force is never more permissive than the seal: editing `autonomy.profile` in
+  `config.yaml`, or deleting the seal, gives the strictest profile (no record means `plan-reviewed`). Moving to a
+  stricter profile needs no quote and is recorded the same way.
+- **A feature in flight.** The final gate is set when a feature is classified, so a feature classified earlier keeps
+  its gates until `hr classify` runs again. The intent-only setting is read when the approval is checked, so it
+  applies at once.
+- **Overlap with the keys.** While a permissive profile is in force it owns the keys it names above. To set
+  `routing.final_gate_modes` by hand, use `plan-reviewed`.
 
 ## Size of the change (`size`)
 
