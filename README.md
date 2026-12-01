@@ -334,7 +334,7 @@ plan you approve. Changing any of it later invalidates the approval.
 
 ### Human decisions, in chat
 
-Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, answers on sampled ungated decisions, changes to the path floor and the change boundary (`policy.yaml`), and what goes into the repository's intent memory belong to you.
+Approvals, review comments, manual test results, releasing escalations, red pill controls, hotfixes, answers on sampled ungated decisions, changes to the path floor and the change boundary (`policy.yaml`), a more permissive autonomy profile, and what goes into the repository's intent memory belong to you.
 You make them by saying so in chat:
 
 ```text
@@ -600,6 +600,8 @@ state of the feature. Records that were not visible at approval do not count.
 ├── floor.seal                  what the floor was at the owner's last decision
 ├── policy.yaml                 (optional) change boundary: limits, forbidden paths, triggers, owner-only
 ├── policy.seal                 what the policy was at the owner's last decision
+├── autonomy.seal               (when set with `hr autonomy set`) the autonomy profile at the owner's last decision
+├── autonomy-log.jsonl          every autonomy profile change: who, when, how
 ├── intent/                     (optional) what you decided that outlives a feature, owner-only
 │   ├── invariants.yaml  decisions.yaml  preferences.yaml  delegation.yaml
 │   └── intent.seal             what the files were at your last decision

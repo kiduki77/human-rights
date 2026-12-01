@@ -200,7 +200,8 @@ def cmd_classify(ws: Workspace, args) -> int:
     touched = floor.touched(ws, st, declared)
     hits = policy.hits(ws, st, declared)
     past = history.evaluate(ws, touched, exclude=f.id)
-    result = route(_read_json_arg(args.axes), flags, ws.config(), hits, past, lang_of(ws))
+    cfg = ws.config()
+    result = route(_read_json_arg(args.axes), flags, cfg, hits, past, lang_of(ws))
     old_probe = (st.get("routing") or {}).get("probe")
     notes = apply_route(st, result, now())
     st["routing"]["declared_paths"] = declared
@@ -217,7 +218,7 @@ def cmd_classify(ws: Workspace, args) -> int:
            history=result["history"])
     gates = ", ".join(sorted({f"{g['gate']} ({g['reason']})" for g in st["gate_reasons"]})) or "none"
     print(f"mode: {st['mode']}  |  required gates: {gates}")
-    for r in result["reasons"] + notes:
+    for r in result["reasons"] + notes + _autonomy_notes(ws, cfg):
         print(f"  - {r}")
     if probe:
         others = probe["consumers"]
@@ -228,6 +229,55 @@ def cmd_classify(ws: Workspace, args) -> int:
               "`--consumers`)")
     _print_size(st)
     _print_intent(ws, declared, [args.concept] if args.concept else [], quiet=True)
+    return 0
+
+
+def _autonomy_notes(ws: Workspace, cfg: Dict[str, Any]) -> List[str]:
+    from runtime.i18n import lang_of, t
+
+    lang = lang_of(ws)
+    out = []
+    for note in (cfg.get("autonomy") or {}).get("notes") or []:
+        values = {k: (t(lang, v) if k == "why" else v) for k, v in note.items() if k != "key"}
+        out.append(t(lang, note["key"], **values))
+    return out
+
+
+def cmd_autonomy(ws: Workspace, args) -> int:
+    from runtime import autonomy, human
+    from runtime.i18n import lang_of, t
+
+    ws.require_init()
+    lang = lang_of(ws)
+    if args.action == "set":
+        profile = args.profile
+        if profile not in autonomy.PROFILES:
+            raise HRError(f"hr autonomy set <profile>: the profile is one of {', '.join(autonomy.PROFILES)}")
+        if autonomy.is_loosening(ws, profile):
+            autonomy.refuse_without_boundary(ws, lang, profile)
+            who = human.resolve(ws, args.by, args.quote)
+        elif args.quote is not None:
+            who = human.resolve(ws, args.by, args.quote)
+        else:
+            who = {"by": args.by or "agent", "via": "unquoted"}
+        entry = autonomy.set_profile(ws, profile, who)
+        fid = ws.active_feature_id()
+        if fid:
+            actor = "agent" if who["via"] == "unquoted" else f"human:{who['by']}"
+            ws.resolve(fid).emit("autonomy_changed", actor=actor, action=entry["action"], before=entry["from"],
+                                 after=entry["to"], **human.proof_fields(who))
+        print(t(lang, "autonomy_set", action=t(lang, "autonomy_set_" + entry["action"]), before=entry["from"],
+                after=entry["to"], by=who["by"], via=who["via"]))
+        if fid:
+            print(t(lang, "autonomy_apply_later"))
+        return 0
+    cfg = ws.config()
+    a = cfg["autonomy"]
+    print(t(lang, "autonomy_line", effective=a["effective"], requested=a["requested"], owner=a["owner"]))
+    for line in _autonomy_notes(ws, cfg):
+        print(f"  ! {line}")
+    for name in autonomy.PROFILES:
+        print(f"  {'*' if name == a['effective'] else ' '} {name}: {t(lang, 'autonomy_desc_' + name.replace('-', '_'))}")
     return 0
 
 
@@ -2513,6 +2563,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("rest", nargs="*", help="set <key> <value> | unset <key> | add <section> <glob> [level] | "
                                             "remove <section> <glob> | override <glob>")
     sp.add_argument("-f", "--feature", help="override and list: FEAT-NNN (default: active feature)")
+    sp.add_argument("--by")
+    sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp = add("autonomy", cmd_autonomy, "[set to a more permissive profile is a human decision: --by, or --quote from chat] "
+             "how much the human reviews: plan-reviewed, risk-autonomous, intent-driven", feature=False)
+    sp.add_argument("action", nargs="?", choices=("show", "set"), default="show")
+    sp.add_argument("profile", nargs="?", help="set: plan-reviewed, risk-autonomous or intent-driven")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     add("merge-check", cmd_merge_check, "can this be merged? (approved code, live GitHub state)")
