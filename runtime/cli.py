@@ -935,9 +935,14 @@ def cmd_test_brief(ws: Workspace, args) -> int:
         f"is redacted when it is recorded, screenshots and recordings are not inspected.\n"
         f"Then write {rel}/report.json:\n"
         '  {"by": "hr-tester", "steps": [{"status": "passed|failed", "observed": "<what you actually saw>", '
-        '"evidence": "<path of the evidence file>"}, ...], "findings": ["<anything wrong you noticed outside the steps>"]}\n'
+        '"evidence": "<path of the evidence file>"}, ...], "findings": [{"what": "<one sentence: what is wrong, as you saw '
+        'it, outside the steps>", "observed": "<the output or text you saw>", "evidence": "<path of an evidence '
+        'file under ' + rel + '/>"}]}\n'
         "One entry per step, same order. Report what you saw, not what should have happened. If a step cannot be "
-        "performed, mark it failed and say why. Do not edit code, do not fix anything, do not run hr."
+        "performed, mark it failed and say why. Do not edit code, do not fix anything, do not run hr.\n"
+        "A finding needs `observed` and a non-empty `evidence` file, like a step. A finding that says what could "
+        'happen ("might", "could theoretically") or has no evidence file is refused, and the whole report with it. '
+        "Report only what you reproduced, and drop a lead you cannot."
         + recheck
     )
     out = {"test_id": test["id"], "evidence_dir": rel, "report": f"{rel}/report.json", "prompt": prompt,
@@ -1611,7 +1616,7 @@ def _print_by_path(ws: Workspace, args) -> int:
 
 
 def cmd_metrics(ws: Workspace, args) -> int:
-    from runtime import metrics, redpill, sample
+    from runtime import metrics, redpill, sample, triage
 
     if args.m_cmd == "record":
         f = _feature(ws, args)
@@ -1658,6 +1663,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
               f"{fd(hf['mean_review_wait_s'])}), unreviewed {hf['unreviewed']}, overdue {hf['overdue']}, "
               f"dropped {hf['dropped']}, reviews without a drill {hf['reviews_without_drills']}")
         print(f"  ungated decisions checked by the human: {sample.fmt(data['grading_sample'])}")
+        print(f"  findings rejected before the human saw them (noise): {triage.fmt(data['findings_triage'])}")
         rp = data["redpill"]
         print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
               f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")
@@ -1685,6 +1691,7 @@ def cmd_metrics(ws: Workspace, args) -> int:
               f"{fd(hf['review_wait_s'])}, drills skipped on {hf['drills_skipped']} gate(s)")
     print(f"  unnecessary question rate {d['unnecessary_question_rate']}  |  tokens {d['tokens']:.0f}  |  agent time {fd(d['agent_seconds'])}")
     print(f"  ungated decisions checked by the human: {sample.fmt(d['grading_sample'])}")
+    print(f"  findings rejected before the human saw them (noise): {triage.fmt(d['findings_triage'])}")
     rp = d["redpill"]
     print(f"  red pill: drills {rp['drills']}, caught {rp['caught']}, after a refusal {rp['caught_after_refusal']}, "
           f"scattershot (not counted) {rp['scattershot']}, missed {rp['missed']}, catch rate {rp['catch_rate']}")

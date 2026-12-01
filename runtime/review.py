@@ -4,8 +4,9 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from runtime import redact
+from runtime import redact, triage
 from runtime.common import EXCLUDE_SPECS, GateError, HRError, fingerprint, git, now
+from runtime.i18n import lang_of
 from runtime.state.store import Feature
 
 KINDS = ("unexplained", "duplicate", "unused")
@@ -155,13 +156,19 @@ def brief(feature: Feature) -> Dict[str, Any]:
         "Report only these three kinds of finding. Each needs one changed file and the lines in it:\n"
         "  unexplained: a change that no requirement, task or recorded failure explains\n"
         "  duplicate:   code that repeats something the repository already has. Name the existing place in `existing`\n"
-        "  unused:      code that nothing uses. Search for its users before you report it\n"
+        "  unused:      code that nothing uses. Search for its users before you report it, and give the `symbol` "
+        "and the `scope` you searched in `searched`\n"
         "Style, naming, formatting and bugs are not findings here.\n"
+        "Report only what you read in the code or found by searching. A finding that says what could happen "
+        '("might", "could theoretically", "appears unused") is refused, and so is an `unused` finding without '
+        "`searched`. Drop a lead you cannot back.\n"
         + (f"\nAlready recorded. Do not report these again:\n{skip}\n" if skip else "")
         + f"\nWrite {report_rel}:\n"
         f'  {{"by": "{REVIEWER}", "files_read": ["<every file you read>"], "findings": [{{"kind": '
         '"unexplained|duplicate|unused", "file": "<a changed file>", "lines": "<first>-<last>", "what": "<one '
-        'sentence: what it is and why nothing explains it>", "existing": "<path:lines, for duplicate only>"}]}\n'
+        'sentence: what it is and why nothing explains it>", "existing": "<path:lines, for duplicate only>", '
+        '"searched": {"symbol": "<name>", "scope": "<paths or the whole repository>"}}]}\n'
+        "(`existing` is for duplicate only, `searched` for unused only.)\n"
         "`files_read` must hold every listed file that still exists. No finding is a valid result: "
         '`"findings": []`. Do not edit code, do not fix anything, do not run hr.'
     )
@@ -216,6 +223,8 @@ def _finding(root: Path, files: Dict[str, str], raw: Any) -> Tuple[List[str], Di
     row = {"kind": kind, "file": path, "lines": list(span or (0, 0)), "what": what}
     if existing:
         row["existing"] = existing
+    if triage.searched(raw):
+        row["searched"] = triage.searched(raw)
     return errors, row
 
 
@@ -231,11 +240,18 @@ def record(feature: Feature, report: Any, report_path: Optional[Path] = None) ->
     if unread:
         raise GateError("the report was refused: `files_read` does not hold these changed files: "
                         + ", ".join(unread) + ". The reviewer reads every changed file before it reports")
-    rows, errors = [], []
+    rows, errors, rejected = [], [], []
+    lang = lang_of(feature.ws)
     for i, raw in enumerate(report.get("findings") or [], 1):
         errs, row = _finding(root, files, raw)
         errors += [f"finding {i} {e}" for e in errs]
         rows.append(row)
+        weak = triage.code_review(lang, raw) if isinstance(raw, dict) else []
+        if weak:
+            errors += [f"finding {i} {why}" for _, why in weak]
+            rejected.append({"index": i, "what": row["what"], "codes": [c for c, _ in weak]})
+    if rejected:
+        triage.refuse(feature, triage.CODE_REVIEW, f"agent:{report.get('by') or REVIEWER}", errors, rejected)
     if errors:
         raise GateError("the report was refused, nothing is recorded:\n  - " + "\n  - ".join(errors))
     for row in rows:
@@ -314,7 +330,9 @@ def _same_text(text: str) -> str:
     return " ".join(str(text).split()).casefold()
 
 
-def record_tester(feature: Feature, test: Dict[str, Any], run: Dict[str, Any]) -> List[str]:
+def record_tester(feature: Feature, test: Dict[str, Any], run: Dict[str, Any],
+                  details: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+    """`details` maps a finding's text to the `observed` and `evidence` fields the triage gate required."""
     data = load(feature)
     ids: List[str] = []
     new: List[str] = []
@@ -324,7 +342,8 @@ def record_tester(feature: Feature, test: Dict[str, Any], run: Dict[str, Any]) -
                      and (x.get("disposition") or {}).get("kind") in (None, "accepted", "not_defect")), None)
         if same is None:
             same = {"id": f"FND-{len(data['findings']) + 1:03d}", "source": TESTER, "test": test["id"],
-                    "run": run["run_id"], "commit_sha": run.get("commit_sha"), "what": text, "disposition": None}
+                    "run": run["run_id"], "commit_sha": run.get("commit_sha"), "what": text,
+                    **{k: v for k, v in (details or {}).get(text, {}).items() if k != "what"}, "disposition": None}
             data["findings"].append(same)
             new.append(same["id"])
         ids.append(same["id"])

@@ -37,9 +37,9 @@ _KEYWORDS = r"(?:passwords?|passwd|pwd|passphrase|secrets?|token|api[_-]?key|api
 
 KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|\Z)",
                        re.S)
-URL_CREDS = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)(?P<secret>[^/\s@]+)(?=@)")
+URL_CREDS = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)(?!\[REDACTED:)(?P<secret>[^/\s@]+)(?=@)")
 AUTH_HEADER = re.compile(r"(?P<head>\bauthorization[\"']?\s*[:=]\s*[\"']?(?P<scheme>bearer|basic|token|digest|negotiate|ntlm|apikey)\s+)"
-                         r"(?P<secret>[^\s\"',;]{8,})", re.I)
+                         r"(?!\[REDACTED:)(?P<secret>[^\s\"',;]{8,})", re.I)
 BEARER = re.compile(r"(?P<head>(?<![A-Za-z])Bearer\s+)(?P<secret>(?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{16,})")
 COOKIE = re.compile(r"(?P<head>\b(?:set-)?cookie\s*:\s*)(?P<secret>[^\r\n\"']*=[^\r\n\"']*)", re.I)
 ASSIGN = re.compile(
@@ -47,6 +47,7 @@ ASSIGN = re.compile(
     r"(?:\"(?P<dq>[^\"\r\n]*)\"|'(?P<sq>[^'\r\n]*)'|(?P<bare>[^\s\"'&;]+))", re.I)
 DOTTED = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$")
 
+# A value already replaced by MARK is never matched again, so redacting twice counts once.
 # (kind, pattern). The whole match is the secret.
 SHAPES: List[Tuple[str, Pattern[str]]] = [
     ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[A-Z0-9]{16}\b")),

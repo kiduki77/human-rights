@@ -436,7 +436,8 @@ class FinalSheetTest(unittest.TestCase):
         r.hr("transition", "integrating")
         r.hr("verify", "--level", "all")
         r.hr("impact", "--recheck", "--searched", "target_system")
-        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         self.assertEqual(code_review(r, [finding])[0], 0)
         r.hr("render")
         self.fdir = r.feature_dir()

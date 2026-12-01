@@ -66,7 +66,8 @@ class FeatureFilesTest(tf.Base):
         self.assertEqual(r.hr("record-manual", "TEST-013", "failed", "--by", "bob")[0], 0)
         self.finish()
         self.assertEqual(r.hr("finding", "dismiss", "FND-002", "--by", "alice", "--reason", "by design")[0], 0)
-        extra = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        extra = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         tf.code_review(r, [extra])
         self.assertEqual(r.hr("finding", "accept", "FND-003", "--by", "alice", "--reason", "kept")[0], 0)
         self.assertEqual(r.hr("transition", "awaiting_final_approval")[0], 0)

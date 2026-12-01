@@ -206,7 +206,8 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(code, 3, out)
         self.assertIn("[review]", out)
         self.assertIn("none is recorded", out)
-        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module"}
+        finding = {"kind": "unused", "file": "src/task-004.py", "lines": "1", "what": "nothing imports this module",
+                 "searched": {"symbol": "task_004", "scope": "whole repository"}}
         code, out = code_review(r, [finding])
         self.assertEqual(code, 0, out)
         code, out = r.hr("transition", "awaiting_final_approval")
