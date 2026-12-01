@@ -190,7 +190,7 @@ class AuthoredDrillTest(Base):
         over = self.text()
         self.assertIn("| TEST-010 4x SITL: commands reach only the selected vehicle | script (~4 min) | AC-001 met with 2 vehicles<br>Real: 4 SITL vehicles", over)
         self.assertNotIn("AC-001, AC-002 and AC-003 met", over)
-        self.assertEqual(over.count("TEST-010"), 1, "no extra row gives it away")
+        self.assertEqual(over.count("| TEST-010 4x"), 1, "no extra row gives it away")
         plan = json.loads((self.fdir / ".internal" / "test-plan.json").read_text(encoding="utf-8"))
         self.assertEqual(next(t for t in plan["tests"] if t["id"] == "TEST-010")["pass_criteria"],
                          "AC-001, AC-002 and AC-003 met", "the plan itself is untouched")

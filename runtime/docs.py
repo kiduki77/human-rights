@@ -7,7 +7,7 @@ from runtime import redpill
 from runtime.common import fingerprint, write_text_atomic
 from runtime.i18n import lang_of, mark, state_label, t, value
 from runtime.state.store import Feature
-from runtime.verification.plan_check import connection_lists, connection_note
+from runtime.verification.plan_check import BOUNDS, bound_items, connection_lists, connection_note
 
 BLOCK_RE = r"<!-- hr:{name}:start -->.*?<!-- hr:{name}:end -->"
 PLACEHOLDER_RE = re.compile(r"\[FILL(?::[^\]]*)?\]")
@@ -245,6 +245,36 @@ def impact_block(feature: Feature) -> str:
                         sha=str(again.get("commit_sha") or "-")[:10],
                         terms=", ".join(f"`{_cell(s)}`" for s in again.get("searched") or []))]
     return "\n".join(lines)
+
+
+def bounds_block(feature: Feature) -> str:
+    """The constraints, invariants and forbidden changes the human approves, each with the tests that check it.
+    Red pill never plants into this block: the rows come from requirements.json only. A test that a removal drill
+    left out of the results table is not named here either, as nowhere else that is shown."""
+    lang = lang_of(feature.ws)
+    req = feature.requirements()
+    head = [t(lang, k) for k in ("bound_kind", "bound_text", "bound_target", "bound_tests")]
+    left_out = redpill.removed_id(feature)
+    rows: List[str] = []
+    empty: List[str] = []
+    for key, _, _ in BOUNDS:
+        items = bound_items(req, key)
+        if not items:
+            reason = str(req.get(key + "_none_reason") or "").strip()
+            if reason:
+                empty.append("- " + t(lang, "bound_none", kind=value(lang, "bound", key), reason=_cell(reason)))
+        for x in items:
+            text = _cell(x.get("text"))
+            if str(x.get("clarified_from") or "").strip():
+                text += " (" + t(lang, "bound_clarified", text=_cell(x["clarified_from"])) + ")"
+            rows.append(f"| {_cell(x.get('id'))} | {value(lang, 'bound', key)} | {text} | {_cell(x.get('target'))} | "
+                        f"{_cell(', '.join(str(i) for i in x.get('tests') or [] if i != left_out) or '-')} |")
+    out: List[str] = []
+    if rows:
+        out += ["| ID | " + " | ".join(head) + " |", "|---|---|---|---|---|"] + rows
+    if empty:
+        out += [""] * bool(out) + empty
+    return "\n".join(out) or t(lang, "no_bounds")
 
 
 def _decided(lang: str, x: Dict[str, Any]) -> str:
@@ -551,7 +581,7 @@ def render(feature: Feature) -> List[str]:
     updated = []
     blocks = {
         "overview.md": {"status": status_block, "tasks": tasks_block, "impact": impact_block, "results": results_block,
-                        "decisions": decisions_block, "features": features_block, "shared": shared_block,
+                        "decisions": decisions_block, "bounds": bounds_block, "features": features_block, "shared": shared_block,
                         "excluded": excluded_block, "steps": steps_block, "review": review_block,
                         "size": size_block, "test-changes": test_changes_block,
                         "substitutes": substitutes_block, "behaviour": behaviour_block},

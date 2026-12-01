@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from runtime.common import HRError, now, read_json, write_json_atomic
 from runtime.state.store import Feature
+from runtime.verification.plan_check import BOUNDS, bound_items
 
 FILE = "review-rounds.json"
 TASK_RUNTIME_FIELDS = ("status", "verified_evidence", "notes", "github")
@@ -58,6 +59,9 @@ def plan_texts(feature: Feature) -> Dict[str, str]:
         out[d["id"]] = str(d.get("answer", ""))
     for a in req.get("assumptions", []):
         out[a["id"]] = str(a.get("text", ""))
+    for key, _, _ in BOUNDS:
+        for x in bound_items(req, key):
+            out[str(x.get("id"))] = str(x.get("text", ""))
     return out
 
 
@@ -79,6 +83,9 @@ def plan_digests(feature: Feature) -> Dict[str, str]:
         out[d["id"]] = _digest(d)
     for a in req.get("assumptions", []):
         out[a["id"]] = _digest(a)
+    for key, _, _ in BOUNDS:
+        for x in bound_items(req, key):
+            out[str(x.get("id"))] = _digest(x)
     return out
 
 

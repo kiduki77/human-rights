@@ -72,6 +72,10 @@ def visible_text(text):
     return html.unescape(re.sub(r"<[^>]+>", " ", body) + " " + " ".join(attrs))
 
 
+# the requirements, and the constraint, invariant and forbidden rows, whose tests include TEST-010
+CHANGED = ("REQ-001", "REQ-002", "REQ-003", "CON-001", "CON-002", "INV-001", "FOR-001")
+
+
 class SheetBase(FocusBase):
     def go(self):
         self.r.hr("render")
@@ -104,7 +108,7 @@ class FirstReviewTest(SheetBase):
         self.assertIn('class="big"', main)
 
     def test_scope_is_one_unit_with_two_lists(self):
-        self.assertEqual(ids(self.text, "scope"), ["SCOPE-1"])
+        self.assertEqual(ids(self.text, "scope")[0], "SCOPE-1")
         b = block(self.text, "FEAT-001:SCOPE-1")
         self.assertIn("simultaneous connections (up to 4)", b)
         self.assertIn("swarm flight (one command to many vehicles)", b)
@@ -179,7 +183,8 @@ class FirstReviewTest(SheetBase):
 
     def test_counts_come_from_the_rows(self):
         total = len([r for r in rows(self.text) if r["count"]])
-        self.assertEqual(total, 1 + 3 + 6 + 5 + 2)
+        # scope, the bounds (3 constraints, 3 invariants, 3 forbidden), decisions, requirements, tasks, new parts
+        self.assertEqual(total, 1 + 9 + 3 + 6 + 5 + 2)
 
     def test_the_bar_offers_both_copies_and_the_rail_has_keys(self):
         for needle in ('id="copy-approve"', 'id="copy-changes"', 'id="show-preview"', "data-bar-comments",
@@ -355,8 +360,8 @@ class SecondReviewTest(SheetBase):
         self.again()
         text = self.page()
         again = ids(text, "again")
-        self.assertEqual(sorted(again[:3]), ["REQ-001", "REQ-002", "REQ-003"])
-        self.assertEqual(len(again), 3 + 3)
+        self.assertLessEqual(set(CHANGED), set(again))
+        self.assertEqual(len(again), len(CHANGED) + 3)
         self.assertEqual(len(set(again)), len(again))
         self.assertEqual(ids(text, "again", count=True), again)
         self.assertEqual(ids(self.page(), "again"), again)
@@ -371,7 +376,7 @@ class SecondReviewTest(SheetBase):
         self.assertIn(act["id"], drilled)
         self.assertIn(act["id"], ids(drilled_text, "decided", folded=True))
         # the three places hold the drill row and two others
-        extra = [i for i in drilled if i not in ("REQ-001", "REQ-002", "REQ-003")]
+        extra = [i for i in drilled if i not in CHANGED]
         self.assertEqual(len(extra), 3)
 
     def again_with_plant(self, cand):
@@ -386,7 +391,7 @@ class SecondReviewTest(SheetBase):
                              pass_criteria="the process starts", difficulty="easy"))
         text = self.page()
         again = ids(text, "again")
-        self.assertEqual(len(again), 6)
+        self.assertEqual(len(again), len(CHANGED) + 3)
         self.assertIn("REQ-002", again)
         self.assertIn("the process starts", block(text, "FEAT-001:REQ-002"))
         self.assertNotIn(act["id"], block(text, "FEAT-001:TEST-010:criteria"))

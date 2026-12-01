@@ -13,6 +13,10 @@
 ## What changes and why
 [FILL: at most 3 sentences: the user's problem, what changes, what deliberately does not]
 
+## What must stay true
+<!-- hr:bounds:start -->
+<!-- hr:bounds:end -->
+
 ## Key changes
 [FILL: 3-5 lines or a small before/after table. The diagram of the change lives in design.md: link it here]
 

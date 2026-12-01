@@ -10,7 +10,7 @@ the same fact into several places.
 
 | File | Writer | Content |
 |---|---|---|
-| `requirements.json` | agent | revision, goal, scope, requirements (+acceptance), decisions, open_questions, assumptions, impact (L2/L3: other places that use what changes) |
+| `requirements.json` | agent | revision, goal, scope, requirements (+acceptance), decisions, open_questions, assumptions, impact (L2/L3: other places that use what changes), constraints / invariants / forbidden (CON / INV / FOR items with `tests`; optional at L2, required at L3 or `*_none_reason`) |
 | `task-graph.json` | agent (`status` / `verified_evidence` via `hr task`) | tasks |
 | `test-plan.json` | agent (in L0/L1, `hr verify --adhoc` may add tests) | tests |
 | `state.json` | **runtime only** | state, mode, gates, approvals, git/GitHub links, and `hotfix` (null, or the reason in the human's words, who and how, the deferred gates, `review_hours`, `review_started_at`, `due_at`, `reviewed_at`) |

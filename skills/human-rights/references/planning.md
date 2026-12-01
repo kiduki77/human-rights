@@ -220,6 +220,9 @@ any others.
   count as evidence for a requirement.
 - Link every must requirement to at least one non-static test, through `requirement_ids` or a task's
   `verification`.
+- Link every constraint, invariant and forbidden item of `requirements.json` to at least one non-static test,
+  by listing the test's id in the item's `tests` (L2/L3). The test is one that fails if the item breaks: for a
+  forbidden change, a test that the thing did not happen; for an invariant, a test that compares before and after.
 - Commands run from the repository root (or the task's worktree root). Confirm during investigation
   that they really exist.
 - Concurrency is opt-in per test: mark a test `parallel_safe: true` only if it can share the machine with
@@ -236,7 +239,9 @@ any others.
    false` without a reason, `compare_base` on a test that is not a command test, an agent or human test whose steps lack `expect`, no `regression`
    scope and rationale, a task without `changes_flow`, or (L2/L3) no `impact` in `requirements.json`, an
    impact row without evidence, a `change` row without a task, a `check` row without a real test, or an
-   `unrelated` row without a reason ([investigation](investigation.md#impact-other-places-that-use-it)).
+   `unrelated` row without a reason ([investigation](investigation.md#impact-other-places-that-use-it)), or
+   (L2/L3) a constraint without a `target`, or a constraint, invariant or forbidden item that names no real
+   non-static test, or (L3) one of the three lists missing or empty without its `*_none_reason`.
    Fix warnings, or record in `design.md` why one stays.
 2. Independent review: give `hr-plan-reviewer` only the feature directory path, not your own conclusions.
    It reviews requirement coverage, cohesion, verifiability, dependency soundness, reviewability,
