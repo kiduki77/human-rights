@@ -286,7 +286,9 @@ an explanation of what was wrong.
 | `hard` | a real row changed or left out: a pass criterion, the requirement a check claims to cover, who made a decision, a dependency, a result, a required check that is missing | comparing it with the requirements, decisions, design, or the rest of the table |
 
 The plant can be in the task table, the verification table, the manual steps, and at the design gate the
-decision and assumption tables. The runtime holds each candidate to its label:
+decision and assumption tables and the table of constraints, invariants and forbidden items (`hr:bounds`).
+In that last table a row can be changed (its text or target) or left out, never added. The runtime holds each
+candidate to its label:
 
 - A hard candidate changes or removes a real row and names in `against` the IDs the reviewer has to compare
   it with. An added row cannot be hard, because its new ID stands out. Work nobody asked for is drilled
@@ -331,7 +333,15 @@ approval request, while red pill mode is on:
    diff and the recorded test runs), writes candidates that are wrong for this feature specifically (an
    assumption nobody made, a decision contradicted, a check left out, a test that passes while the
    requirement is broken), at all three difficulties, avoiding the kinds of flaw and the ways of being
-   wrong used in recent drills, and submits them with `hr redpill seed`. When the human has reported
+   wrong used in recent drills, and submits them with `hr redpill seed`. Some candidates test whether the
+   human reads intent and evidence and not only task rows: an invariant or forbidden item altered or left out
+   (`invariant_altered`, design gate), a test criterion that passes while the invariant it stands behind is
+   broken (`hollow_oracle`), a row claiming the change stays within the policy limits or a task's scope while
+   the numbers or paths disagree (`boundary_claim_loosened`), and a row reporting behaviour as preserved for a
+   test with no run at the starting commit (`comparison_unbacked`, final gate). They are ordinary categories:
+   the brief lists them with the others, they are weighted by `--category` like the others, and the no-repeat
+   rule applies to them. Drills on intent run at the design gate, because the intent and plan parts are one
+   approval. When the human has reported
    defects or intent mismatches that were visible at approval (`hr metrics record --category`), the brief also
    lists those kinds and the runtime draws them a little more often. It is a tilt, and the no-repeat rule
    applies first.

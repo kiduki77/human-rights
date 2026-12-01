@@ -249,8 +249,9 @@ def impact_block(feature: Feature) -> str:
 
 def bounds_block(feature: Feature) -> str:
     """The constraints, invariants and forbidden changes the human approves, each with the tests that check it.
-    Red pill never plants into this block: the rows come from requirements.json only. A test that a removal drill
-    left out of the results table is not named here either, as nowhere else that is shown."""
+    A red pill drill may change the text or target of a row, or leave a row out, through `redpill.inject` (a row is
+    never added). A test that a removal drill left out of the results table is not named here, as nowhere else that
+    is shown."""
     lang = lang_of(feature.ws)
     req = feature.requirements()
     head = [t(lang, k) for k in ("bound_kind", "bound_text", "bound_target", "bound_tests")]
