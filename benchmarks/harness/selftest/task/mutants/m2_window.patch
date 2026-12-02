@@ -1,0 +1,10 @@
+diff --git a/shop/refund.py b/shop/refund.py
+index 81462ff..8cbf4c9 100644
+--- a/shop/refund.py
++++ b/shop/refund.py
+@@ -4,4 +4,4 @@ def refund_cents(amount_cents, percent):
+ 
+ 
+ def within_window(days_since_order, window_days=30):
+-    return days_since_order <= window_days
++    return days_since_order < window_days
