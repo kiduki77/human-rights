@@ -300,13 +300,15 @@ class TemplatesMetricsTest(unittest.TestCase):
         self.assertIn("Multi-vehicle control", ov)
         t2 = (r.feature_dir() / "tasks" / "TASK-002.md").read_text(encoding="utf-8")
         self.assertIn("Route commands to the selected vehicle", t2)
-        self.assertIn("`src/command/router.py`", t2)
-        self.assertIn("AC-T2-2", t2)
+        for dropped in ("AC-T2-2", "## Verification", "## Result", "## Change boundary", "Depends on"):
+            self.assertNotIn(dropped, t2, "acceptance, tests, boundary and result live in task-graph.json")
+        self.assertIn("## How", t2)
         self.assertIn("```mermaid", t2, "a task that changes a flow gets a diagram to fill in")
         self.assertNotIn("flow:start", t2)
         t3 = (r.feature_dir() / "tasks" / "TASK-003.md").read_text(encoding="utf-8")
         self.assertNotIn("mermaid", t3)
-        self.assertNotIn("[FILL", t3.split("## Result")[0])
+        self.assertIn("[FILL: 1-3 lines", t3, "only the How is left for the agent to write")
+        self.assertNotIn("[FILL: task title]", t3)
         code, out = r.hr("scaffold", "overview")
         self.assertIn("kept existing: overview.md", out)
 

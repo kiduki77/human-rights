@@ -31,8 +31,9 @@ class KoreanDocsTest(unittest.TestCase):
         code, out = self.r.hr("scaffold", "tasks", "--overwrite")
         self.assertEqual(code, 0, out)
         text = (self.r.feature_dir() / "tasks" / "TASK-001.md").read_text(encoding="utf-8")
-        self.assertIn("아직 구현하지 않음.", text)
-        self.assertIn("| 미실행 |", text)
+        self.assertIn("## 방법", text)
+        self.assertIn("**목적:**", text)
+        self.assertNotIn("미실행", text)
         self.assertNotIn("[FILL: 작업 제목]", text)
 
     def test_rendered_tables_and_plants_are_korean(self):

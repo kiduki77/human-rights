@@ -1,26 +1,17 @@
 # Requirements — [FILL: feature name]
 
-**Summary:** [FILL: whose problem this solves, and what the problem is]
+**Summary:** [FILL: 1-3 lines: whose problem this solves, and what the problem is. Add only what `requirements.json` does not hold]
 
 ## Scope
-| In | Out |
-|---|---|
-| [FILL] | [FILL] |
-
-## Confirmed decisions
-| ID | Question | Decision | Decided by |
-|---|---|---|---|
-| [FILL: DEC-001] | | | user / existing code / proposed default |
+<!-- hr:scope:start -->
+<!-- hr:scope:end -->
 
 ## Requirements and acceptance criteria
-| Requirement | Priority | Acceptance criteria (verifiable) |
-|---|---|---|
-| [FILL: REQ-001 ...] | must | [FILL: AC-001 ...] |
-
-## Proposed defaults and assumptions
-[FILL: defaults the user may still change, and low-risk assumptions; 'none' if none]
+<!-- hr:requirements:start -->
+<!-- hr:requirements:end -->
 
 ## Open items
-[FILL: open questions, marked blocking if they affect the design; 'none' if none]
+<!-- hr:open:start -->
+<!-- hr:open:end -->
 
-> Source of truth: `.internal/requirements.json` (its revision must match this document: [FILL: revision])
+> Decisions and assumptions are in the `hr:decisions` block of `overview.md`. Source of truth: `.internal/requirements.json`.

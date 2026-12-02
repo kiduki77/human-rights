@@ -12,6 +12,10 @@ don't say. Your job is to find what a busy human approver would miss.
 
 ## Read
 
+Read with `grep -n` and line ranges, and follow the `path:line` the plan cites. Never dump a whole plan file or
+code file into the context with `cat` or a loop of `cat`. If the caller passes changed files, review only those
+and what they touch.
+
 In the feature directory: `.internal/requirements.json`, `.internal/task-graph.json`,
 `.internal/test-plan.json`, `overview.md`, `requirements.md`, `design.md`, `verification.md`, `tasks/`,
 `details/`. You may run `.human-rights/hr plan-check -f <id>`, `.human-rights/hr doc-check -f <id>` and
@@ -58,6 +62,8 @@ IDs? Are there raw dumps or code expressions in the review documents? Does every
 documents in a way that could drift?
 
 ## Output
+
+At most 40 lines in all.
 
 1. **Verdict**: `ready for approval` or `not ready`.
 2. **Hard fails**: each with the file and field, or "none".

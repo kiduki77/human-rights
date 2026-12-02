@@ -187,6 +187,11 @@
           },
           "proposed_default": {
             "type": "string"
+          },
+          "answered_by": {
+            "type": "string",
+            "pattern": "^DEC-\\d+",
+            "description": "the decision that answers this question; an answered entry keeps only id, text, status and this"
           }
         },
         "additionalProperties": true,

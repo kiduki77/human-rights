@@ -21,7 +21,7 @@
 
 ## Task rules (`task-graph.json`)
 
-Each task has `id`, `title`, `purpose`, `responsibility`, `depends_on`, `requirement_ids`,
+Each task has `id`, `title`, `purpose`, `depends_on`, `requirement_ids`,
 `scope.paths` / `scope.modules`, `contracts.provides` / `contracts.consumes`, `acceptance_criteria`,
 `verification` (test ids), `risk`, and `human_review`.
 
@@ -47,7 +47,9 @@ Each task has `id`, `title`, `purpose`, `responsibility`, `depends_on`, `require
   components, or a state machine; its `tasks/TASK-NNN.md` then needs a Mermaid diagram of that interaction.
   `false` for a change inside one component (reading one more field, a validation rule, a label); no
   diagram, and don't draw one for show.
-- Keep the human-facing `tasks/TASK-NNN.md` short (template `task.md`).
+- `tasks/TASK-NNN.md` holds only the purpose, the flow diagram when `changes_flow` is true, and a 1-3 line "How"
+  (template `task.md`). Acceptance criteria, tests, change boundary and result are in `task-graph.json` and on the
+  review page: do not retype them.
 
 ## Test plan (`test-plan.json`): fixed before design approval
 
@@ -278,11 +280,12 @@ that matches needs a test of this plan that would fail if it broke:
    pack item with neither a test that names it nor an N/A reason
    ([check packs](#check-packs-check_items-check_na)), or one that names an item no active pack has.
    Fix warnings, or record in `design.md` why one stays.
-2. Independent review: give `hr-plan-reviewer` only the feature directory path, not your own conclusions.
+2. Independent review, once per draft: give `hr-plan-reviewer` only the feature directory path, not your own conclusions.
    It reviews requirement coverage, cohesion, verifiability, dependency soundness, reviewability,
    integrability, and need: whether each task and each new module, layer or dependency has a requirement
-   behind it, and why what the repository already has is not enough. A high auxiliary score never outweighs a hard fail. If the plan falls short, re-decompose
-   and check again.
+   behind it, and why what the repository already has is not enough. A high auxiliary score never outweighs a hard fail. If it reports no hard fails, do not start a revision
+   round for its weaknesses: show them to the human with the approval request, and they decide. Fix hard fails, then
+   run the reviewer again only on what changed (pass it the changed files).
 3. `hr render`, then `hr doc-check` must pass.
 4. With a design gate (L2 and L3 by default): `hr transition awaiting_design_approval`, then see
    [approvals.md](approvals.md). Without one: `hr transition executing`.

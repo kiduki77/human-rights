@@ -1466,3 +1466,29 @@ is still one record and one command.
   pass" beyond not requiring it (an approval that is not required is not asked for, and the integration checks
   still gate `ready_to_merge`). `rollback.enabled` (issue 54) is a candidate for the permissive presets and is not
   read here.
+
+## Lean plans: write less, ask less, re-write less
+
+- **Measured.** One small L2 feature (a partial-refund command, three real product decisions) cost $2.84 for planning
+  with the plugin, against $0.24 for plain Claude Code finishing the whole task. Output tokens were about 40% of the
+  dollars, cache writes (tool results, file dumps) about 30%, cache reads about 20%. The plan was about 150k characters:
+  16 decisions, 18 question items (3 real user decisions), 10 requirements, 3 tasks, 10 tests. Moving plan writing into
+  a sub-agent made it worse and was dropped: plan writing stays in the main conversation.
+- **What changed.** Fewer questions: at most 5 per round, only decisions a test or a shared contract depends on, with a
+  concrete value asked for a window, amount, limit or state rule; what the code settles is a proposed default
+  (`decided_by: code` or `default`); answered questions are not asked again; at L2 check-pack items are never
+  questions. A non-safety "your call" is recorded as `decided_by: default` with the delegation in `reason`, so the
+  focus list still flags it. One plan review per draft, with weaknesses shown to the human at the approval request
+  instead of a revision round, a re-run only on changed files, `grep -n` reads and a 40-line report. `requirements.md`
+  has rendered `scope`, `requirements` and `open` blocks, so the agent writes a summary and no tables. An answered
+  question keeps `id`, `text`, `status` and `answered_by`. Task documents hold the purpose, the flow diagram for a
+  `changes_flow` task, and a short "How". A decision `reason` is needed only for an override or a decision the user did
+  not make; `goal`, `users` and `responsibility` are no longer asked for (no runtime code reads them).
+- **What stays enforced.** Approval hashes and their parts, every plan-check hard fail (including `decided_by: user`
+  for a safety decision, which "your call" cannot meet), fail-first and test-file locking, red pill planting, the
+  review page and its parsed `overview.md` tables, the `tasks`, `decisions`, `results`, `bounds` and `steps` blocks,
+  the diagram requirement for `changes_flow` tasks. `requirements.md` is still outside the approval hash; doc-check
+  now requires its three blocks.
+- **Chosen conservatively.** No new plan-check rule for delegation: the runtime cannot tell a delegated quote from a
+  chosen one, so the safety rule stays as it is and the rest is guidance. The per-task acceptance criteria, tests,
+  boundary and result are no longer copied into task documents; the review page and `task-graph.json` hold them.

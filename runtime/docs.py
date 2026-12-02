@@ -17,7 +17,7 @@ GROUP_STRUCTURE = {
 }
 STRUCTURE = {
     "overview.md": {"blocks": ["status", "decisions", "results"], "min_sections": 4},
-    "requirements.md": {"blocks": [], "min_sections": 3},
+    "requirements.md": {"blocks": ["scope", "requirements", "open"], "min_sections": 3},
     "design.md": {"blocks": ["tasks", "impact"], "min_sections": 3},
     "verification.md": {"blocks": ["results", "steps", "review"], "min_sections": 2},
 }
@@ -292,6 +292,52 @@ def prototype_block(feature: Feature) -> str:
     from runtime import prototypes
 
     return prototypes.block(feature, lang_of(feature.ws))
+
+
+def scope_block(feature: Feature) -> str:
+    """What the feature builds and leaves out, from requirements.json, so requirements.md does not retype it."""
+    lang = lang_of(feature.ws)
+    scope = feature.requirements().get("scope")
+    scope = scope if isinstance(scope, dict) else {}
+    ins = [x for x in scope.get("in") or [] if x is not None]
+    outs = [x for x in scope.get("out") or [] if x is not None]
+    if not ins and not outs:
+        return t(lang, "req_no_scope")
+    lines = [f"| {t(lang, 'req_scope_in')} | {t(lang, 'req_scope_out')} |", "|---|---|"]
+    for i in range(max(len(ins), len(outs))):
+        lines.append(f"| {_cell(ins[i]) if i < len(ins) else ''} | {_cell(outs[i]) if i < len(outs) else ''} |")
+    return "\n".join(lines)
+
+
+def requirements_block(feature: Feature) -> str:
+    """The requirements with their acceptance criteria, and the revision they come from."""
+    lang = lang_of(feature.ws)
+    req = feature.requirements()
+    rows = [r for r in req.get("requirements") or [] if isinstance(r, dict)]
+    if not rows:
+        return t(lang, "req_no_requirements")
+    head = [t(lang, k) for k in ("requirement", "req_priority", "req_acceptance")]
+    lines = ["| " + " | ".join(head) + " |", "|---|---|---|"]
+    for r in rows:
+        ac = "; ".join(f"{_cell(a.get('id'))}: {_cell(a.get('text'))}" for a in r.get("acceptance") or [] if isinstance(a, dict))
+        lines.append(f"| {_cell(r.get('id'))}: {_cell(r.get('text'))} | {_cell(r.get('priority'))} | {ac or '-'} |")
+    lines += ["", t(lang, "req_revision", n=req.get("revision", "-"))]
+    return "\n".join(lines)
+
+
+def open_items_block(feature: Feature) -> str:
+    """Questions still open. An answered question lives on as the decision that answers it."""
+    lang = lang_of(feature.ws)
+    lines = []
+    for q in feature.requirements().get("open_questions") or []:
+        if not isinstance(q, dict) or q.get("status", "open") != "open":
+            continue
+        tag = " " + t(lang, "req_safety") if q.get("safety") else (" " + t(lang, "req_blocking") if q.get("blocking") else "")
+        line = f"- **{_cell(q.get('id'))}**{tag}: {_cell(q.get('text'))}"
+        if str(q.get("proposed_default") or "").strip():
+            line += f" ({t(lang, 'proposed_default_is', text=_cell(q['proposed_default']))})"
+        lines.append(line)
+    return "\n".join(lines) or t(lang, "req_no_open")
 
 
 def _decided(lang: str, x: Dict[str, Any]) -> str:
@@ -608,6 +654,7 @@ def render(feature: Feature) -> List[str]:
                             "review": review_block, "size": size_block, "test-changes": test_changes_block,
                             "substitutes": substitutes_block, "behaviour": behaviour_block},
         "design.md": {"tasks": tasks_block, "impact": impact_block},
+        "requirements.md": {"scope": scope_block, "requirements": requirements_block, "open": open_items_block},
     }
     for fname, mapping in blocks.items():
         path = feature.dir / fname
