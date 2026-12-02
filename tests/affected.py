@@ -3,6 +3,7 @@
     python tests/affected.py --build      record what each test module uses (runs every module once)
     python tests/affected.py              list the modules affected by the change since the map was built
     python tests/affected.py --run        ... and run them
+    python tests/affected.py --all        run every module, several at a time (what CI runs)
 
 A module uses a function when one of its tests calls it, and a file when a test opens it (templates, schemas,
 documents, fixtures) or starts it as a process (the hooks). A changed line inside a function picks the modules
@@ -24,6 +25,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -103,8 +105,11 @@ def modules() -> List[str]:
 
 def _run_all(names: List[str], argv_for, jobs: int) -> Dict[str, subprocess.CompletedProcess]:
     def one(name: str) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, *argv_for(name)], cwd=str(TESTS), capture_output=True, text=True,
+        start = time.monotonic()
+        proc = subprocess.run([sys.executable, *argv_for(name)], cwd=str(TESTS), capture_output=True, text=True,
                               encoding="utf-8", errors="replace")
+        proc.elapsed = time.monotonic() - start  # type: ignore[attr-defined]
+        return proc
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         return dict(zip(names, pool.map(one, names)))
@@ -232,6 +237,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", action="store_true", help="record what each test module uses")
     ap.add_argument("--run", action="store_true", help="run the affected modules")
+    ap.add_argument("--all", action="store_true", help="run every module")
     ap.add_argument("--jobs", type=int, default=max(1, min(8, (os.cpu_count() or 2) // 2)))
     ap.add_argument("--record", nargs=2, metavar=("MODULE", "OUT"), help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -239,6 +245,8 @@ def main() -> int:
         return record(args.record[0], Path(args.record[1]))
     if args.build:
         return build(args.jobs)
+    if args.all:
+        return run(modules(), args.jobs, tail=None)
     sel = select()
     print(f"{sel['changed']} changed files since {sel['head'][:7]}, "
           f"{len(sel['modules'])} of {len(modules())} test modules affected")
@@ -247,17 +255,24 @@ def main() -> int:
     if sel["unmapped"]:
         print("unmapped (no test module uses them): " + ", ".join(sel["unmapped"]))
     if args.run and sel["modules"]:
-        names = list(sel["modules"])
-        print(f"running {len(names)} modules ...", flush=True)
-        failed = False
-        for n, proc in _run_all(names, lambda n: ["-m", "unittest", n], args.jobs).items():
-            print(f"  {n}: {'ok' if proc.returncode == 0 else 'FAILED'}")
-            if proc.returncode:
-                failed = True
-                for line in proc.stderr.splitlines()[-30:]:
-                    print("    " + line)
-        return 1 if failed else 0
+        return run(list(sel["modules"]), args.jobs, tail=30)
     return 0
+
+
+def run(names: List[str], jobs: int, tail: Optional[int]) -> int:
+    """Run the modules, print each result and the output of a failed one (its last `tail` lines, or all)."""
+    print(f"running {len(names)} modules, {jobs} at a time ...", flush=True)
+    start = time.monotonic()
+    results = _run_all(names, lambda n: ["-m", "unittest", n], jobs)
+    failed = False
+    for n, proc in results.items():
+        print(f"  {n:28} {'ok' if proc.returncode == 0 else 'FAILED'}  {proc.elapsed:.0f}s")
+        if proc.returncode:
+            failed = True
+            for line in proc.stderr.splitlines()[-tail if tail else 0:]:
+                print("    " + line)
+    print(f"{'FAILED' if failed else 'all passed'} in {time.monotonic() - start:.0f}s")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

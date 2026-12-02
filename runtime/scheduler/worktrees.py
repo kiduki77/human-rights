@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from runtime.common import GateError, HRError, current_branch, dirty_paths, fingerprint, git, head_sha, now
+from runtime.common import GateError, HRError, current_branch, dirty_paths, fingerprint, git, git_changed, head_sha, now
 from runtime.state.store import Feature
 from runtime.verification import worktree_env
 
@@ -35,6 +35,7 @@ def code_root(feature: Feature, st: Dict[str, Any], task_id: Optional[str]) -> P
 
 
 def _git_raw(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    git_changed()
     return subprocess.run(["git", *args], cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 

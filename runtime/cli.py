@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from runtime import redact
-from runtime.common import GateError, HRError, find_repo_root, fingerprint, now
+from runtime.common import GateError, HRError, find_repo_root, fingerprint, git_read_cache, now
 from runtime.state.store import Feature, Workspace, new_state
 
 HUMAN_ONLY = ("approve", "record-manual", "unblock")
@@ -2780,10 +2780,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if ws.initialized:
             ws.ensure_wrappers()
-        if args.cmd not in READ_ONLY and ws.initialized:
-            with ws.lock():
-                return args.fn(ws, args)
-        return args.fn(ws, args)
+        with git_read_cache():
+            if args.cmd not in READ_ONLY and ws.initialized:
+                with ws.lock():
+                    return args.fn(ws, args)
+            return args.fn(ws, args)
     except GateError as exc:
         print(f"[blocked] {exc}", file=sys.stderr)
         return 3

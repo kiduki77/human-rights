@@ -23,7 +23,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from runtime.common import HRError, current_branch, dirty_paths, git, head_sha, now
+from runtime.common import HRError, current_branch, dirty_paths, git, git_changed, head_sha, now
 from runtime.i18n import lang_of, t
 from runtime.state.store import Feature
 from runtime.verification import worktree_env
@@ -38,6 +38,7 @@ def enabled(feature: Feature) -> bool:
 
 
 def _run(cwd: Path, *args: str, env: Optional[Dict[str, str]] = None) -> subprocess.CompletedProcess:
+    git_changed()
     return subprocess.run(["git", *args], cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           env={**os.environ, **env} if env else None)
 

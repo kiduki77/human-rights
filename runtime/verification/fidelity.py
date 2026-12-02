@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from runtime import redact
-from runtime.common import EXCLUDED_DIRS, HRError, canonical, code_tree, now, run_shell, sha256_bytes
+from runtime.common import EXCLUDED_DIRS, HRError, canonical, code_tree, git_changed, now, run_shell, sha256_bytes
 from runtime.state.store import Feature
 from runtime.verification import worktree_env
 
@@ -206,6 +206,7 @@ def needs_base(feature: Feature, test: Dict[str, Any], root: Path, force: bool) 
 
 
 def _git(root: Path, *args: str) -> "subprocess.CompletedProcess":
+    git_changed()
     return subprocess.run(["git", *args], cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
