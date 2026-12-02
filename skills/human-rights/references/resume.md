@@ -20,5 +20,5 @@ stored state with the real files, git, and GitHub.
    - **A PR was closed or merged outside the workflow**: GitHub is the truth. Explain the situation and
      agree with the human on the next state.
 3. Read the documents for the current state (`overview.md`, and `requirements.md` / `design.md` as
-   needed) and continue from the step for that state in SKILL.md §4.
+   needed) and continue from the step for that state in SKILL.md section 5.
 4. Start your reply to the user with a short summary: where we are, what changed, what's next.

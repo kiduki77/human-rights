@@ -118,7 +118,7 @@ once that file exists.
   outcome, how it is verified alone, its sources, and the shared decisions.
 - Copy the shared decisions into the feature's `requirements.json` with `decided_by: "group"`. Don't ask
   them again.
-- The feature then runs the normal workflow from §3: probe, classify (including its own size), and its own
+- The feature then runs the normal workflow from section 4 of SKILL.md: probe, classify (including its own size), and its own
   approvals. Its tests must include what `verify_alone` promised. A feature judged compound becomes a group
   inside its parent (`groups/<GRP-id>/groups/<GRP-id>/`).
 - One feature at a time by default (`groups.max_active_children`). The human's review is the bottleneck,

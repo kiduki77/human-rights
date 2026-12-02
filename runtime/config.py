@@ -123,6 +123,8 @@ agents:
   preset: balanced
   investigator_model: sonnet
   investigator_effort: medium
+  planner_model: sonnet
+  planner_effort: high
   plan_reviewer_model: opus
   plan_reviewer_effort: high
   code_reviewer_model: opus
@@ -139,6 +141,7 @@ agents:
 
 AGENT_ROLES = {
     "investigator": "hr-investigator",
+    "planner": "hr-planner",
     "plan_reviewer": "hr-plan-reviewer",
     "code_reviewer": "hr-code-reviewer",
     "task_worker": "hr-task-worker",
@@ -147,19 +150,19 @@ AGENT_ROLES = {
     "oracle_author": "hr-oracle-author",
 }
 AGENT_PRESETS = {
-    "balanced": {"investigator": ("sonnet", "medium"), "plan_reviewer": ("opus", "high"),
+    "balanced": {"investigator": ("sonnet", "medium"), "planner": ("sonnet", "high"), "plan_reviewer": ("opus", "high"),
                  "code_reviewer": ("opus", "high"), "task_worker": ("sonnet", "high"),
                  "tester": ("sonnet", "high"), "redpill_author": ("sonnet", "high"),
                  "oracle_author": ("sonnet", "high")},
-    "quality": {"investigator": ("opus", "medium"), "plan_reviewer": ("opus", "high"),
+    "quality": {"investigator": ("opus", "medium"), "planner": ("opus", "high"), "plan_reviewer": ("opus", "high"),
                 "code_reviewer": ("opus", "high"), "task_worker": ("opus", "high"),
                 "tester": ("opus", "high"), "redpill_author": ("opus", "high"),
                 "oracle_author": ("opus", "high")},
-    "economy": {"investigator": ("haiku", ""), "plan_reviewer": ("sonnet", "high"),
+    "economy": {"investigator": ("haiku", ""), "planner": ("sonnet", "medium"), "plan_reviewer": ("sonnet", "high"),
                 "code_reviewer": ("sonnet", "high"), "task_worker": ("sonnet", "medium"),
                 "tester": ("sonnet", "medium"), "redpill_author": ("sonnet", "medium"),
                 "oracle_author": ("sonnet", "medium")},
-    "inherit": {"investigator": ("inherit", ""), "plan_reviewer": ("inherit", ""),
+    "inherit": {"investigator": ("inherit", ""), "planner": ("inherit", ""), "plan_reviewer": ("inherit", ""),
                 "code_reviewer": ("inherit", ""), "task_worker": ("inherit", ""),
                 "tester": ("inherit", ""), "redpill_author": ("inherit", ""),
                 "oracle_author": ("inherit", "")},

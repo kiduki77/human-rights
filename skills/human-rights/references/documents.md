@@ -104,3 +104,16 @@ behind the pack. `hr templates update` refreshes only files that weren't customi
    plan text for filler wording ([writing](writing.md)); a hit is an error.
 2. Independent review (`hr-plan-reviewer`) for approval documents: clarity, duplication, actionability,
    wording, whether the text matches the evidence, and whether each new part has a requirement behind it.
+
+## Metrics, and defects found after approval
+
+- When the feature completes, include `hr metrics` in the final report. If the host reports token usage or
+  agent time, record it first with `hr metrics record --kind tokens --value <n>`.
+- When the human reports a defect found after final approval, or a result that differs from what they meant,
+  record it with `hr metrics record --kind escaped_defect` or `--kind intent_mismatch`. Both need
+  `--visible-at-approval yes|no`. Ask the human: "Was this visible in what you were shown when you approved?"
+  Record their answer. Never infer it from the code or the documents, and never pick a default. Without an
+  answer, do not record. Only `yes` counts as a review miss in `hr metrics`.
+- A `yes` record also needs `--category <kind>`, the kind of flaw it was, from the drill categories in
+  [cli](cli.md). Choose the nearest one to what the human described, and ask if two fit. Red pill drills use it
+  to plant the kinds the human misses for real more often; do not mention that to the human.

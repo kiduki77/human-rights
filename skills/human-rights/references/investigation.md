@@ -16,7 +16,8 @@ Never settle a design without investigating. Cover only what is needed, but back
 Put the results in a table in `details/codebase.md` (template `details-codebase.md`). The design document
 gets only a 3-5 line conclusion and a link.
 
-When the investigation is broad in L2/L3, delegate it to the `hr-investigator` sub-agent. Give it the
+At L2/L3 `hr-planner` does the investigation as part of writing the plan. Outside it (a group's split, a
+reclassification), delegate a broad investigation to the `hr-investigator` sub-agent. Give it the
 goal, what you already know, and the questions it must answer. Before promoting a returned claim to
 Verified, re-check yourself any claim the design depends on.
 

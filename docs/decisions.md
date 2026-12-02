@@ -1466,3 +1466,27 @@ is still one record and one command.
   pass" beyond not requiring it (an approval that is not required is not asked for, and the integration checks
   still gate `ready_to_merge`). `rollback.enabled` (issue 54) is a candidate for the permissive presets and is not
   read here.
+
+## The main conversation coordinates; hr-planner writes the plan
+
+- **Why.** A benchmark pilot (T3, an L2 feature with three open decisions) cost $7.20 and 84 model calls before
+  any code, against $0.24 for plain Claude Code on the whole task. Cost follows calls times context, and the main
+  context grew from 26k to 145k tokens: about 40% of what it added was plan text the agent wrote (and rewrote on
+  each revision), about 20% was skill and reference text, and every later call read all of it again.
+- **hr-planner.** At L2/L3 a sub-agent writes `requirements.json`, the design, task graph, test plan and documents
+  from the files on disk, passes `plan-check` and `doc-check`, and returns at most 40 lines: checks, questions for
+  the human with proposed defaults, the plan in brief, files changed, next step. The main conversation passes the
+  human's words verbatim and never holds the plan text. Jobs: `requirements`, `plan`, `revise`. A revision edits
+  in place. The planner runs no state change, no `render` (so red pill planting stays with the coordinator's
+  approval request) and nothing that takes `--quote`; it never decides what the human owns.
+- **Role.** `planner` joins `agents.*` (`balanced`: sonnet/high, `quality`: opus/high, `economy`: sonnet/medium,
+  `inherit`). An existing `config.yaml` gets the default from the merged defaults.
+- **SKILL.md.** The hard rules are unchanged. A "keep this conversation small" section is added; the classify
+  details (recent-trouble risk, intent entries, policy, autonomy) move to `routing.md#what-else-classify-does` and
+  the metrics rules to `documents.md#metrics-and-defects-found-after-approval`. 29k to 22k characters.
+- **Plan review.** `hr-plan-reviewer` runs once per draft. After a revision it runs again only when a requirement,
+  task, test or contract changed, and it reviews the changed files and what depends on them.
+- **Left out:** implementation. Tasks are still implemented in the main conversation unless a parallel batch
+  hands them to `hr-task-worker`; the pilot stopped before implementation, so its cost there is not measured yet.
+  `hr` output was about 11% of the added context and mostly the rendered tables an approval request must show, so
+  it is unchanged.

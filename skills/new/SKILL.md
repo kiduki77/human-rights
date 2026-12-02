@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Follow the human-rights workflow skill at `${CLAUDE_PLUGIN_ROOT}/skills/human-rights/SKILL.md` (read it first if it is not loaded in this conversation).
 
-Start a new feature (§3 of the skill) for this request:
+Start a new feature (section 4 of the skill) for this request:
 
 $ARGUMENTS
 

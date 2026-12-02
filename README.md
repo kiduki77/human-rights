@@ -702,8 +702,8 @@ human-rights/
 ├── skills/human-rights/  SKILL.md (routing + procedure) and references/ (loaded per stage)
 ├── skills/<command>/     /hrs:init, new, status, list, resume, review, approve, verify,
 │                         redpill, metrics, abort
-├── agents/               hr-investigator, hr-plan-reviewer, hr-code-reviewer, hr-task-worker,
-│                         hr-tester, hr-redpill-author, hr-oracle-author
+├── agents/               hr-planner, hr-investigator, hr-plan-reviewer, hr-code-reviewer,
+│                         hr-task-worker, hr-tester, hr-redpill-author, hr-oracle-author
 ├── hooks/                approval guard (PreToolUse), active-feature reminder (SessionStart),
 │                         chat decision capture (UserPromptSubmit)
 ├── runtime/              the hr CLI: routing/, state/, approvals/, verification/, scheduler/,

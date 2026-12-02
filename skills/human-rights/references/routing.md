@@ -285,3 +285,27 @@ in N L0 and L1 decisions (`grading_sample.one_in`, default 20) is picked at rand
   `hr sample answer <FEAT-ID> yes|no --quote "<their words>"`. If the message is ambiguous, ask again.
 - **A "yes" is only counted** as a measured under-grade. It does not change any level. `hr metrics` shows the
   rate with the number of answers behind it, and `hr sample` lists what is waiting.
+
+## What else classify does
+
+These used to be spelled out in `SKILL.md` section 3; they apply on every `hr classify`.
+
+- **Recent trouble raises risk.** The runtime adds 1 to `risk` when a module you touch has recent escaped
+  defects, intent mismatches or rework, from its own event logs. It is printed in the classify output: show
+  those lines to the human. There is no flag to skip it, and you do not score around it.
+- **Load what the owner already decided.** `hr classify` prints the entries of `.human-rights/intent/` that
+  match your `--paths` and `--concept`; run `hr intent relevant --paths ... --concept ...` before you ask the
+  user a question at `triaging` or `clarifying`, and do not ask again what an entry already settles. Honor an
+  invariant, or ask the human before departing from it. You cannot change the store. At L2 and L3 plan-check
+  also refuses a plan in which a matching invariant has no test (`covers_intent`) or waiver (`intent_waivers`),
+  and a decision that overlaps an entry without `supersedes` or `consistent_with`: show those to the human,
+  never settle them yourself. See [intent](intent.md).
+- **The change boundary.** The owner may set `.human-rights/policy.yaml`: limits on files, code lines, deleted
+  test files and new dependencies, forbidden paths, and boundary triggers. `hr task ... verified` and every
+  later transition are refused with `[policy]` when the change crosses one. Stop and show it to the human; you
+  cannot change that file either. See [boundary policy](#boundary-policy-limits-forbidden-paths-triggers).
+- **The autonomy profile.** The owner may have chosen one with `hr autonomy`: `plan-reviewed` (the default),
+  `risk-autonomous` or `intent-driven`. It changes which gates `hr classify` sets and which parts of the design
+  approval are required, and the classify output says so. A safety flag and the owner's floor and policy paths
+  keep every gate in every profile. You cannot loosen the profile by editing `config.yaml`, and the runtime
+  ignores such an edit. See [config](config.md#autonomy-profiles).
