@@ -33,11 +33,15 @@ class Loop(unittest.TestCase):
     def go(self, agent_texts, verdicts, arm="C", **kw):
         agent_iter, human_iter = iter(agent_texts), iter(verdicts)
 
+        spent = [0.0]
+
         def fake_claude(args, prompt, cwd, env, timeout=0):
+            # like the CLI: total_cost_usd is cumulative over the resumed session
             self.calls.append((args, prompt))
             item = next(agent_iter)
             text, cost = item if isinstance(item, tuple) else (item, 0.1)
-            return 0, agent_output(text, cost), ""
+            spent[0] += cost
+            return 0, agent_output(text, spent[0]), ""
 
         def fake_human(profile, decisions, history, latest, **k):
             v = next(human_iter)

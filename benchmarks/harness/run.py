@@ -86,6 +86,8 @@ def run_one(task_dir: Path, arm: str, profile: str, index: int, *, model: str, h
     message = first_message(arm, task["request"])
     turns: List[Dict[str, Any]] = []
     history: List[Dict[str, str]] = []
+    # `total_cost_usd` in a result event is cumulative for the session, which every turn resumes: the run's cost
+    # is the last value, and a turn's own cost is the difference from the previous one.
     agent_costs: List[float] = []
     agent_tokens: List[Dict[str, int]] = []
     human_costs: List[float] = []
@@ -94,26 +96,26 @@ def run_one(task_dir: Path, arm: str, profile: str, index: int, *, model: str, h
     try:
         while True:
             n = len(turns) + 1
-            spent = sum(agent_costs)
+            spent = agent_costs[-1] if agent_costs else 0.0
             ts = time.time()
-            rc, out, err = run_claude(agent_args(arm, model, budget - spent, session_id, n == 1, plugin_dir),
+            rc, out, err = run_claude(agent_args(arm, model, budget, session_id, n == 1, plugin_dir),
                                       message, repo, env)
             parsed = parse_stream(out)
             (out_dir / "transcripts" / f"turn-{n:02d}.jsonl").write_text(out, encoding="utf-8")
             if err.strip():
                 (out_dir / "transcripts" / f"turn-{n:02d}.stderr.txt").write_text(err, encoding="utf-8")
             session_id = parsed["session_id"] or session_id
-            agent_costs.append(parsed["cost_usd"])
+            agent_costs.append(max(parsed["cost_usd"], spent))
             agent_tokens.append(parsed["tokens"])
             turn: Dict[str, Any] = {"n": n, "sent": message, "agent_final": parsed["final_text"],
                                     "agent_texts": parsed["texts"], "ask_user_questions": parsed["ask_user_questions"],
                                     "subtype": parsed["subtype"], "is_error": parsed["is_error"], "returncode": rc,
-                                    "cost_usd": parsed["cost_usd"], "seconds": round(time.time() - ts, 1)}
+                                    "cost_usd": round(agent_costs[-1] - spent, 6), "seconds": round(time.time() - ts, 1)}
             turns.append(turn)
             if parsed["result"] is None:
                 stop_reason = "agent_error"
                 break
-            if parsed["subtype"] == "error_max_budget_usd" or sum(agent_costs) >= budget:
+            if parsed["subtype"] == "error_max_budget_usd" or agent_costs[-1] >= budget:
                 stop_reason = "budget"
                 break
             v = human_mod.respond(profile, task["decisions"], history, parsed["final_text"], model=human_model,
@@ -149,7 +151,7 @@ def run_one(task_dir: Path, arm: str, profile: str, index: int, *, model: str, h
         "initial_commit": base, "session_id": session_id,
         "stop_reason": stop_reason, "finished": stop_reason == "done",
         "agent_turns": len(turns), "wall_seconds": round(wall, 1),
-        "tokens": sum_tokens(agent_tokens), "cost_usd": round(sum(agent_costs), 6),
+        "tokens": sum_tokens(agent_tokens), "cost_usd": round(agent_costs[-1] if agent_costs else 0.0, 6),
         "human_cost_usd": round(sum(human_costs), 6),
         "human_effort": {"turns": len(replies),
                          "words_read": sum(words(t["agent_final"]) for t in turns[:len(human_turns)]),
