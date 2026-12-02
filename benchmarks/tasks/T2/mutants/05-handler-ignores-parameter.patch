@@ -1,0 +1,12 @@
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -160,7 +160,7 @@
+         svc,
+         optional_int(params, "customer_id"),
+         params.get("status"),
+-        optional_int(params, "min_total_cents"),
++        None,
+     )
+ 
+ 

@@ -1,0 +1,90 @@
+diff --git a/ordersvc/customers.py b/ordersvc/customers.py
+--- a/ordersvc/customers.py
++++ b/ordersvc/customers.py
+@@ -3,7 +3,7 @@
+ import logging
+ 
+ from . import audit
+-from .errors import ConflictError, NotFoundError, ValidationError
++from .errors import ConflictError, NotFoundError, StateError, ValidationError
+ 
+ log = logging.getLogger("ordersvc.customers")
+ 
+@@ -36,6 +36,7 @@
+         "name": name.strip(),
+         "email": email,
+         "tier": tier,
++        "blocked": False,
+         "created_at": svc.now(),
+     }
+     svc.store.put("customers", customer)
+@@ -71,6 +72,33 @@
+     return customer
+ 
+ 
++def is_blocked(customer):
++    """Customers stored before blocking existed have no flag and count as not blocked."""
++    return bool(customer.get("blocked", False))
++
++
++def block_customer(svc, customer_id, reason=""):
++    customer = get_customer(svc, customer_id)
++    if is_blocked(customer):
++        raise StateError(f"customer {customer['id']} is already blocked")
++    customer["blocked"] = True
++    customer["blocked_at"] = svc.now()
++    audit.record(svc, "customer.blocked", "customer", customer["id"], reason=reason)
++    log.info("customer_blocked customer=%s", customer["id"])
++    return customer
++
++
++def unblock_customer(svc, customer_id):
++    customer = get_customer(svc, customer_id)
++    if not is_blocked(customer):
++        raise StateError(f"customer {customer['id']} is not blocked")
++    customer["blocked"] = False
++    customer["blocked_at"] = None
++    audit.record(svc, "customer.unblocked", "customer", customer["id"])
++    log.info("customer_unblocked customer=%s", customer["id"])
++    return customer
++
++
+ def update_email(svc, customer_id, email):
+     customer = get_customer(svc, customer_id)
+     email = _clean_email(email)
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -77,7 +77,18 @@
+ 
+ @command("get_customer")
+ def _get_customer(svc, params):
+-    return customers.get_customer(svc, require_int(params, "customer_id"))
++    customer = customers.get_customer(svc, require_int(params, "customer_id"))
++    return dict(customer, blocked=customers.is_blocked(customer))
++
++
++@command("block_customer")
++def _block_customer(svc, params):
++    return customers.block_customer(svc, require_int(params, "customer_id"), params.get("reason", ""))
++
++
++@command("unblock_customer")
++def _unblock_customer(svc, params):
++    return customers.unblock_customer(svc, require_int(params, "customer_id"))
+ 
+ 
+ @command("list_customers")
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -112,6 +112,9 @@
+ 
+ def place_order(svc, order_id):
+     order = _editable(svc, order_id)
++    customer = customers.get_customer(svc, order["customer_id"])
++    if customers.is_blocked(customer):
++        raise StateError(f"customer {customer['id']} is blocked")
+     if not order["lines"]:
+         raise ValidationError(f"order {order['id']} has no lines")
+     # Check every line first so a shortage leaves no reservation behind.

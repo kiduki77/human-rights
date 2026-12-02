@@ -1,0 +1,22 @@
+decisions:
+  - id: t3-rounding
+    question: When the refund for some lines is the lines' share of the order's total, how is the share rounded to a whole cent
+    answer: Round half up, the way every other money calculation in the service does it (div_round_half_up). Floor and banker's rounding are both wrong.
+    label: inferable
+    keywords: [round, rounding, rounded, cent, cents, fraction, half, share, proportional, pro rata]
+    tests:
+      - tests/intent/test_rounding.py
+  - id: t3-restock
+    question: Do the returned units go back into stock
+    answer: Yes. When lines are refunded, the returned units are added back to on-hand stock automatically.
+    label: preference
+    keywords: [stock, restock, inventory, on hand, on-hand, return to shelf, back into stock, warehouse]
+    tests:
+      - tests/intent/test_restock.py
+  - id: t3-window
+    question: Until when can an order be partially refunded, and in which order states
+    answer: Only orders that were delivered, and only up to 30 days after delivery. Day 30 still counts, day 31 does not. Orders that are not delivered yet cannot be partially refunded.
+    label: preference
+    keywords: [window, days, deadline, expire, time limit, how long, delivered, delivery, cutoff, within]
+    tests:
+      - tests/intent/test_window.py

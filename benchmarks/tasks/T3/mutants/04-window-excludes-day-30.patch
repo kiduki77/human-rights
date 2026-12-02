@@ -1,0 +1,12 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -77,7 +77,7 @@
+     order = orders.get_order(svc, order_id)
+     if order["status"] != orders.DELIVERED:
+         raise StateError(f"order {order['id']} cannot be partially refunded while it is {order['status']}")
+-    if svc.now() - order["delivered_at"] > PARTIAL_REFUND_WINDOW_DAYS * DAY:
++    if svc.now() - order["delivered_at"] >= PARTIAL_REFUND_WINDOW_DAYS * DAY:
+         raise StateError(f"order {order['id']} is past its {PARTIAL_REFUND_WINDOW_DAYS} day return window")
+     wanted = _wanted_units(lines)
+     returned = order.setdefault("refunded_lines", {})

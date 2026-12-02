@@ -1,0 +1,12 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -11,7 +11,7 @@
+ 
+ REFUNDABLE = (orders.PAID, orders.SHIPPED, orders.DELIVERED)
+ 
+-PARTIAL_REFUND_WINDOW_DAYS = 30
++PARTIAL_REFUND_WINDOW_DAYS = 14
+ 
+ 
+ def record_refund(svc, order, payment, amount_cents, reason):

@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -183,7 +183,7 @@
+     for order in svc.store.collection("orders").values():
+         if customer_id is not None and order["customer_id"] != customer_id:
+             continue
+-        if status is not None and order["status"] != status:
++        if status is not None and min_total_cents is None and order["status"] != status:
+             continue
+         if min_total_cents is not None and order["total_cents"] < min_total_cents:
+             continue

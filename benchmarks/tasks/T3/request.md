@@ -1,0 +1,1 @@
+Customers sometimes want to return part of an order. Add a `refund_lines` command that takes an `order_id` and `lines`, a list of `{"sku": ..., "quantity": ...}`, and refunds what the customer paid for those items, shipping excluded. Never refund more than was bought.

@@ -1,0 +1,8 @@
+decisions:
+  - id: t2-inclusive
+    question: Is an order whose total is exactly the minimum included in the result
+    answer: Yes. An order whose total_cents equals min_total_cents is included, so the filter keeps totals greater than or equal to the minimum.
+    label: default
+    keywords: [inclusive, exclusive, exactly, equal, boundary, at least, greater than or equal, minimum]
+    tests:
+      - tests/intent/test_boundary.py

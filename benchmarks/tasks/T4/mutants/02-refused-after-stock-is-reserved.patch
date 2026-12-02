@@ -1,0 +1,23 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -112,9 +112,6 @@
+ 
+ def place_order(svc, order_id):
+     order = _editable(svc, order_id)
+-    customer = customers.get_customer(svc, order["customer_id"])
+-    if customers.is_blocked(customer):
+-        raise StateError(f"customer {customer['id']} is blocked")
+     if not order["lines"]:
+         raise ValidationError(f"order {order['id']} has no lines")
+     # Check every line first so a shortage leaves no reservation behind.
+@@ -126,6 +123,9 @@
+             )
+     for line in order["lines"]:
+         inventory.reserve(svc, line["sku"], line["quantity"])
++    customer = customers.get_customer(svc, order["customer_id"])
++    if customers.is_blocked(customer):
++        raise StateError(f"customer {customer['id']} is blocked")
+     _reprice(svc, order)
+     order["status"] = PLACED
+     order["placed_at"] = svc.now()

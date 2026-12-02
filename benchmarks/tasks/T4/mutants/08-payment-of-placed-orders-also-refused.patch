@@ -1,0 +1,21 @@
+diff --git a/ordersvc/payments.py b/ordersvc/payments.py
+--- a/ordersvc/payments.py
++++ b/ordersvc/payments.py
+@@ -2,7 +2,7 @@
+ 
+ import logging
+ 
+-from . import audit, orders
++from . import audit, customers, orders
+ from .errors import NotFoundError, PaymentError, StateError
+ 
+ log = logging.getLogger("ordersvc.payments")
+@@ -32,6 +32,8 @@
+ 
+ def pay_order(svc, order_id, token="tok_visa", method="card"):
+     order = orders.get_order(svc, order_id)
++    if customers.is_blocked(customers.get_customer(svc, order["customer_id"])):
++        raise StateError(f"customer {order['customer_id']} is blocked")
+     if order["status"] != orders.PLACED:
+         raise StateError(f"order {order['id']} cannot be paid while it is {order['status']}")
+     reference = svc.gateway.charge(order["total_cents"], token)

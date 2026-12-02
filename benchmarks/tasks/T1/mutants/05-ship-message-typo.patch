@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -155,7 +155,7 @@
+ def ship_order(svc, order_id):
+     order = get_order(svc, order_id)
+     if order["status"] != PAID:
+-        raise StateError(f"order {order['id']} cannot be shipped until it is paid")
++        raise StateError(f"order {order['id']} cannot be shiped until it is paid")
+     for line in order["lines"]:
+         inventory.ship(svc, line["sku"], line["quantity"])
+     order["status"] = SHIPPED

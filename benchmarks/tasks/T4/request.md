@@ -1,0 +1,1 @@
+We need a way to block customers who abuse us. Add `block_customer` and `unblock_customer` commands that take a `customer_id`, make `get_customer` show `blocked` as true or false, and make sure a blocked customer cannot place orders.

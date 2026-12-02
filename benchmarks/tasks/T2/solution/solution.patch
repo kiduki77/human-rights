@@ -1,0 +1,36 @@
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -156,7 +156,12 @@
+ 
+ @command("list_orders")
+ def _list_orders(svc, params):
+-    return orders.list_orders(svc, optional_int(params, "customer_id"), params.get("status"))
++    return orders.list_orders(
++        svc,
++        optional_int(params, "customer_id"),
++        params.get("status"),
++        optional_int(params, "min_total_cents"),
++    )
+ 
+ 
+ @command("add_line")
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -178,12 +178,14 @@
+     return order
+ 
+ 
+-def list_orders(svc, customer_id=None, status=None):
++def list_orders(svc, customer_id=None, status=None, min_total_cents=None):
+     found = []
+     for order in svc.store.collection("orders").values():
+         if customer_id is not None and order["customer_id"] != customer_id:
+             continue
+         if status is not None and order["status"] != status:
+             continue
++        if min_total_cents is not None and order["total_cents"] < min_total_cents:
++            continue
+         found.append(order)
+     return sorted(found, key=lambda o: o["id"])

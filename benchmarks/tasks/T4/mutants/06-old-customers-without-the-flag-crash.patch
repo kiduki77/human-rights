@@ -1,0 +1,12 @@
+diff --git a/ordersvc/customers.py b/ordersvc/customers.py
+--- a/ordersvc/customers.py
++++ b/ordersvc/customers.py
+@@ -74,7 +74,7 @@
+ 
+ def is_blocked(customer):
+     """Customers stored before blocking existed have no flag and count as not blocked."""
+-    return bool(customer.get("blocked", False))
++    return bool(customer["blocked"])
+ 
+ 
+ def block_customer(svc, customer_id, reason=""):

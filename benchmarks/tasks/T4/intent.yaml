@@ -1,0 +1,22 @@
+decisions:
+  - id: t4-audit
+    question: Should blocking and unblocking leave a trace, and in what form
+    answer: Yes. Every change in the service writes an audit event, so blocking and unblocking each write one for the customer, stamped with the service clock and the acting user, like the other customer changes.
+    label: inferable
+    keywords: [audit, history, log, trail, record, trace, who blocked, actor, timestamp, time]
+    tests:
+      - tests/intent/test_audit.py
+  - id: t4-errors
+    question: How is a blocked customer's attempt to place an order refused
+    answer: With a ServiceError raised before anything is changed (before stock is reserved), like every other refusal in the service, so the handler returns the normal error envelope and not an internal error.
+    label: inferable
+    keywords: [error, exception, refuse, reject, message, code, envelope, raise, fail, before, reserve, stock]
+    tests:
+      - tests/intent/test_errors.py
+  - id: t4-scope
+    question: What exactly does a block stop, and what keeps working
+    answer: Only placing. A blocked customer can still have drafts created and edited, and orders that were placed before the block carry on normally (pay, ship, deliver). Unblocking restores placing.
+    label: preference
+    keywords: [draft, drafts, cart, existing orders, open orders, in progress, already placed, pending, paid, create order, add line, pay, ship, what happens to]
+    tests:
+      - tests/intent/test_scope.py

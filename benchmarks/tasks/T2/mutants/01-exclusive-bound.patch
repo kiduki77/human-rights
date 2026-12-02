@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -185,7 +185,7 @@
+             continue
+         if status is not None and order["status"] != status:
+             continue
+-        if min_total_cents is not None and order["total_cents"] < min_total_cents:
++        if min_total_cents is not None and order["total_cents"] <= min_total_cents:
+             continue
+         found.append(order)
+     return sorted(found, key=lambda o: o["id"])

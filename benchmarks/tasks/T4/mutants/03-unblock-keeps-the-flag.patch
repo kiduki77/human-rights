@@ -1,0 +1,12 @@
+diff --git a/ordersvc/customers.py b/ordersvc/customers.py
+--- a/ordersvc/customers.py
++++ b/ordersvc/customers.py
+@@ -92,7 +92,7 @@
+     customer = get_customer(svc, customer_id)
+     if not is_blocked(customer):
+         raise StateError(f"customer {customer['id']} is not blocked")
+-    customer["blocked"] = False
++    customer["blocked"] = True
+     customer["blocked_at"] = None
+     audit.record(svc, "customer.unblocked", "customer", customer["id"])
+     log.info("customer_unblocked customer=%s", customer["id"])

@@ -1,0 +1,103 @@
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -205,6 +205,13 @@
+     return refunds.refund_order(svc, require_int(params, "order_id"), params.get("reason", ""))
+ 
+ 
++@command("refund_lines")
++def _refund_lines(svc, params):
++    return refunds.refund_lines(
++        svc, require_int(params, "order_id"), require(params, "lines"), params.get("reason", "")
++    )
++
++
+ @command("list_refunds")
+ def _list_refunds(svc, params):
+     return refunds.list_refunds(svc, optional_int(params, "order_id"))
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -2,12 +2,16 @@
+ 
+ import logging
+ 
+-from . import audit, notifications, orders, payments
+-from .errors import StateError
++from . import audit, inventory, notifications, orders, payments
++from .clock import DAY
++from .errors import NotFoundError, StateError, ValidationError
++from .money import div_round_half_up, is_cents
+ 
+ log = logging.getLogger("ordersvc.refunds")
+ 
+ REFUNDABLE = (orders.PAID, orders.SHIPPED, orders.DELIVERED)
++
++PARTIAL_REFUND_WINDOW_DAYS = 30
+ 
+ 
+ def record_refund(svc, order, payment, amount_cents, reason):
+@@ -49,6 +53,63 @@
+     return refund
+ 
+ 
++def _wanted_units(lines):
++    """Turn the request lines into {sku: quantity}, adding up repeated skus."""
++    if not isinstance(lines, list) or not lines:
++        raise ValidationError("lines must be a non-empty list")
++    wanted = {}
++    for item in lines:
++        sku = item.get("sku") if isinstance(item, dict) else None
++        quantity = item.get("quantity") if isinstance(item, dict) else None
++        if not isinstance(sku, str) or not sku:
++            raise ValidationError("each line needs a sku")
++        if not is_cents(quantity) or quantity <= 0:
++            raise ValidationError("quantity must be a positive integer")
++        wanted[sku] = wanted.get(sku, 0) + quantity
++    return wanted
++
++
++def refund_lines(svc, order_id, lines, reason=""):
++    """Refund some of the items of a delivered order and put them back on the shelf.
++
++    The refund is the items' share of what was paid, shipping excluded. Returns the refund record.
++    """
++    order = orders.get_order(svc, order_id)
++    if order["status"] != orders.DELIVERED:
++        raise StateError(f"order {order['id']} cannot be partially refunded while it is {order['status']}")
++    if svc.now() - order["delivered_at"] > PARTIAL_REFUND_WINDOW_DAYS * DAY:
++        raise StateError(f"order {order['id']} is past its {PARTIAL_REFUND_WINDOW_DAYS} day return window")
++    wanted = _wanted_units(lines)
++    returned = order.setdefault("refunded_lines", {})
++    by_sku = {line["sku"]: line for line in order["lines"]}
++    value = 0
++    for sku, quantity in wanted.items():
++        line = by_sku.get(sku)
++        if line is None:
++            raise NotFoundError(f"order {order['id']} has no line for {sku}")
++        left = line["quantity"] - returned.get(sku, 0)
++        if quantity > left:
++            raise ValidationError(f"order {order['id']} has only {left} units of {sku} left to refund")
++        value += quantity * line["unit_price_cents"]
++    refundable = order["total_cents"] - order["shipping_cents"]
++    everything_returns = all(
++        line["quantity"] - returned.get(line["sku"], 0) == wanted.get(line["sku"], 0) for line in order["lines"]
++    )
++    if everything_returns:
++        # The last return takes whatever is left, so rounding never leaves a cent behind.
++        amount = refundable - order["refunded_cents"]
++    else:
++        amount = div_round_half_up(refundable * value, order["subtotal_cents"])
++    payment = payments.payment_for_order(svc, order["id"])
++    refund = record_refund(svc, order, payment, amount, reason)
++    for sku, quantity in wanted.items():
++        returned[sku] = returned.get(sku, 0) + quantity
++        inventory.receive_stock(svc, sku, quantity, note=f"returned from order {order['id']}")
++    audit.record(svc, "order.lines_refunded", "order", order["id"], amount_cents=amount, lines=wanted)
++    log.info("order_lines_refunded order=%s amount=%s", order["id"], amount)
++    return refund
++
++
+ def list_refunds(svc, order_id=None):
+     found = []
+     for refund in svc.store.collection("refunds").values():
