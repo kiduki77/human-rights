@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import unittest
 
@@ -42,10 +43,6 @@ class PatternTest(unittest.TestCase):
 class ReaderTest(unittest.TestCase):
     def test_manifests(self):
         self.assertEqual(size._package_json('{"dependencies": {"a": "1"}, "devDependencies": {"b": "2"}}'), {"a", "b"})
-        self.assertEqual(size._pyproject('[project]\ndependencies = ["Req>=2", "x"]\n[project.optional-dependencies]\n'
-                                         'dev = ["pytest"]\n[tool.poetry.dependencies]\npython = "^3.9"\nrich = "1"\n'),
-                         {"req", "x", "pytest", "rich"})
-        self.assertEqual(size._cargo('[dependencies]\nserde = "1"\n[dev-dependencies]\ninsta = "1"\n'), {"serde", "insta"})
         self.assertEqual(size._requirements("# c\n-r other.txt\nflask==2\nrequests\n"), {"flask", "requests"})
         self.assertEqual(size._gomod("module m\n\nrequire (\n\tgithub.com/a/b v1.2.3\n\tgolang.org/x/y v0.1.0 // indirect\n)\n"
                                      "require github.com/c/d v1.0.0\n"), {"github.com/a/b", "golang.org/x/y", "github.com/c/d"})
@@ -54,6 +51,13 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(size._gradle("implementation 'g:a:1'\ntestImplementation(\"h:b:2\")\n"), {"g:a", "h:b"})
         self.assertEqual(size._nuget('<PackageReference Include="Newtonsoft.Json" Version="13" />'), {"Newtonsoft.Json"})
         self.assertEqual(size._gemfile("gem 'rails', '~> 7'\n"), {"rails"})
+
+    @unittest.skipUnless(importlib.util.find_spec("tomllib"), "tomllib arrives in Python 3.11; before it the file is listed as unread")
+    def test_toml_manifests(self):
+        self.assertEqual(size._pyproject('[project]\ndependencies = ["Req>=2", "x"]\n[project.optional-dependencies]\n'
+                                         'dev = ["pytest"]\n[tool.poetry.dependencies]\npython = "^3.9"\nrich = "1"\n'),
+                         {"req", "x", "pytest", "rich"})
+        self.assertEqual(size._cargo('[dependencies]\nserde = "1"\n[dev-dependencies]\ninsta = "1"\n'), {"serde", "insta"})
 
     def test_lock_files(self):
         self.assertEqual(size._package_lock('{"packages": {"": {}, "node_modules/a": {}, "node_modules/a/node_modules/b": {}}}'),

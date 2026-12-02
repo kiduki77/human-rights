@@ -2,14 +2,15 @@ import json
 import unittest
 from unittest import mock
 
-import pytest
-
 from helpers import FAIL_CMD, L0_AXES, PASS_CMD, PY, Repo
 import test_groups
 import test_prototypes as tp
 import test_tester_findings as tf
 
-jsonschema = pytest.importorskip("jsonschema")
+try:
+    import jsonschema
+except ImportError:
+    raise unittest.SkipTest("jsonschema is not installed")
 
 from runtime.schema_check import SCHEMA_FOR, SCHEMAS_DIR
 from runtime.state.store import INTERNAL_FILES

@@ -3,12 +3,16 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# Fixtures rewrite a module in the same second at the same size; a cached .pyc of the old version would load.
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN))
