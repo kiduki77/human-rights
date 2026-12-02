@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import L0_AXES, L3_AXES, ONE, PLUGIN, Repo, install_example_plan
+from helpers import L0_AXES, L3_AXES, ONE, PLUGIN, Repo, install_example_plan, SetUpOnce
 from runtime import docs, prototypes, review_submit, view
 from runtime.state.store import Workspace
 from test_review_submit import guard
@@ -15,7 +15,7 @@ EN = {"choice": "choice", "none": "none"}
 KO = {"choice": "선택", "none": "없음"}
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     language = None
     light = False
 

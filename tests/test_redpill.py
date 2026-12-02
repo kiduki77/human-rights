@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import ONE
+from helpers import ONE, SetUpOnce
 from helpers import L3_AXES, PLUGIN, Repo, install_example_plan
 from helpers import code_review
 from runtime import docs, redpill
@@ -34,7 +34,7 @@ def guard(tool, **inp):
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else "allow"
 
 
-class RedpillBase(unittest.TestCase):
+class RedpillBase(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, git, code_review, install_example_plan, no_terminal
+from helpers import L3_AXES, ONE, Repo, git, code_review, install_example_plan, no_terminal, SetUpOnce
 from test_verification_model import AGENT_TEST
 
 TASKS = ("TASK-001", "TASK-002", "TASK-003", "TASK-004")
@@ -9,7 +9,7 @@ HINT = "hint text is cut off at 320 px"
 CRASH = "double click on start sends two requests"
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     def setUp(self):
         r = self.r = Repo()
         r.hr("init")

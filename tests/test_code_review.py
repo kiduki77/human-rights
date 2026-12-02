@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from helpers import L0_AXES, L3_AXES, ONE, Repo, code_review, install_example_plan, no_terminal
+from helpers import L0_AXES, L3_AXES, ONE, Repo, code_review, install_example_plan, no_terminal, SetUpOnce
 
 TASKS = ("TASK-001", "TASK-002", "TASK-003", "TASK-004")
 EXTRA = {"kind": "unexplained", "file": "src/cache.py", "lines": "1-3", "what": "a cache layer no requirement asks for"}
@@ -174,7 +174,7 @@ class ReviewRecordTest(unittest.TestCase):
         self.assertEqual(self.findings()["findings"][0]["disposition"]["via"], "chat")
 
 
-class ReviewGateTest(unittest.TestCase):
+class ReviewGateTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         r = self.r = Repo()
         r.hr("init")

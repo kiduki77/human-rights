@@ -2,7 +2,7 @@ import json
 import re
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, install_example_plan
+from helpers import L3_AXES, ONE, Repo, install_example_plan, SetUpOnce
 from runtime import docs, redpill
 from runtime.state.store import Workspace
 from test_redpill_levels import CANDIDATES, FILLERS, Seq
@@ -36,7 +36,7 @@ def add(block, title, **extra):
                 **extra)
 
 
-class FocusBase(unittest.TestCase):
+class FocusBase(SetUpOnce, unittest.TestCase):
     language = None
 
     def setUp(self):

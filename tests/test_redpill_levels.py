@@ -2,7 +2,7 @@ import json
 import random
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, install_example_plan
+from helpers import L3_AXES, ONE, Repo, install_example_plan, SetUpOnce
 from runtime import docs, redpill
 from runtime.state.store import Workspace
 from test_redpill import guard
@@ -65,7 +65,7 @@ class Seq:
         return items[self.pick % len(items)]
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

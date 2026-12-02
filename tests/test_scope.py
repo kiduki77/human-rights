@@ -3,7 +3,7 @@ import shutil
 import unittest
 from pathlib import Path
 
-from helpers import ONE, L3_AXES, Repo, git, install_example_plan
+from helpers import ONE, L3_AXES, Repo, git, install_example_plan, SetUpOnce
 from runtime import scope
 from runtime.common import GateError
 from test_parallel import CHECKS, FILES, exists_cmd
@@ -41,7 +41,7 @@ class EnforceWithoutPathsTest(unittest.TestCase):
             self.assertIn("declares no scope.paths", str(ctx.exception))
 
 
-class ScopeFlowTest(unittest.TestCase):
+class ScopeFlowTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from helpers import ONE
+from helpers import ONE, SetUpOnce
 from helpers import L3_AXES, PASS_CMD, Repo, install_example_plan
 from runtime.common import fingerprint
 from runtime.state.store import Workspace
@@ -19,7 +19,7 @@ AGENT_TEST = {
 }
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

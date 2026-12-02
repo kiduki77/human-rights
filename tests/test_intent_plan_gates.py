@@ -1,13 +1,13 @@
 import json
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, install_example_plan
+from helpers import L3_AXES, ONE, Repo, install_example_plan, SetUpOnce
 from runtime.approvals import gates
 from runtime.config import set_section
 from runtime.state.store import Workspace
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     FLAGS = ()
     INTENT_ONLY = False
 

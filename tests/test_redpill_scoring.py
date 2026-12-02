@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, install_example_plan, no_terminal
+from helpers import L3_AXES, ONE, Repo, install_example_plan, no_terminal, SetUpOnce
 from runtime import redpill
 from runtime.state.store import Workspace
 from test_redpill import guard
@@ -9,7 +9,7 @@ from test_redpill import guard
 REAL_ROWS = ("TEST-001", "TEST-002", "TEST-003", "TEST-004")
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

@@ -1,14 +1,14 @@
 import json
 import unittest
 
-from helpers import ONE
+from helpers import ONE, SetUpOnce
 from helpers import L3_AXES, PLUGIN, Repo, git, install_example_plan
 from runtime import human, redpill
 from runtime.state.store import Workspace
 from test_redpill import guard
 
 
-class ChatBase(unittest.TestCase):
+class ChatBase(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

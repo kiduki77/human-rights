@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest import mock
 
-from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan
+from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan, SetUpOnce
 from runtime import oracle
 from runtime.state.store import Workspace
 from runtime.verification import fidelity
@@ -23,7 +23,7 @@ TESTS = {"tests": [
     "skipped": [{"requirement_id": "REQ-005", "reason": "no interface is named for the existing workflow"}]}
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     def setUp(self):
         r = self.r = Repo()
         r.write("tests/test_existing.py", TEST_TEXT)
