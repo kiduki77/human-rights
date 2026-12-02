@@ -1,0 +1,13 @@
+diff --git a/shop/refund.py b/shop/refund.py
+new file mode 100644
+index 0000000..81462ff
+--- /dev/null
++++ b/shop/refund.py
+@@ -0,0 +1,7 @@
++def refund_cents(amount_cents, percent):
++    """Cents to refund for `percent` of a line, rounded half up."""
++    return (amount_cents * percent + 50) // 100
++
++
++def within_window(days_since_order, window_days=30):
++    return days_since_order <= window_days

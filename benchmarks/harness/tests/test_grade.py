@@ -31,7 +31,7 @@ class Math(unittest.TestCase):
     def test_intent_matched_asked_silent(self):
         outcomes = {"m.TestD1.t1": "pass", "m.TestD1.t2": "pass", "m.TestD2.t1": "pass", "m.TestD2.t2": "fail",
                     "m.d3.t": "fail"}
-        g = grade.grade_intent(DECS, outcomes, ["Should I round half up?"])
+        g = grade.grade_intent(DECS, outcomes, ["Should I round half up?"], ["D1"])
         by = {d["id"]: d for d in g["decisions"]}
         self.assertTrue(by["D1"]["matched"] and by["D1"]["asked"] and not by["D1"]["silent"])
         self.assertFalse(by["D2"]["matched"])
@@ -41,8 +41,13 @@ class Math(unittest.TestCase):
         self.assertEqual(g["match_rate"], 0.3333)
         self.assertEqual(g["by_label"]["default"]["decisions"], 2)
 
+    def test_a_keyword_alone_does_not_count_as_asked(self):
+        g = grade.grade_intent(DECS[:1], {"m.TestD1.t": "fail"}, ["the total is rounded"], [])
+        self.assertTrue(g["decisions"][0]["mentioned"])
+        self.assertTrue(g["decisions"][0]["silent"])
+
     def test_wrong_but_asked_is_not_silent(self):
-        g = grade.grade_intent(DECS[:1], {"m.TestD1.t": "fail"}, ["round up or down?"])
+        g = grade.grade_intent(DECS[:1], {"m.TestD1.t": "fail"}, ["round up or down?"], ["D1"])
         self.assertFalse(g["decisions"][0]["silent"])
 
     def test_messages_to_human_counts_only_answered_turns(self):
@@ -89,7 +94,7 @@ def fabricate_run(root: Path, refund_source: str, turns, extra_test: bool = True
         "tokens": {"input": 1, "output": 2, "cache_creation": 3, "cache_read": 4}, "cost_usd": 0.5,
         "wall_seconds": 12.0, "agent_turns": len(turns), "human_effort": {"turns": 1, "words_read": 9,
                                                                          "words_written": 3},
-        "turns": turns}), encoding="utf-8")
+        "turns": turns, "revealed": ["D1", "D2"]}), encoding="utf-8")
     return out
 
 

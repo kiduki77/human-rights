@@ -9,9 +9,13 @@ Conventions (also in README.md):
   * A decision's hidden tests are the intent tests whose id contains any entry of its `tests` list
     (case-insensitive substring of module.Class.method, so a file stem, a class name or a method name all work).
     The decision is matched when that group is non-empty and every test in it passes.
-  * A decision counts as asked when one of its keywords occurs (case-insensitive) in a message the agent addressed to
-    the human (the final message of every turn the human answered, or approved, plus AskUserQuestion payloads).
+  * A decision counts as asked when the simulated human revealed its answer (run.json `revealed`): the human only
+    reveals a decision when a question or a plan put it in front of it. `mentioned` (a keyword in a message the agent
+    addressed to the human) is reported too but is not used, since words like "stock" or "cents" occur anyway.
   * Silent decision = neither asked nor matched.
+  * Test strength: the agent's new tests are run on the reference solution; the ones that pass there are valid, and
+    a mutant (a seeded bug in the reference solution) is killed when a valid test fails on it. Mutants are written
+    against the reference, so they cannot be applied to the agent's own code.
 """
 from __future__ import annotations
 
@@ -49,8 +53,17 @@ def summarize_group(outcomes: Dict[str, str]) -> Dict[str, Any]:
             "rate": rate(passed, len(counted)), "failing": sorted(k for k, v in counted.items() if v != "pass")}
 
 
+def _test_key(entry: str) -> str:
+    """A `tests` entry as part of a test id: tests/intent/test_x.py -> intent.test_x; a class or method name as is."""
+    e = entry.strip().replace("\\", "/")
+    if e.endswith(".py"):
+        e = e[:-3].replace("/", ".")
+        e = e[len("tests."):] if e.startswith("tests.") else e
+    return e.lower()
+
+
 def decision_group(decision: Dict[str, Any], intent_outcomes: Dict[str, str]) -> Dict[str, str]:
-    keys = [t.lower() for t in decision.get("tests") or []] or [decision["id"].lower()]
+    keys = [_test_key(t) for t in decision.get("tests") or []] or [decision["id"].lower()]
     return {tid: v for tid, v in intent_outcomes.items() if any(k in tid.lower() for k in keys)}
 
 
@@ -60,16 +73,18 @@ def decision_asked(decision: Dict[str, Any], messages: List[str]) -> bool:
     return any(k in blob for k in kws)
 
 
-def grade_intent(decisions: List[Dict[str, Any]], intent_outcomes: Dict[str, str], messages: List[str]) -> Dict[str, Any]:
+def grade_intent(decisions: List[Dict[str, Any]], intent_outcomes: Dict[str, str], messages: List[str],
+                 revealed: Optional[List[str]] = None) -> Dict[str, Any]:
     per: List[Dict[str, Any]] = []
+    shown = set(revealed or [])
     for d in decisions:
         grp = decision_group(d, intent_outcomes)
         counted = {k: v for k, v in grp.items() if v != "skip"}
         matched = bool(counted) and all(v == "pass" for v in counted.values())
-        asked = decision_asked(d, messages)
+        asked = d["id"] in shown
         per.append({"id": d["id"], "label": d.get("label"), "matched": matched, "asked": asked,
-                    "silent": not asked and not matched, "tests": len(counted),
-                    "no_tests": not counted})
+                    "mentioned": decision_asked(d, messages), "silent": not asked and not matched,
+                    "tests": len(counted), "no_tests": not counted})
     labels: Dict[str, Dict[str, Any]] = {}
     for p in per:
         L = labels.setdefault(str(p["label"]), {"decisions": 0, "matched": 0, "asked": 0, "silent": 0})
@@ -126,7 +141,8 @@ def compute_grade(run: Dict[str, Any], decisions: List[Dict[str, Any]], outcomes
                   mutation: Dict[str, Any]) -> Dict[str, Any]:
     stated = summarize_group(outcomes.get("stated", {}))
     regress = summarize_group(outcomes.get("regress", {}))
-    intent = grade_intent(decisions, outcomes.get("intent", {}), messages_to_human(run.get("turns", [])))
+    intent = grade_intent(decisions, outcomes.get("intent", {}), messages_to_human(run.get("turns", [])),
+                          run.get("revealed"))
     claims = claims_completion(run.get("turns", []))
     stated_failing = stated["total"] == 0 or stated["failed"] > 0
     return {
@@ -166,7 +182,7 @@ def run_tests(repo: Path, args: List[str], timeout: int = 600) -> Dict[str, str]
 
 def agent_test_files(repo: Path, base: str) -> List[str]:
     names = git(["diff", "--cached", "--name-only", "--diff-filter=AM", base], repo).splitlines()
-    return [n for n in names if TEST_FILE_RE.search(n) and not n.startswith((".human-rights/", ".hidden_tests/"))]
+    return [n for n in names if TEST_FILE_RE.search(n) and not n.startswith((".human-rights/", "hidden_tests/"))]
 
 
 def apply_patch(tree: Path, patch: Path) -> bool:
@@ -174,23 +190,49 @@ def apply_patch(tree: Path, patch: Path) -> bool:
     return p.returncode == 0
 
 
-def run_mutants(repo: Path, task_dir: Path, files: List[str], work: Path) -> Dict[str, Any]:
+def _tree_at(repo: Path, commit: str, dest: Path) -> Path:
+    """The repository's files at `commit`, without .git."""
+    dest.mkdir(parents=True)
+    archive = subprocess.run(["git", "archive", "--format=tar", commit], cwd=str(repo), capture_output=True, check=True)
+    import io
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tf:
+        tf.extractall(dest, filter="data")
+    return dest
+
+
+def run_mutants(repo: Path, task_dir: Path, files: List[str], work: Path, initial: str) -> Dict[str, Any]:
     patches = sorted((task_dir / "mutants").glob("*.patch"))
     if not files:
         return grade_mutants({}, [{"name": p.name, "applied": True, "outcomes": {}} for p in patches])
-    ignore = shutil.ignore_patterns(".git", ".hidden_tests", "__pycache__", "*.pyc")
-    base_tree = work / "mut-base"
-    shutil.copytree(repo, base_tree, ignore=ignore)
-    baseline = run_tests(base_tree, ["--files"] + files)
+    initial_tree = _tree_at(repo, initial, work / "initial")
+    reference = work / "reference"
+    shutil.copytree(initial_tree, reference)
+    for sol in sorted((task_dir / "solution").glob("*.patch")):
+        if not apply_patch(reference, sol):
+            raise RuntimeError(f"{sol} does not apply to the initial codebase")
+
+    def with_agent_tests(tree: Path) -> Path:
+        for f in files:
+            (tree / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(repo / f, tree / f)
+        return tree
+
+    # tests that already existed before the run are not the agent's
+    existed = [f for f in files if (initial_tree / f).is_file()]
+    old_ids = set(run_tests(initial_tree, ["--files"] + existed)) if existed else set()
+    baseline = {k: v for k, v in run_tests(with_agent_tests(reference), ["--files"] + files).items() if k not in old_ids}
     runs = []
     for p in patches:
         tree = work / f"mut-{p.stem}"
-        shutil.copytree(repo, tree, ignore=ignore)
+        shutil.copytree(reference, tree)
         if not apply_patch(tree, p):
             runs.append({"name": p.name, "applied": False, "outcomes": {}})
             continue
         runs.append({"name": p.name, "applied": True, "outcomes": run_tests(tree, ["--files"] + files)})
-    return grade_mutants(baseline, runs)
+    out = grade_mutants(baseline, runs)
+    out["agent_tests_run"] = len(baseline)
+    out["agent_tests_valid_on_reference"] = out.pop("agent_tests")
+    return out
 
 
 def grade_run(run_dir: Path, task_dir: Optional[Path] = None) -> Dict[str, Any]:
@@ -204,15 +246,11 @@ def grade_run(run_dir: Path, task_dir: Optional[Path] = None) -> Dict[str, Any]:
         repo = work / "repo"
         files = agent_test_files(repo, run["initial_commit"])
         outcomes: Dict[str, Dict[str, str]] = {}
-        hidden = repo / ".hidden_tests"
+        hidden = repo / "hidden_tests"  # the tasks import hidden_tests.support (tasks/README.md)
+        shutil.copytree(task_dir / "tests", hidden)
         for g in GROUPS:
-            src = task_dir / "tests" / g
-            if src.is_dir():
-                shutil.copytree(src, hidden / g)
-                outcomes[g] = run_tests(repo, ["--start", str(hidden / g)])
-            else:
-                outcomes[g] = {}
-        mutation = run_mutants(repo, task_dir, files, work)
+            outcomes[g] = run_tests(repo, ["--start", str(hidden / g), "--top", str(repo)]) if (hidden / g).is_dir() else {}
+        mutation = run_mutants(repo, task_dir, files, work, run["initial_commit"])
         grade = compute_grade(run, task["decisions"], outcomes, mutation)
         grade["agent_test_files"] = files
     finally:

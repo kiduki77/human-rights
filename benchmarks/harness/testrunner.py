@@ -56,6 +56,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--start")
+    ap.add_argument("--top", help="top-level dir for discovery (default: --start)")
     ap.add_argument("--files", nargs="*")
     a = ap.parse_args()
     cwd = Path.cwd()
@@ -66,7 +67,7 @@ def main() -> None:
     sys.dont_write_bytecode = True
     loader = unittest.TestLoader()
     if a.start:
-        suite = loader.discover(a.start, top_level_dir=a.start)
+        suite = loader.discover(a.start, top_level_dir=a.top or a.start)
     else:
         suite = unittest.TestSuite()
         for f in a.files or []:
