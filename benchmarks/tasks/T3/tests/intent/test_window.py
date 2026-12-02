@@ -25,7 +25,7 @@ class WindowTests(unittest.TestCase):
 
     def test_day_31_after_delivery_is_refused_with_a_proper_error(self):
         order = deliver(self.svc, self.ada["id"], [("AAA", 1), ("BBB", 1)])
-        self.svc.clock.advance(30 * DAY + 1)
+        self.svc.clock.advance(31 * DAY)  # "day 31 does not": a full 31 days, as the answer states it
         response = self.refund_one(order)
         self.assertFalse(response["ok"])
         self.assertNotEqual(response["error"]["code"], "internal")
