@@ -160,7 +160,7 @@ class ParallelFlowTest(unittest.TestCase):
         self.assertIn("waiting TASK-004", out)
         w2, w3 = self.worktree("TASK-002"), self.worktree("TASK-003")
         self.assertTrue(w2.is_dir() and w3.is_dir())
-        self.assertEqual(w2.parent.parent, self.wt_root)
+        self.assertEqual(w2.parent.parent.resolve(), self.wt_root.resolve())  # the temp dir can be an 8.3 short path
         code, out = r.hr("worktree", "create", "TASK-004")
         self.assertEqual(code, 3, "TASK-004 depends on unmerged TASK-002")
 
