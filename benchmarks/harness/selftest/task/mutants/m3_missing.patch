@@ -1,0 +1,6 @@
+--- a/shop/gone.py
++++ b/shop/gone.py
+@@ -1,2 +1,2 @@
+-x = 1
++x = 2
+ y = 3
