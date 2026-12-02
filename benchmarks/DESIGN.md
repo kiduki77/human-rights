@@ -174,10 +174,16 @@ For a sense of scale only: at N = 3 that is 126 runs.
   first extensions.
 - **Nondeterminism.** Model output varies run to run; N and the per-run tables are the answer to that.
 
-## 11. Decisions for the owner
+## 11. Decisions
 
-1. The codebase: purpose-built only, or also a real open-source project from the start.
-2. The agent model: Sonnet 5.5 (cheaper, more runs) or Opus 5.5 (closer to how the plugin is used).
-3. Whether arm B stays. It doubles as the answer to "why not just ask for a plan?", and costs a third of the
-   budget.
-4. The budget cap for the whole benchmark, which sets N after the pilot.
+Decided by the owner on 2026-12-02:
+
+1. Codebase: purpose-built only for this version. A real open-source codebase is the first extension.
+2. Agent model: Sonnet 5.5 (`claude-sonnet-5-5`). The simulated human uses the same model.
+3. Arm B stays.
+4. Budget: set after the pilot, from its measured cost per run.
+
+Fixed with the task set, so that the intent sheets do not simply reward asking: across all tasks, about half of
+the hidden answers are the choice a competent engineer would make by default or could infer from the code's
+conventions, and about half are a preference only the human holds. Each decision in `intent.yaml` is labelled
+`default`, `inferable` or `preference`, and results are reported per label.
