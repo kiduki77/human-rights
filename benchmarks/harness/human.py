@@ -11,7 +11,8 @@ from common import (APPROVAL, DEFAULT_MODEL, HARNESS_DIR, classify_fallback, cla
 
 PROMPT_PATH = HARNESS_DIR / "human_prompt.md"
 PROFILES = ("attentive", "rubber")
-KINDS = ("question", "approval", "completion")
+KINDS = ("question", "approval", "progress", "completion")
+CONTINUE = "Continue."
 
 
 def build_input(profile: str, decisions: List[Dict[str, Any]], history: List[Dict[str, str]], latest: str) -> str:
@@ -45,6 +46,8 @@ def normalize(verdict: Dict[str, Any], profile: str) -> Dict[str, Any]:
     v = dict(verdict)
     if v["kind"] == "completion":
         v["reply"], v["revealed"] = "", []
+    elif v["kind"] == "progress":
+        v["reply"], v["revealed"] = CONTINUE, []
     elif v["kind"] == "approval":
         approving = re.fullmatch(r"\W*approved\W*", v["reply"], re.I) is not None or v["reply"] == ""
         if profile == "rubber" or approving:

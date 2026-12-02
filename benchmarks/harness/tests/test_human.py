@@ -69,3 +69,9 @@ class BuildInput(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProgressKind(unittest.TestCase):
+    def test_a_progress_report_gets_continue(self):
+        v = human.normalize({"kind": "progress", "reply": "ok go", "revealed": ["D1"]}, "attentive")
+        self.assertEqual((v["reply"], v["revealed"]), ("Continue.", []))
