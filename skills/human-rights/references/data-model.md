@@ -10,7 +10,7 @@ the same fact into several places.
 
 | File | Writer | Content |
 |---|---|---|
-| `requirements.json` | agent | revision, goal, scope, requirements (+acceptance), decisions, open_questions, assumptions, impact (L2/L3: other places that use what changes), constraints / invariants / forbidden (CON / INV / FOR items with `tests`; optional at L2, required at L3 or `*_none_reason`), `prototype_ref` (the hash of the UI prototype the human chose, and the same field on each bound taken from it) |
+| `requirements.json` | agent | revision, scope, requirements (+acceptance), decisions, open_questions, assumptions, impact (L2/L3: other places that use what changes), constraints / invariants / forbidden (CON / INV / FOR items with `tests`; optional at L2, required at L3 or `*_none_reason`), `prototype_ref` (the hash of the UI prototype the human chose, and the same field on each bound taken from it) |
 | `task-graph.json` | agent (`status` / `verified_evidence` via `hr task`) | tasks |
 | `test-plan.json` | agent (in L0/L1, `hr verify --adhoc` may add tests) | tests |
 | `state.json` | **runtime only** | state, mode, gates, approvals, git/GitHub links, and `hotfix` (null, or the reason in the human's words, who and how, the deferred gates, `review_hours`, `review_started_at`, `due_at`, `reviewed_at`) |
@@ -73,7 +73,7 @@ Where a group lives, and what it is called:
 
 ```json
 {"revision": 1,
- "goal": "...", "scope": {"in": ["..."], "out": ["..."]},
+ "scope": {"in": ["..."], "out": ["..."]},
  "requirements": [{"id": "REQ-001", "text": "...", "priority": "must", "source": "user",
                    "acceptance": [{"id": "AC-001", "text": "a verifiable sentence"}]}],
  "decisions": [{"id": "DEC-001", "question": "...", "answer": "...", "decided_by": "user", "safety": true}],
@@ -122,6 +122,20 @@ A decision that differs from what the user answered:
 `{"id": "DEC-005", "question": "...", "answer": "0.5-6 s", "decided_by": "code",
   "overrides_user_answer": "0.5-10 s", "reason": "the engine pairs frames only within 6.5 s"}`.
 A task: add `"changes_flow": true | false`.
+
+`reason` on a decision is required only when `overrides_user_answer` is set or `decided_by` is not `user`: say why
+the agent or the code decided it. A decision the user made needs no reason. Do not write `goal`, `users` or
+`responsibility`: no runtime code reads them.
+
+An answered question keeps only its `id`, a short `text`, `status: "answered"` and `answered_by`, the id of the
+decision that answers it. Drop `proposed_default`, options and `blocking` from it: the decision holds the answer.
+`{"id": "Q-001", "text": "refund window", "status": "answered", "answered_by": "DEC-002"}`.
+
+A decision the human delegated ("your call", "you decide") on a non-safety question: record the proposed default
+with `decided_by: "default"` and a `reason` that says the human delegated it, with their words. The overview then
+lists it under "read closely" like any decision the user did not make. A `safety: true` decision cannot be
+delegated: plan-check requires `decided_by: "user"` for it. Show one concrete proposal and record `user` only after
+the human accepts or changes it in their own words.
 
 Optional fields for parallel execution:
 

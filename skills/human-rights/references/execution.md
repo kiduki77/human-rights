@@ -33,7 +33,7 @@ dependencies are `verified`.
 6. When it passes: `hr task TASK-001 verified`. The runtime binds the run ids, commit SHA, and code tree.
    It refuses first when the task changed a file outside its `scope.paths`.
 7. Links: `hr gh link --task TASK-001 --commit <sha>`. If you opened a draft PR, add `--pr N`.
-8. Fill in "Result" in `tasks/TASK-001.md` in 2-3 lines.
+8. The result is the evidence `hr task` bound in `task-graph.json`; the task document does not repeat it.
 
 ### The boundary check
 

@@ -10,11 +10,22 @@ check what the code can already tell you.
    error handling, naming); present them as **proposed defaults** instead.
 3. For each candidate question, ask: "Does the answer change the architecture, an API contract, a safety
    policy, or the acceptance criteria?" If not, drop it or turn it into a default.
-4. Ask **3-5 key questions** at a time. Give each one options, a recommended default, and one line on what
+4. Ask **at most 5 questions** per round. Give each one options, a recommended default, and one line on what
    the choice changes. If the host has a question UI (for example `AskUserQuestion` in Claude Code), use it.
+   Ask only a decision whose answer changes behaviour a test would check, or a contract others use. What the
+   code's conventions settle, or an implementation detail, is not a question: write it as a proposed default
+   (`decided_by: "code"` or `"default"`) that the human sees in the plan and can override. Do not ask again what
+   was answered: carry the answers forward. When a time window, an amount, a limit or a state rule depends on the
+   answer, ask for the concrete value ("which order states, and up to how many days after delivery?"), not only
+   the category.
 5. Write what the request asks to keep, bound or avoid into the three lists below, not into prose. Record each
    answer in `requirements.json` `decisions` (`decided_by: "user"`) and set the question to
-   `status: "answered"`. Ask follow-ups only about issues the answers raised.
+   `status: "answered"` with `answered_by` set to that decision's id. An answered question keeps only `id`, a short
+   `text`, `status` and `answered_by`: drop `proposed_default` and the options. Ask follow-ups only about issues
+   the answers raised.
+   If the human delegates a non-safety decision ("your call", "you decide"), record your proposal with
+   `decided_by: "default"` and a `reason` that notes the delegation, and close the question: the overview flags it
+   for a close read. A safety decision cannot be delegated that way (below).
 6. End every round with three groups: `confirmed decisions / proposed defaults / still open`.
 
 ## Example question round
@@ -35,7 +46,12 @@ Proposed defaults: keep the existing MAVLink library; show a toast when a 5th ve
 ## Rules for `requirements.json`
 
 - Mark safety-related decisions `safety: true`. **A `safety: true` decision must have `decided_by: "user"`**;
-  otherwise plan-check hard-fails.
+  otherwise plan-check hard-fails. "Your call" does not settle it: show one concrete proposal and ask the human to
+  accept or change it explicitly. Record `decided_by: "user"` only on that explicit choice, never with "your call"
+  as the quote.
+- At L2, domain check-pack items are guidance (`plan-check` does not require them): never turn one into a blocking
+  or safety question, and do not write `check_items` or `check_na`. They matter at L3 only.
+- A decision's `reason` is required only when `overrides_user_answer` is set or `decided_by` is not `user`.
 - An unanswered question that affects the design is `blocking: true`; a safety-related one is
   `safety: true`. While any remain open, the runtime refuses to enter implementation.
 - Give every `must` requirement verifiable acceptance criteria (`acceptance`). "Works well" is not a
@@ -62,7 +78,9 @@ Proposed defaults: keep the existing MAVLink library; show a toast when a 5th ve
   [intent](intent.md#conflicts-and-drift).
 - Bump `revision` on every change. Changing it after design approval invalidates the approval; that is
   intended.
-- `requirements.md` is the readable form of this JSON. Note the same revision in it.
+- `requirements.md` is rendered from this JSON by `hr render` (scope, requirements with acceptance criteria, open
+  items; the revision is in the block). Write only a 1-3 line summary there and anything the JSON does not hold.
+  Do not retype the tables.
 
 ## UI changes: show options first
 

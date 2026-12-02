@@ -85,6 +85,86 @@ class DocCheckTest(unittest.TestCase):
         self.assertIn("not run", text)
 
 
+class RequirementsDocTest(unittest.TestCase):
+    """requirements.md is rendered from requirements.json: scope, requirements with acceptance, open items."""
+
+    def start(self, *init):
+        from helpers import L3_AXES
+
+        self.r = Repo()
+        self.r.hr("init", *init)
+        self.r.hr("new", "Multi-vehicle control")
+        self.r.hr("classify", "--axes", L3_AXES, *ONE, "--flags", "vehicle_command")
+        install_example_plan(self.r)
+        return self.r.feature_dir()
+
+    def tearDown(self):
+        self.r.cleanup()
+
+    def edit(self, fdir, fn):
+        path = fdir / ".internal" / "requirements.json"
+        req = json.loads(path.read_text(encoding="utf-8"))
+        fn(req)
+        path.write_text(json.dumps(req), encoding="utf-8")
+
+    def test_blocks_are_rendered_from_the_json(self):
+        fdir = self.start()
+        def add(req):
+            req["open_questions"] = [
+                {"id": "Q-001", "text": "refund window", "status": "answered", "answered_by": "DEC-001"},
+                {"id": "Q-002", "text": "partial refund of a shipped order", "blocking": True, "status": "open",
+                 "proposed_default": "refuse"}]
+        self.edit(fdir, add)
+        self.assertIn("requirements.md", self.r.hr("render")[1])
+        text = (fdir / "requirements.md").read_text(encoding="utf-8")
+        self.assertIn("| In | Out |", text)
+        self.assertIn("| simultaneous connections (up to 4) | swarm flight", text)
+        self.assertIn("| REQ-001: Connect and keep up to 4 vehicles connected at once | must | AC-001:", text)
+        self.assertIn("revision 2", text)
+        self.assertIn("**Q-002** (blocking, open): partial refund of a shipped order (proposed default: refuse)", text)
+        self.assertNotIn("**Q-001**", text, "an answered question is not an open item")
+        self.assertEqual(self.r.hr("doc-check")[0], 0)
+
+    def test_the_blocks_are_required(self):
+        fdir = self.start()
+        path = fdir / "requirements.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("hr:open:start", "x:open:start"), encoding="utf-8")
+        code, out = self.r.hr("doc-check")
+        self.assertEqual(code, 3)
+        self.assertIn("requirements.md: missing generated block <!-- hr:open:start/end -->", out)
+
+    def test_korean_blocks(self):
+        fdir = self.start("--language", "ko")
+        (fdir / "requirements.md").unlink()
+        self.assertEqual(self.r.hr("scaffold", "requirements")[0], 0)
+        text = (fdir / "requirements.md").read_text(encoding="utf-8")
+        self.assertIn("<!-- hr:scope:start -->", text)
+        self.r.hr("render")
+        text = (fdir / "requirements.md").read_text(encoding="utf-8")
+        self.assertIn("| 포함 | 제외 |", text)
+        self.assertIn("| 요구사항 | 우선순위 | 인수 기준 |", text)
+        self.assertIn("revision 2", text)
+        self.assertIn("제안 기본값:", text)
+
+    def test_answered_question_may_drop_its_default(self):
+        fdir = self.start()
+        def add(req):
+            req["open_questions"] = [{"id": "Q-001", "text": "refund window", "status": "answered", "answered_by": "DEC-001"}]
+        self.edit(fdir, add)
+        code, out = self.r.hr("plan-check")
+        self.assertNotIn("Q-001", out)
+        try:
+            import jsonschema
+        except ImportError:
+            return
+        schema = json.loads((PLUGIN / "schemas" / "requirements.schema.json").read_text(encoding="utf-8"))
+        req = json.loads((fdir / ".internal" / "requirements.json").read_text(encoding="utf-8"))
+        jsonschema.validate(req, schema)
+        req["open_questions"][0]["answered_by"] = "nope"
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(req, schema)
+
+
 class SchemaTest(unittest.TestCase):
     def test_example_matches_schemas(self):
         try:

@@ -118,50 +118,17 @@ def resolve(ws: Workspace, name: str) -> Path:
 
 FLOW_SECTION_RE = re.compile(r"<!-- flow:start -->.*?<!-- flow:end -->\n", re.S)
 TASK_SLOTS = {
-    "en": {
-        "title": "[FILL: task title]", "purpose": "[FILL: the single change this task is responsible for]",
-        "deps": "[FILL: 'none' if none]", "risk": "[FILL: low/medium/high]", "review": "[FILL: required/optional]",
-        "boundary": "[FILL: modules/paths this task may change. Anything outside goes back through `hr scope-change`]",
-        "tests": "| [FILL: TEST-...] | | not run |",
-        "result": "[FILL: after implementation: commit SHA, what changed in 1-2 lines, remaining issues]",
-    },
-    "ko": {
-        "title": "[FILL: 작업 제목]", "purpose": "[FILL: 이 작업이 책임지는 단 하나의 변경]",
-        "deps": "[FILL: 없으면 '없음']", "risk": "[FILL: 낮음/보통/높음]", "review": "[FILL: 필수/선택]",
-        "boundary": "[FILL: 이 작업이 바꿀 수 있는 모듈/경로. 그 밖은 `hr scope-change` 로 다시 승인]",
-        "tests": "| [FILL: TEST-...] | | 미실행 |",
-        "result": "[FILL: 구현 후: 커밋 SHA, 무엇이 바뀌었는지 1-2줄, 남은 문제]",
-    },
+    "en": {"title": "[FILL: task title]", "purpose": "[FILL: the single change this task is responsible for]"},
+    "ko": {"title": "[FILL: 작업 제목]", "purpose": "[FILL: 이 작업이 책임지는 단 하나의 변경]"},
 }
-REVIEW_KO = {"required": "필수", "optional": "선택"}
 
 
 def _fill_task(text: str, task: Dict[str, Any], tests: Dict[str, Dict[str, Any]], lang: str = "en") -> str:
-    from runtime.i18n import t, value
-
+    """Pre-fill a task document with its id, title and purpose. Acceptance criteria, tests, boundary and result are
+    in task-graph.json and on the review page, so the document does not repeat them."""
     slots = TASK_SLOTS.get(lang, TASK_SLOTS["en"])
-    deps = ", ".join(task.get("depends_on", [])) or t(lang, "task_none")
-    ac = "\n".join(f"- {a['id']}: {a['text']}" for a in task.get("acceptance_criteria", [])) or "- [FILL: AC-...]"
-    paths = ", ".join(f"`{p}`" for p in (task.get("scope") or {}).get("paths", [])) or "[FILL: paths]"
-    not_run = t(lang, "task_not_run")
-    rows = "\n".join(
-        f"| {v} | {('`' + tests[v]['command'] + '`') if tests.get(v, {}).get('command') else (tests.get(v, {}).get('procedure') or '-')} | {not_run} |"
-        for v in task.get("verification", [])
-    )
-    review = task.get("human_review", "optional")
-    repl = [
-        ("[FILL: TASK-001]", task["id"]),
-        (slots["title"], task.get("title", "")),
-        (slots["purpose"], task.get("purpose", "")),
-        (slots["deps"], deps),
-        (slots["risk"], value(lang, "risk", task.get("risk", "-"))),
-        (slots["review"], REVIEW_KO.get(review, review) if lang == "ko" else review),
-        ("- [FILL: AC-...]", ac),
-        (slots["boundary"], t(lang, "task_boundary", paths=paths)),
-        (slots["tests"], rows or "| - | - | - |"),
-        (slots["result"], t(lang, "task_not_implemented")),
-    ]
-    for old, new in repl:
+    for old, new in (("[FILL: TASK-001]", task["id"]), (slots["title"], task.get("title", "")),
+                     (slots["purpose"], task.get("purpose", ""))):
         text = text.replace(old, new)
     if task.get("changes_flow") is True:
         text = text.replace("<!-- flow:start -->\n", "").replace("<!-- flow:end -->\n", "")

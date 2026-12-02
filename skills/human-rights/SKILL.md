@@ -234,7 +234,7 @@ lines, and its size line comes from `hr render`, as at L0.
 
 | Step | State | What to do | Reference |
 |---|---|---|---|
-| Clarify intent | `clarifying` | 3-5 questions per round, then answers into `requirements.json` and `requirements.md`. For a UI change, show 2 to 3 offline prototypes first (`hr clarify --ui`): the human's choice goes into `requirements.json` as `prototype_ref` with the bounds taken from it | [elicitation](references/elicitation.md#ui-changes-show-options-first) |
+| Clarify intent | `clarifying` | At most 5 questions per round, only decisions a test or a shared contract depends on (what the code settles or an implementation detail is a proposed default the human can override; ask for the concrete value behind a window, amount, limit or state rule; never re-ask an answered one; a non-safety "your call" is recorded as `decided_by: default`, a safety one needs an explicit choice; at L2 check-pack items are never questions). Answers go into `requirements.json`; `requirements.md` is rendered from it. For a UI change, show 2 to 3 offline prototypes first (`hr clarify --ui`): the human's choice goes into `requirements.json` as `prototype_ref` with the bounds taken from it | [elicitation](references/elicitation.md#ui-changes-show-options-first) |
 | Investigate code | `investigating` | Evidence-backed findings, Verified/Inferred/Unknown, in `details/codebase.md` | [investigation](references/investigation.md) |
 | Alternatives & design | `planning` | Compare alternatives only when real ones exist; list in `design.md` what it introduces and the existing thing each new part replaces; write `design.md` and `details/research.md` | [investigation](references/investigation.md) |
 | Decompose & plan tests | `planning` | `task-graph.json`, `test-plan.json` (including integration tests; with `oracle.enabled`, the black-box tests come from `hr-oracle-author`; at L3 each item of the domain check packs that `hr check-packs` lists is answered by `check_items` on a test or by `check_na`), `tasks/TASK-*.md`, `verification.md` | [planning](references/planning.md) |
@@ -297,9 +297,11 @@ Use sub-agents when the host supports them; otherwise do the same work yourself,
 conversation is always the single writer of workflow state.
 
 - `hr-investigator`: read-only code investigation, for evidence gathering in L2/L3 `investigating`.
-- `hr-plan-reviewer`: independent review of the plan and approval documents, once after `plan-check`
+- `hr-plan-reviewer`: independent review of the plan and approval documents, once per draft after `plan-check`
   passes and before you request approval. It also asks whether each task and each new module, layer or
-  dependency has a requirement behind it.
+  dependency has a requirement behind it. If it reports no hard fails, do not start a revision round for its
+  weaknesses: show them to the human with the approval request, and they decide. Fix hard fails, then run it again
+  only on what changed (pass it the changed files).
 - `hr-code-reviewer`: at L2 and L3, reviews the written code once the tests pass and before you request
   final approval. It gets the work order from `hr review-brief` and nothing from you about what was built.
   It reports code nothing asks for, repeated code and unused code. It never edits code. You never accept

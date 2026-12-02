@@ -60,6 +60,9 @@ and how often the reviewer has to ask again, not by how thorough they look.
   one the human chose, their notes, and the bounds taken from it. The block is empty when there was no prototype
   step. Red pill does not plant into it. A template without the block still renders, but `hr doc-check` then
   refuses an `overview.md` whose feature has a prototype step.
+- **`requirements.md` is rendered, not retyped.** The `<!-- hr:scope -->`, `<!-- hr:requirements -->` and
+  `<!-- hr:open -->` blocks come from `requirements.json` (`hr render`). Write only the 1-3 line summary and what the
+  JSON does not hold. Decisions and assumptions are in `overview.md`. The file stays outside the approval hash.
 - Never type result, step, or decision tables by hand. Keep the `<!-- hr:status -->`, `<!-- hr:focus -->`,
   `<!-- hr:bounds -->`, `<!-- hr:prototype -->`, `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
   templates and run `hr render`. The results table shows, per test, who runs it, its pass criteria, and its estimated time.
@@ -90,10 +93,10 @@ behind the pack. `hr templates update` refreshes only files that weren't customi
 |---|---|---|
 | `overview.md` | the approver | goal, state, decisions, next action |
 | `overview.md` of a group | the approver | the feature list and order, shared decisions, what is left out, group checks |
-| `requirements.md` | the approver | intent, scope, acceptance criteria, decisions, open items |
+| `requirements.md` | the approver | a 1-3 line summary, then scope, requirements with acceptance criteria and open items, rendered from `requirements.json` |
 | `design.md` | the approver / reviewer | key design, alternatives, what the design introduces, task DAG, uncertainty |
 | `verification.md` | the approver / QA | test plan, results, the findings of the code review and the tester (each under its test, and all in one table) with what was decided, residual risk |
-| `tasks/TASK-NNN.md` | the reviewer | task purpose, boundary, verification, result |
+| `tasks/TASK-NNN.md` | the reviewer | purpose, the flow diagram when `changes_flow` is true, a short "How" |
 | `details/*.md` | anyone who needs to dig | code evidence, research, diagrams |
 
 ## Document quality gate
