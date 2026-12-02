@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import L0_AXES, L3_AXES, ONE, PLUGIN, Repo, code_review, install_example_plan
+from helpers import L0_AXES, L3_AXES, ONE, PLUGIN, Repo, code_review, install_example_plan, SetUpOnce
 from runtime import redpill
 from runtime.state.store import Workspace
 
@@ -20,7 +20,7 @@ def guard(command):
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else "allow"
 
 
-class HotfixBase(unittest.TestCase):
+class HotfixBase(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

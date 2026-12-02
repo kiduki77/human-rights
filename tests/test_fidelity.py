@@ -2,7 +2,7 @@ import json
 import re
 import unittest
 
-from helpers import L0_AXES, L3_AXES, ONE, PASS_CMD, PY, Repo, code_review, git, install_example_plan, no_terminal
+from helpers import L0_AXES, L3_AXES, ONE, PASS_CMD, PY, Repo, code_review, git, install_example_plan, no_terminal, SetUpOnce
 from runtime import docs, redpill
 from runtime.common import fingerprint
 from runtime.state.store import Workspace
@@ -23,7 +23,7 @@ def cells(row):
     return [c.strip() for c in SPLIT.split(row)[1:-1]]
 
 
-class Fixture(unittest.TestCase):
+class Fixture(SetUpOnce, unittest.TestCase):
     """An L3 feature whose TEST-001 runs pytest on tests/test_new.py. The code it starts from returns 1."""
 
     def setUp(self):

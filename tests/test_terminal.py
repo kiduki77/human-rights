@@ -2,7 +2,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan, no_terminal
+from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan, no_terminal, SetUpOnce
 from runtime import redpill
 from runtime.state.store import Workspace
 
@@ -23,7 +23,7 @@ DECISIONS = (
 IMPORTED = "import sys; sys.path.insert(0, sys.argv.pop(1)); from runtime.cli import main; sys.exit(main(sys.argv[1:]))"
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

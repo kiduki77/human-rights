@@ -2,7 +2,7 @@ import copy
 import json
 import unittest
 
-from helpers import EXAMPLE, L3_AXES, ONE, Repo, install_example_plan
+from helpers import EXAMPLE, L3_AXES, ONE, Repo, install_example_plan, SetUpOnce
 from runtime import drift, intent, metrics, view
 from runtime.state.store import Feature, Workspace
 from runtime.verification.plan_check import intent_conflict_problems, intent_coverage_problems
@@ -17,7 +17,7 @@ def example():
     return tuple(json.loads((d / n).read_text(encoding="utf-8")) for n in ("requirements.json", "task-graph.json", "test-plan.json"))
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     """A repository whose owner recorded one invariant and one decision, and a feature at L3 with the example plan."""
     PATHS = ("--paths", "src/link/registry.py")
 

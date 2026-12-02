@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, code_review, install_example_plan
+from helpers import L3_AXES, ONE, Repo, code_review, install_example_plan, SetUpOnce
 from runtime import triage
 from test_groups import L2_AXES
 
@@ -23,7 +23,7 @@ RISK = {"kind": "invariant_risk", "file": "src/client.py", "lines": "1-5",
         "what": "fetch sends to every vehicle, not only the selected one", "invariant": "INV-001"}
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     axes = L3_AXES
 
     def setUp(self):
