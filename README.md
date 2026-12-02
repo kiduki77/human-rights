@@ -717,7 +717,8 @@ human-rights/
 cd tests && python -m unittest
 ```
 
-The runtime uses only the Python 3.8+ standard library, and the suite runs on 3.8 and 3.12. It runs these
+The runtime uses only the Python 3.8+ standard library, and the suite runs on 3.8 and 3.12. The tests need
+`pytest` (a fixture runs it as the project's test command) and `jsonschema` (`pip install pytest jsonschema`). It runs these
 scenarios end to end against temporary git repositories:
 
 - L0 completes without approvals;
