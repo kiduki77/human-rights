@@ -1,0 +1,13 @@
+diff --git a/ordersvc/migrations.py b/ordersvc/migrations.py
+--- a/ordersvc/migrations.py
++++ b/ordersvc/migrations.py
+@@ -55,6 +55,9 @@
+             products_changed += 1
+     clashes = {sku: ids for sku, ids in owners.items() if len(ids) > 1}
+     if clashes:
++        for product in data["products"].values():
++            product["sku"] = normalize_sku(product["sku"])
++        _write(path, data)
+         listing = ", ".join(f"{sku} (products {ids})" for sku, ids in sorted(clashes.items()))
+         raise ConflictError(f"skus would collide after normalizing: {listing}", skus=sorted(clashes))
+     lines_changed = sum(

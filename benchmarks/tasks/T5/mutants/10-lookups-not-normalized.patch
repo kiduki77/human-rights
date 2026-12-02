@@ -1,0 +1,11 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -58,7 +58,6 @@
+ 
+ 
+ def find_by_sku(svc, sku):
+-    sku = normalize_sku(sku)
+     for product in svc.store.collection("products").values():
+         if product["sku"] == sku:
+             return product

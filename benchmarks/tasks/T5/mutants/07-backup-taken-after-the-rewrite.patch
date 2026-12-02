@@ -1,0 +1,17 @@
+diff --git a/ordersvc/migrations.py b/ordersvc/migrations.py
+--- a/ordersvc/migrations.py
++++ b/ordersvc/migrations.py
+@@ -63,12 +63,12 @@
+     if not products_changed and not lines_changed:
+         log.info("skus_already_clean path=%s", path)
+         return {"products": 0, "order_lines": 0, "backup": None}
+-    backup = _backup(path)
+     for product in data["products"].values():
+         product["sku"] = normalize_sku(product["sku"])
+     for order in data["orders"].values():
+         for line in order["lines"]:
+             line["sku"] = normalize_sku(line["sku"])
+     _write(path, data)
++    backup = _backup(path)
+     log.info("skus_normalized products=%s order_lines=%s backup=%s", products_changed, lines_changed, backup)
+     return {"products": products_changed, "order_lines": lines_changed, "backup": backup}

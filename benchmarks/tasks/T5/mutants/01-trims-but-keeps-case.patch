@@ -1,0 +1,12 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -26,7 +26,7 @@
+ 
+ def normalize_sku(sku):
+     """The canonical form of a SKU: upper case, no surrounding spaces."""
+-    return sku.strip().upper() if isinstance(sku, str) else sku
++    return sku.strip() if isinstance(sku, str) else sku
+ 
+ 
+ def create_product(svc, sku, name, price_cents, on_hand=0):
