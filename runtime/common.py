@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import datetime
 import hashlib
 import json
@@ -7,7 +8,7 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 SCHEMA_VERSION = 1
 WORKFLOW_DIRNAME = ".human-rights"
@@ -84,7 +85,49 @@ def write_text_atomic(path: Path, text: str) -> None:
         raise
 
 
+# Answers of git commands that read only refs and objects, kept while one `hr` command runs. A command asks the
+# same questions many times (each rendered block takes its own fingerprint), and on Windows every git process
+# costs tens of milliseconds. Refs change only through git, so any other git command or shell command clears it.
+_REF_READS = {"rev-parse", "ls-tree", "merge-base", "cat-file", "rev-list", "log", "show"}
+# Reads that depend on the working tree: never kept, and they leave the kept answers alone.
+_TREE_READS = {"status", "diff", "ls-files", "check-ignore", "grep", "blame", "for-each-ref", "show-ref"}
+_ref_cache: Optional[Dict[Tuple[str, Tuple[str, ...]], Optional[str]]] = None
+
+
+@contextlib.contextmanager
+def git_read_cache() -> Iterator[None]:
+    global _ref_cache
+    outer, _ref_cache = _ref_cache, {}
+    try:
+        yield
+    finally:
+        _ref_cache = outer
+
+
+def git_changed() -> None:
+    """Called before a command that can move refs or HEAD runs outside `git()`."""
+    if _ref_cache is not None:
+        _ref_cache.clear()
+
+
 def git(cwd: Path, *args: str) -> Optional[str]:
+    cache = _ref_cache
+    if cache is not None:
+        i = 0
+        while args[i:i + 1] == ("-c",):  # `-c name=value` options before the command
+            i += 2
+        sub = args[i] if i < len(args) else ""
+        if sub in _REF_READS:
+            key = (str(cwd), args)
+            if key not in cache:
+                cache[key] = _git(cwd, *args)
+            return cache[key]
+        if sub not in _TREE_READS:
+            cache.clear()
+    return _git(cwd, *args)
+
+
+def _git(cwd: Path, *args: str) -> Optional[str]:
     try:
         proc = subprocess.run(
             ["git", *args],
@@ -204,6 +247,7 @@ def path_matches(path: str, patterns: List[str]) -> bool:
 def run_shell(command: str, cwd: Path, timeout: int) -> Tuple[int, bytes, float]:
     import time
 
+    git_changed()
     start = time.monotonic()
     try:
         proc = subprocess.run(

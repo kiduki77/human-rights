@@ -29,8 +29,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: git config --global user.email ci@example.com && git config --global user.name ci
       - run: python -m pip install pytest jsonschema
-      - run: python -m unittest
-        working-directory: tests
+      - run: python tests/affected.py --all --jobs 4
 
   # Windows is slow (git process spawns), so it runs on main and by hand, not on every pull request.
   windows:
@@ -44,5 +43,4 @@ jobs:
           python-version: "3.12"
       - run: git config --global user.email ci@example.com && git config --global user.name ci
       - run: python -m pip install pytest jsonschema
-      - run: python -m unittest
-        working-directory: tests
+      - run: python tests/affected.py --all --jobs 4

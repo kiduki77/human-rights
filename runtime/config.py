@@ -256,17 +256,25 @@ def _deep_merge(base: Dict[str, Any], over: Dict[str, Any]) -> Dict[str, Any]:
 DEFAULTS = parse_simple_yaml(DEFAULT_CONFIG_TEXT)
 
 
+# Merged config per file text: a command reads the config dozens of times, and parsing is the slow part.
+_LOADED: Dict[str, Dict[str, Any]] = {}
+
+
 def load_config(path: Path) -> Dict[str, Any]:
     if not path.exists():
         return copy.deepcopy(DEFAULTS)
     text = path.read_text(encoding="utf-8")
-    try:
-        import yaml
+    if text not in _LOADED:
+        try:
+            import yaml
 
-        data = yaml.safe_load(text) or {}
-    except ImportError:
-        data = parse_simple_yaml(text)
-    return _deep_merge(DEFAULTS, data)
+            data = yaml.safe_load(text) or {}
+        except ImportError:
+            data = parse_simple_yaml(text)
+        if len(_LOADED) > 32:
+            _LOADED.clear()
+        _LOADED[text] = _deep_merge(DEFAULTS, data)
+    return copy.deepcopy(_LOADED[text])
 
 
 def set_section(path: Path, section: str, values: Dict[str, Any]) -> None:
