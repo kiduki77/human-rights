@@ -2,7 +2,7 @@ import importlib.util
 import json
 import unittest
 
-from helpers import L0_AXES, L3_AXES, ONE, Repo, git, install_example_plan
+from helpers import L0_AXES, L3_AXES, ONE, Repo, git, install_example_plan, SetUpOnce
 from runtime import docs, size
 from runtime.config import DEFAULTS
 from runtime.state.store import Workspace
@@ -174,7 +174,7 @@ class SizeTest(unittest.TestCase):
         self.assertIn("파일 1개: 추가 1, 수정 0, 삭제 0. 코드 +2 / -0 줄", out)
 
 
-class TaskSizeTest(unittest.TestCase):
+class TaskSizeTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         self.r.hr("init")

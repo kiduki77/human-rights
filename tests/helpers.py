@@ -124,6 +124,81 @@ L3_AXES = json.dumps({
 })
 
 
+class SetUpOnce:
+    """Mix into a test class whose setUp builds a repository the tests then use.
+
+    setUp runs for the first test only. Before every later test the repositories setUp made (and their worktree
+    folders) are put back as setUp left them, at the same paths, and the attributes setUp set are copied onto the
+    test. Each test still starts from a fresh copy, so tests may change it. Use it only where setUp starts no
+    patch and registers no cleanup that later tests rely on.
+    """
+
+    _snapshots: dict = {}
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "setUp" in cls.__dict__:
+            cls.setUp = _set_up_once(cls.__dict__["setUp"])
+
+
+def _remove(path: Path) -> None:
+    """Remove a folder for real: on Windows git leaves its objects read-only, which a plain rmtree skips."""
+    import stat
+
+    def retry(func, p, _):
+        os.chmod(p, stat.S_IWRITE)
+        func(p)
+
+    if path.exists():
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=retry)
+        else:
+            shutil.rmtree(path, onerror=retry)
+
+
+def _set_up_once(original):
+    import copy
+    import functools
+
+    @functools.wraps(original)
+    def setUp(self):
+        if getattr(self, "_set_up_once_inside", False):  # a subclass setUp calling super().setUp()
+            return original(self)
+        kind = type(self)
+        snap = SetUpOnce._snapshots.get(kind)
+        if snap is None:
+            before = set(vars(self))
+            self._set_up_once_inside = True
+            try:
+                original(self)
+            finally:
+                del self._set_up_once_inside
+            attrs = {k: v for k, v in vars(self).items() if k not in before}
+            dirs = [p for r in attrs.values() if isinstance(r, Repo)
+                    for p in (r.root, r.root.parent / f"{r.root.name}.hr-worktrees") if p.is_dir()]
+            store = Path(tempfile.mkdtemp(prefix="hr-snap-"))
+            for i, d in enumerate(dirs):
+                shutil.copytree(d, store / str(i), symlinks=True)
+            SetUpOnce._snapshots[kind] = (attrs, dirs, store)
+
+            def drop():
+                SetUpOnce._snapshots.pop(kind, None)
+                for d in [store, *dirs]:
+                    _remove(d)
+            kind.addClassCleanup(drop)
+            return
+        attrs, dirs, store = snap
+        for i, d in enumerate(dirs):
+            _remove(d)
+            shutil.copytree(store / str(i), d, symlinks=True)
+        try:
+            vars(self).update(copy.deepcopy(attrs))
+        except Exception:
+            vars(self).update(attrs)
+
+    return setUp
+
+
 def install_example_plan(repo: Repo, fail_tests=(), fail_first: bool = False, task_files: bool = False) -> Path:
     """`task_files` adds `src/<task id>.py` to each task's `scope.paths`, for tests that implement every task by
     writing that one file (the runtime refuses a change outside the task's declared paths)."""

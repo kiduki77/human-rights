@@ -3,7 +3,7 @@ import re
 import unittest
 from unittest import mock
 
-from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan
+from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan, SetUpOnce
 from runtime import redpill
 from runtime.state.store import Workspace
 from test_focus import FocusBase, add, mutate
@@ -633,7 +633,7 @@ class ViewTesterFindingsTest(TesterBase):
         self.assertNotIn(HINT, text)
 
 
-class ViewFinalTest(unittest.TestCase):
+class ViewFinalTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         r = self.r = Repo()
         r.hr("init")

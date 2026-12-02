@@ -15,7 +15,7 @@ It picks how much process each request gets, and a small runtime enforces the hu
 <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-1d1b16">
 <img alt="Python 3.8+" src="https://img.shields.io/badge/python-3.8%2B-3776ab">
 <img alt="dependencies" src="https://img.shields.io/badge/dependencies-stdlib%20only-2f7a4a">
-<img alt="tests" src="https://img.shields.io/badge/tests-143%20passing-2f7a4a">
+<a href="https://github.com/kiduki77/human-rights/actions/workflows/test.yml"><img alt="tests" src="https://github.com/kiduki77/human-rights/actions/workflows/test.yml/badge.svg"></a>
 <img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
@@ -35,6 +35,14 @@ It picks how much process each request gets, and a small runtime enforces the hu
 <img alt="Red pill mode refusing an unread approval, then accepting it once the planted row is named" src="assets/redpill-demo.gif" width="720">
 
 </div>
+
+# human-rights: human-in-the-loop AI coding workflow for Claude Code
+
+human-rights is an open-source Claude Code plugin that keeps developers in control of AI-generated code. It sizes
+the process to the risk of each request, clarifies intent before planning, and requires a human to approve the
+design and the final change. A deterministic Python runtime, not the prompt, enforces those rules: an approval is
+bound to the plan and the code it approved, a later change invalidates it, and every test run is recorded as
+evidence.
 
 ```text
 > /hrs:new connect several drones to the GCS and control each one by selecting it

@@ -3,7 +3,7 @@ import re
 import unittest
 from unittest import mock
 
-from helpers import EXAMPLE, L3_AXES, ONE, PLUGIN, Repo, code_review, install_example_plan
+from helpers import EXAMPLE, L3_AXES, ONE, PLUGIN, Repo, code_review, install_example_plan, SetUpOnce
 from runtime import i18n, redpill, review_rounds, view, view_sheet
 from test_focus import FocusBase, add, mutate
 from test_groups import GroupBase
@@ -416,7 +416,7 @@ class SecondReviewTest(SheetBase):
         self.assertIn("deny", proc.stdout.decode())
 
 
-class FinalSheetTest(unittest.TestCase):
+class FinalSheetTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         r = self.r = Repo()
         r.hr("init")

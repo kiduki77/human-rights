@@ -37,6 +37,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
+      # The suite creates thousands of small git files; real-time scanning of each one dominates the run time.
+      - run: Set-MpPreference -DisableRealtimeMonitoring $true
+        shell: powershell
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:

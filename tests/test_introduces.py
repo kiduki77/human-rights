@@ -1,11 +1,11 @@
 import unittest
 
-from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan
+from helpers import L3_AXES, ONE, PLUGIN, Repo, install_example_plan, SetUpOnce
 
 MARK = "<!-- hr:introduces -->"
 
 
-class IntroducesSectionTest(unittest.TestCase):
+class IntroducesSectionTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         self.r.hr("init")

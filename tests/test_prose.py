@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from helpers import L3_AXES, Repo, install_example_plan
+from helpers import L3_AXES, Repo, install_example_plan, SetUpOnce
 from runtime import prose
 
 CONF = {"mode": "error", "banned": [], "allowed": []}
@@ -30,7 +30,7 @@ class FindTest(unittest.TestCase):
         self.assertIn("3 em dashes", words("One — two.\nThree — four.\nFive — six.\n")[0])
 
 
-class GateTest(unittest.TestCase):
+class GateTest(SetUpOnce, unittest.TestCase):
     def setUp(self):
         self.r = Repo()
         r = self.r

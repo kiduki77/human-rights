@@ -2,7 +2,7 @@ import json
 import re
 import unittest
 
-from helpers import L3_AXES, ONE, Repo, install_example_plan
+from helpers import L3_AXES, ONE, Repo, install_example_plan, SetUpOnce
 from runtime import check_packs
 from runtime.routing.router import ALL_FLAGS
 from runtime.state.store import Workspace
@@ -47,7 +47,7 @@ class ShippedPacksTest(unittest.TestCase):
             check_packs.parse("- X-1 a\n- X-1 b\n", "dup.md")
 
 
-class Base(unittest.TestCase):
+class Base(SetUpOnce, unittest.TestCase):
     FLAGS = ("vehicle_command",)
     AXES = L3_AXES
 
