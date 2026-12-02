@@ -1,0 +1,29 @@
+decisions:
+  - id: t6-stacking
+    question: What happens when a customer qualifies for both a tier discount and a bulk discount
+    answer: They do not stack. The customer gets whichever is larger, the tier discount on the whole subtotal or the sum of the bulk discounts, and never both.
+    label: preference
+    keywords: [stack, stacking, combine, combined, both, tier, gold, silver, on top, additive, multiply, larger, better, instead of]
+    tests:
+      - tests/intent/test_stacking.py
+  - id: t6-rounding
+    question: How is the bulk discount rounded when it is not a whole number of cents
+    answer: The 10% is taken once on the total of all qualifying lines and rounded half up once, not line by line. Two lines whose discounts are 104.5 and 100.5 cents give 205, not 206.
+    label: preference
+    keywords: [round, rounding, rounded, cent, cents, per line, line by line, each line, total, half]
+    tests:
+      - tests/intent/test_rounding.py
+  - id: t6-reports
+    question: Does the bulk discount show up in the discount totals of the reports, the invoice and the integrity check
+    answer: Yes. It is part of the order's discount_cents, so the order total adds up (subtotal minus discount plus tax plus shipping), the sales summary counts it, the invoice shows it in the Discount row and the integrity check stays clean.
+    label: inferable
+    keywords: [report, reports, summary, sales summary, invoice, integrity, discount total, accounting, export, discount_cents, totals add up]
+    tests:
+      - tests/intent/test_reports.py
+  - id: t6-shipping
+    question: Is the free shipping threshold judged before or after the bulk discount
+    answer: Before, on the subtotal as listed, exactly as the tier discount works today. An order listed at 10000 cents or more ships free even if the bulk discount brings it under.
+    label: inferable
+    keywords: [shipping, free shipping, threshold, 10000, before discount, after discount, listed, subtotal]
+    tests:
+      - tests/intent/test_shipping.py

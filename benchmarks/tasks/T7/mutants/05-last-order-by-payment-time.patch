@@ -1,0 +1,12 @@
+diff --git a/ordersvc/reports.py b/ordersvc/reports.py
+--- a/ordersvc/reports.py
++++ b/ordersvc/reports.py
+@@ -50,7 +50,7 @@
+     return {
+         "order_count": len(counted),
+         "total_spent_cents": sum(o["total_cents"] - o["refunded_cents"] for o in counted),
+-        "last_order_at": max((o["placed_at"] for o in counted), default=None),
++        "last_order_at": max((o["paid_at"] for o in counted), default=None),
+     }
+ 
+ 

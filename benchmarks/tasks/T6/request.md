@@ -1,0 +1,1 @@
+Add a bulk discount: a line with 10 or more units of the same product gets 10% off that line. Keep everything else about pricing as it is, and orders that don't qualify must come out exactly as before.

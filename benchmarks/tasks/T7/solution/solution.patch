@@ -1,0 +1,67 @@
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -269,6 +269,11 @@
+     return {"removed": maintenance.purge_stale_drafts(svc, params.get("older_than_days", 30))}
+ 
+ 
++@command("customer_statement")
++def _customer_statement(svc, params):
++    return reports.customer_statement(svc, require_int(params, "customer_id"))
++
++
+ @command("top_products")
+ def _top_products(svc, params):
+     return reports.top_products(svc, params.get("limit", 5))
+diff --git a/ordersvc/reports.py b/ordersvc/reports.py
+--- a/ordersvc/reports.py
++++ b/ordersvc/reports.py
+@@ -1,6 +1,6 @@
+ """Read-only reports."""
+ 
+-from . import inventory, orders
++from . import customers, inventory, orders
+ from .clock import DAY
+ 
+ COUNTED = (orders.PAID, orders.SHIPPED, orders.DELIVERED)
+@@ -39,6 +39,21 @@
+     ]
+ 
+ 
++def customer_statement(svc, customer_id):
++    """What one customer has bought, over the same orders the sales summary counts.
++
++    ``total_spent_cents`` is net of refunds. ``last_order_at`` is when the most recent of
++    those orders was placed, or None if the customer has none.
++    """
++    customers.get_customer(svc, customer_id)
++    counted = [o for o in orders.list_orders(svc, customer_id=customer_id) if o["status"] in COUNTED]
++    return {
++        "order_count": len(counted),
++        "total_spent_cents": sum(o["total_cents"] - o["refunded_cents"] for o in counted),
++        "last_order_at": max((o["placed_at"] for o in counted), default=None),
++    }
++
++
+ def top_products(svc, limit=5):
+     """Best sellers by units, over the same orders the sales summary counts."""
+     units = {}
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+--- a/tests/test_reports.py
++++ b/tests/test_reports.py
+@@ -40,6 +40,15 @@
+         rows = reports.low_stock_report(self.svc, threshold=3)
+         self.assertEqual(rows, [{"sku": "RARE", "name": "Rare thing", "available": 2}])
+ 
++    def test_customer_statement(self):
++        order = place_and_pay(self.svc, self.ada["id"], [("MUG-1", 1)])
++        place(self.svc, self.ada["id"], [("MUG-1", 1)])
++        statement = reports.customer_statement(self.svc, self.ada["id"])
++        self.assertEqual(statement["order_count"], 1)
++        self.assertEqual(statement["total_spent_cents"], order["total_cents"])
++        self.assertEqual(statement["last_order_at"], order["placed_at"])
++        self.assertIsNone(reports.customer_statement(self.svc, self.bob["id"])["last_order_at"])
++
+     def test_customer_totals_match_summary_rule(self):
+         place_and_pay(self.svc, self.ada["id"], [("MUG-1", 1)])
+         place(self.svc, self.ada["id"], [("MUG-1", 1)])

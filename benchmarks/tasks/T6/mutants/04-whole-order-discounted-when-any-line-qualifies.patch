@@ -1,0 +1,12 @@
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -23,7 +23,7 @@
+ 
+ def bulk_discount(lines):
+     """10% off every line of 10 or more units, taken once on the total of those lines."""
+-    qualifying = sum(line_total(line) for line in lines if line["quantity"] >= BULK_MIN_QUANTITY)
++    qualifying = subtotal_of(lines) if any(line["quantity"] >= BULK_MIN_QUANTITY for line in lines) else 0
+     return bps_of(qualifying, BULK_DISCOUNT_BPS)
+ 
+ 

@@ -1,0 +1,12 @@
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -5,7 +5,7 @@
+ TIER_DISCOUNT_BPS = {"standard": 0, "silver": 200, "gold": 500}
+ 
+ BULK_MIN_QUANTITY = 10
+-BULK_DISCOUNT_BPS = 1000
++BULK_DISCOUNT_BPS = 100
+ 
+ TAX_BPS = 825
+ 

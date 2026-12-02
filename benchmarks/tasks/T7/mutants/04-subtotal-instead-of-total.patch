@@ -1,0 +1,12 @@
+diff --git a/ordersvc/reports.py b/ordersvc/reports.py
+--- a/ordersvc/reports.py
++++ b/ordersvc/reports.py
+@@ -49,7 +49,7 @@
+     counted = [o for o in orders.list_orders(svc, customer_id=customer_id) if o["status"] in COUNTED]
+     return {
+         "order_count": len(counted),
+-        "total_spent_cents": sum(o["total_cents"] - o["refunded_cents"] for o in counted),
++        "total_spent_cents": sum(o["subtotal_cents"] - o["refunded_cents"] for o in counted),
+         "last_order_at": max((o["placed_at"] for o in counted), default=None),
+     }
+ 
