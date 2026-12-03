@@ -1492,3 +1492,21 @@ is still one record and one command.
 - **Chosen conservatively.** No new plan-check rule for delegation: the runtime cannot tell a delegated quote from a
   chosen one, so the safety rule stays as it is and the rest is guidance. The per-task acceptance criteria, tests,
   boundary and result are no longer copied into task documents; the review page and `task-graph.json` hold them.
+
+## The same defect elsewhere
+
+- **Measured.** Three benchmark tasks report a defect at two places and plant the same defect at three more, plus one
+  look-alike that must stay as it is (money formatted by hand, event times from the wall clock, zero or negative
+  numbers accepted). Plain Claude Code fixed 18 of 18 unnamed places, a plan-first prompt 16, the plugin 14. On the
+  bad-numbers task the plugin found `receive_stock` with the same gap and reported it as "left alone because you
+  didn't ask for it". The search for other places followed what a change touches, not the mistake, and at L0 and L1
+  its result went only into the completion summary. Nobody touched a look-alike.
+- **What changed.** For a request that reports something broken, intake states the defect as the rule it breaks,
+  searches for that rule in any form, and sorts each place as same defect (in scope by default), looks alike but
+  meant to differ (left out with evidence) or not sure (asked). Both lists are said before code changes, at every
+  level. At L2 and L3 each other place is a requirement with a test; places the person drops go into `scope.out`.
+  The investigator reports them, the plan reviewer has a "Same defect" axis and a hard fail for a same-defect place
+  left out without the user's say, the code reviewer counts such a fix as explained, and the L0/L1 summary has a line
+  for it.
+- **Chosen conservatively.** Guidance only, no runtime check: the runtime cannot tell a defect report from a feature
+  request or judge whether two places break the same rule.

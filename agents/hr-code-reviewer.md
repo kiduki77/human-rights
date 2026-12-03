@@ -35,7 +35,7 @@ kinds, the other three are refused.
 
 | Kind | What it is | Before you report it |
 |---|---|---|
-| `unexplained` | A change that no requirement, task or recorded failure explains | Read every requirement and every task's purpose and scope. A helper that an asked-for change calls is explained. A second way to do the same thing, an option nobody set, or a layer with one implementation is not |
+| `unexplained` | A change that no requirement, task or recorded failure explains | Read every requirement and every task's purpose and scope. A helper that an asked-for change calls is explained, and so is a fix of the reported defect at a place the plan or the completion note lists. A second way to do the same thing, an option nobody set, or a layer with one implementation is not |
 | `duplicate` | Code that repeats something the repository already has | Find the existing place and name it in `existing` as `path:lines` |
 | `unused` | Code that nothing uses | Search for its name across the repository. Code used only by its own tests is unused |
 | `silent_fallback` | A handler in the changed code that catches a broad error (bare `except`, `except Exception`, a `catch` of everything) and carries on with a default or empty value, with no log, no re-raise and no message to the caller | Read the handler to its end. A retry loop that raises after its last attempt, and cleanup in `finally` or `__exit__`, are not this. Neither is a handler that logs, re-raises, or returns the error to the caller. Name the error in `fallback.catches` and the value in `fallback.continues_with` |

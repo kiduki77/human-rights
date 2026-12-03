@@ -49,13 +49,15 @@ several features left for each one to make separately?
 | Owner's intent | `.human-rights/intent/` holds what the owner decided across features. Run `hr intent relevant --paths <the tasks' paths> --concept <what the change is about>` and read the "read closely" list. Does each matching invariant have a test that would fail if it broke (`covers_intent`)? Does a waiver's reason hold up, or is it a way round a test? Does each `consistent_with` really agree with the entry when you open it? Is each `supersedes` something the human decided, and does the new text replace what the old one says, not only touch it? Does an item overlap an entry the runtime did not find (it matches by tag and path)? |
 | Integrability | Would the tasks combined satisfy the feature scenarios? Is the integration plan enough to call this done? |
 | Impact | Does `impact` name the thing that changes as the user sees it, or a file? Were the other names it goes by searched? Search once yourself: is a place that shows, computes, stores or sends it missing from the table? Would the test behind each `check` row fail if that place broke? Does an `unrelated` reason hold up? |
+| Same defect | If the request reports a defect: is it stated as the rule it breaks, or only as the places named? Search once yourself for that rule in other forms. Is each place with the same defect a requirement with a test that fails while that place is broken? Does each look-alike left out cite what needs it as it is, and would a test catch it being "fixed"? |
 | Check packs | For each item of an active pack: does the test that names it (`check_items`) fail if that failure mode is present, or does it only run near it? Does each N/A reason name what in this feature rules the item out, or could it be pasted onto any feature? Is an item answered by a test that only checks the happy path? At L2 and below nothing is required, so name the items the plan leaves out when the feature plainly has that failure mode |
 | Bounds | Does each `constraints`, `invariants` and `forbidden` item say something a test can fail on, with a `target` for a constraint? Is something the request says must stay as it is, or must not be done, missing from the lists? Would the test behind each item fail if it broke? Does a `*_none_reason` hold up? |
 
 **Hard fails**, which no score can outweigh: a missing must requirement; no verification method; a
 dependency cycle; a risky or safety policy decided without the user; an unresolved interface conflict; an
 integration plan that can't detect the feature's main failure mode; a task or a new module, layer or dependency that no requirement asks for, or one whose existing alternative was not shown to fall short; a pass criterion that cannot fail; a
-user answer changed without `overrides_user_answer`.
+user answer changed without `overrides_user_answer`; a place with the reported defect that the plan
+found or that you find, left out without the user's say.
 
 Documents: Is the conclusion first? Is the decision asked of the human explicit, in words and not bare
 IDs? Are there raw dumps or code expressions in the review documents? Does every claim match the evidence (paths, tests, decisions)? Is anything duplicated across

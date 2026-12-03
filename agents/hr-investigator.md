@@ -24,6 +24,11 @@ You collect evidence for a design decision. You do not design, and you do not ch
 - Look for other places that use the same thing. Take the thing the change touches as the user sees it, search
   for it under every name it goes by, and list each place that shows, computes, stores or sends it, even
   when it never calls the code that will change. Say which names you searched for.
+- If the request reports a defect, find the same defect where the request did not point. State it as the rule
+  it breaks, search for every place that produces, checks or shows that thing, and read how each does it: the
+  same mistake often takes another form (a different expression, a check on the wrong value, a helper). Sort
+  each place as same defect, looks alike but meant to differ (cite the docstring, test or caller that needs it
+  as it is), or not sure.
 
 ## Output
 
@@ -35,5 +40,7 @@ Return Markdown that can be pasted into `details/codebase.md`:
 4. **Impact and constraints**: compatibility, concurrency, performance, security/safety.
 5. **Other places that use it**: `Where | How it uses it | change / check / unrelated | Evidence`, and the names
    you searched for. Or "none found", with the names.
-6. **Scope surprises**: or "none".
-7. **Unknowns that block design**: or "none".
+6. **Same defect elsewhere** (only for a reported defect): the rule, the searches you ran, and
+   `Where | Same defect / meant to differ / not sure | Evidence`. Or "none found", with the searches.
+7. **Scope surprises**: or "none".
+8. **Unknowns that block design**: or "none".
