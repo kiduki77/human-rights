@@ -1,0 +1,14 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index b9fa8b7..f4602e6 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -94,7 +94,8 @@ def deactivate(svc, sku):
+ def receive_stock(svc, sku, quantity, note=""):
+     """Add units to the shelf: a delivery from a supplier, or a returned item."""
+     product = get_by_sku(svc, sku)
+-    _positive(quantity)
++    if quantity <= 0:
++        raise StockError(f"product {sku} cannot receive {quantity} units")
+     product["on_hand"] += quantity
+     audit.record(svc, "inventory.received", "product", product["id"], quantity=quantity, note=note)
+     log.info("stock_received product=%s quantity=%s", product["id"], quantity)

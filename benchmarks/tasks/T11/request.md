@@ -1,0 +1,1 @@
+The gold discount and the tax are both coming out a cent low. Bob (gold) bought one mug at $12.50 and got $0.62 off, but 5% is 62.5c so it should be $0.63, and Ada's order of four mugs ($50.00) shows $4.12 tax instead of $4.13. Please fix.

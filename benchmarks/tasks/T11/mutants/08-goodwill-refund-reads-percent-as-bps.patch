@@ -1,0 +1,13 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 0ba9c91..327a6cc 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -60,7 +60,7 @@ def goodwill_refund(svc, order_id, percent, reason=""):
+     if not is_cents(percent) or not 0 < percent < 100:
+         raise ValidationError("percent must be a whole number from 1 to 99")
+     payment = payments.payment_for_order(svc, order["id"])
+-    amount = div_round_half_up(payment["amount_cents"] * percent, 100)
++    amount = div_round_half_up(payment["amount_cents"] * percent, 10_000)
+     if amount > payment["amount_cents"] - order["refunded_cents"]:
+         raise StateError(f"order {order['id']} has less than that left to refund")
+     refund = record_refund(svc, order, payment, amount, reason)

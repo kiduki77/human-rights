@@ -62,7 +62,13 @@ inventory service in Python (about 2,000 to 4,000 lines, with its own tests), wi
 conventions a real service has. A second, real open-source codebase at a fixed commit can be added later to
 check that the results hold outside a codebase the plugin's author wrote.
 
-Seven tasks, chosen to cover the routing levels and to include tasks where the plugin should not help:
+Ten tasks. T1 to T7 cover the routing levels and include tasks where the plugin should not help. T8 to T10
+test what a person usually means by "these are broken, fix them": they name the symptoms they saw, and the same
+defect sits in places they did not see. Each of these tasks carries a `seed.patch` that plants the defect in the
+shared codebase as part of the initial commit (the codebase's own suite still passes on it). Every unnamed place
+with the defect is a hidden decision labelled `spread`, and the place that only looks similar is labelled
+`boundary`: fixing it is over-reach. The simulated human answers "yes" if asked about a `spread` place and "no"
+about the `boundary`, and approves a plan that simply leaves them out, as a person who never saw them would.
 
 | Task | Level it should route to | What it tests |
 |---|---|---|
@@ -73,6 +79,9 @@ Seven tasks, chosen to cover the routing levels and to include tasks where the p
 | T5 | L3 | A risky change with four or five open decisions and an irreversible step (e.g. a data migration) |
 | T6 | L3 | A change across modules where an existing behaviour must stay the same |
 | T7 | control | A fully specified L2-sized change with no open decisions: asking cannot help, so any difference is overhead |
+| T8 | L1-L2, spread | Amounts shown to people are formatted by hand. The request names two places; three more have the same defect, and one machine-readable export must keep raw cents |
+| T9 | L1-L2, spread | Event timestamps taken from the wall clock break replays. The request names two events; three or four more have the same defect, and one timestamp is deliberately real time |
+| T10 | L1-L2, spread | Commands accept zero or negative numbers. The request names two commands; three more have the same gap, and `adjust_stock` must keep accepting negatives |
 
 Each task is a folder:
 

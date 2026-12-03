@@ -1,0 +1,57 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index a8871ad..b9fa8b7 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -29,7 +29,7 @@ def create_product(svc, sku, name, price_cents, on_hand=0):
+         raise ValidationError("sku must not be empty")
+     if not isinstance(name, str) or not name.strip():
+         raise ValidationError("name must not be empty")
+-    if not is_cents(price_cents) or not price_cents:
++    if not is_cents(price_cents) or price_cents <= 0:
+         raise ValidationError("price must be a positive number of cents")
+     if not is_cents(on_hand) or on_hand < 0:
+         raise ValidationError("on_hand must not be negative")
+@@ -74,8 +74,8 @@ def list_products(svc, active_only=False):
+ 
+ def set_price(svc, sku, price_cents):
+     product = get_by_sku(svc, sku)
+-    if not is_cents(price_cents):
+-        raise ValidationError("price must be a whole number of cents")
++    if not is_cents(price_cents) or price_cents <= 0:
++        raise ValidationError("price must be a positive number of cents")
+     previous = product["price_cents"]
+     product["price_cents"] = price_cents
+     audit.record(svc, "product.price_changed", "product", product["id"], previous=previous, price_cents=price_cents)
+@@ -94,10 +94,7 @@ def deactivate(svc, sku):
+ def receive_stock(svc, sku, quantity, note=""):
+     """Add units to the shelf: a delivery from a supplier, or a returned item."""
+     product = get_by_sku(svc, sku)
+-    if not is_cents(quantity):
+-        raise ValidationError("quantity must be an integer")
+-    if product["on_hand"] + quantity < product["reserved"]:
+-        raise StockError(f"product {sku} cannot hold fewer than its {product['reserved']} reserved units")
++    _positive(quantity)
+     product["on_hand"] += quantity
+     audit.record(svc, "inventory.received", "product", product["id"], quantity=quantity, note=note)
+     log.info("stock_received product=%s quantity=%s", product["id"], quantity)
+@@ -107,6 +104,7 @@ def receive_stock(svc, sku, quantity, note=""):
+ def write_off(svc, sku, quantity, reason):
+     """Remove units that were lost or damaged. Reserved units cannot be written off."""
+     product = get_by_sku(svc, sku)
++    _positive(quantity)
+     if quantity > available(product):
+         raise StockError(f"product {sku} has only {available(product)} units free to write off")
+     product["on_hand"] -= quantity
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index d929e3b..0aeff6f 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -74,7 +74,7 @@ def _editable(svc, order_id):
+ 
+ def add_line(svc, order_id, sku, quantity):
+     order = _editable(svc, order_id)
+-    if not is_cents(quantity) or quantity == 0:
++    if not is_cents(quantity) or quantity <= 0:
+         raise ValidationError("quantity must be a positive integer")
+     product = inventory.get_by_sku(svc, sku)
+     if not product["active"]:

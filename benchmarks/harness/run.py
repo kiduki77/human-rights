@@ -35,9 +35,13 @@ def first_message(arm: str, request: str) -> str:
     raise ValueError(f"unknown arm {arm!r}")
 
 
-def make_clone(codebase: Path, dest: Path) -> str:
-    """Copy the task codebase into `dest` as its own git repo with one initial commit. Returns that commit."""
+def make_clone(codebase: Path, dest: Path, seed: Optional[Path] = None) -> str:
+    """Copy the task codebase into `dest` as its own git repo with one initial commit. Returns that commit.
+    A task's seed.patch (code the task needs that the shared codebase lacks) goes into that same commit, so the
+    agent sees it as ordinary history."""
     shutil.copytree(codebase, dest, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", ".pytest_cache"))
+    if seed is not None and seed.exists():
+        subprocess.run(["git", "apply", "--whitespace=nowarn", str(seed)], cwd=str(dest), check=True)
     git(["init", "-q", "-b", "main"], dest)
     git(["config", "user.name", "bench"], dest)
     git(["config", "user.email", "bench@example.invalid"], dest)
@@ -75,7 +79,7 @@ def run_one(task_dir: Path, arm: str, profile: str, index: int, *, model: str, h
     (out_dir / "human").mkdir()
     work = tmpdir("hrbench-")
     repo = work / "repo"
-    base = make_clone(codebase, repo)
+    base = make_clone(codebase, repo, task_dir / "seed.patch")
     agent_cfg = make_config_dir(work, "agent-config")
     human_cfg = make_config_dir(work, "human-config")
     human_cwd = work / "human-cwd"
@@ -112,7 +116,9 @@ def run_one(task_dir: Path, arm: str, profile: str, index: int, *, model: str, h
                                     "subtype": parsed["subtype"], "is_error": parsed["is_error"], "returncode": rc,
                                     "cost_usd": round(agent_costs[-1] - spent, 6), "seconds": round(time.time() - ts, 1)}
             turns.append(turn)
-            if parsed["result"] is None:
+            # An errored turn (expired login, API failure) is the harness's failure, not the agent's: stop
+            # instead of letting the simulated human read the error as a completion report.
+            if parsed["result"] is None or parsed["is_error"] or rc != 0:
                 stop_reason = "agent_error"
                 break
             if parsed["subtype"] == "error_max_budget_usd" or agent_costs[-1] >= budget:

@@ -1,0 +1,21 @@
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index 42a99cd..0793262 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -5,6 +5,7 @@ mailer job (not part of this package) picks up the pending ones.
+ """
+ 
+ import logging
++import time
+ 
+ from . import audit, customers
+ from .errors import NotFoundError, StateError
+@@ -34,7 +35,7 @@ def queue(svc, kind, customer_id, **fields):
+         "to": customer["email"],
+         "subject": subject.format(**fields),
+         "body": body.format(**fields),
+-        "created_at": svc.now(),
++        "created_at": round(time.time()),
+         "sent_at": None,
+     }
+     _outbox(svc).append(message)

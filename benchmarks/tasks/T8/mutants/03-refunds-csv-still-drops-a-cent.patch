@@ -1,0 +1,13 @@
+diff --git a/ordersvc/exports.py b/ordersvc/exports.py
+index 64f31bb..ae7da24 100644
+--- a/ordersvc/exports.py
++++ b/ordersvc/exports.py
+@@ -54,7 +54,7 @@ def refunds_csv(svc):
+     writer.writerow(["refund_id", "order_id", "amount", "reason", "created_at"])
+     for refund in refunds.list_refunds(svc):
+         writer.writerow(
+-            [refund["id"], refund["order_id"], format_cents(refund["amount_cents"]), refund["reason"], refund["created_at"]]
++            [refund["id"], refund["order_id"], "${:.1f}".format(refund["amount_cents"] / 100), refund["reason"], refund["created_at"]]
+         )
+     return out.getvalue()
+ 

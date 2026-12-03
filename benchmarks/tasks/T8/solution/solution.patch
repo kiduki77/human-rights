@@ -1,0 +1,136 @@
+diff --git a/ordersvc/exports.py b/ordersvc/exports.py
+index d6fb510..64f31bb 100644
+--- a/ordersvc/exports.py
++++ b/ordersvc/exports.py
+@@ -4,6 +4,7 @@ import csv
+ import io
+ 
+ from . import customers, ledger, orders, refunds
++from .money import format_cents
+ 
+ ORDER_COLUMNS = (
+     "order_id",
+@@ -23,10 +24,6 @@ def _writer(out):
+     return csv.writer(out, lineterminator="\n")
+ 
+ 
+-def _amount(cents):
+-    return "$%g" % (cents / 100)
+-
+-
+ def orders_csv(svc, status=None):
+     out = io.StringIO()
+     writer = _writer(out)
+@@ -40,12 +37,12 @@ def orders_csv(svc, status=None):
+                 order["customer_id"],
+                 order["status"],
+                 order["placed_at"],
+-                _amount(order["subtotal_cents"]),
+-                _amount(order["discount_cents"]),
+-                _amount(order["tax_cents"]),
+-                _amount(order["shipping_cents"]),
+-                _amount(order["total_cents"]),
+-                _amount(order["refunded_cents"]),
++                format_cents(order["subtotal_cents"]),
++                format_cents(order["discount_cents"]),
++                format_cents(order["tax_cents"]),
++                format_cents(order["shipping_cents"]),
++                format_cents(order["total_cents"]),
++                format_cents(order["refunded_cents"]),
+             ]
+         )
+     return out.getvalue()
+@@ -57,7 +54,7 @@ def refunds_csv(svc):
+     writer.writerow(["refund_id", "order_id", "amount", "reason", "created_at"])
+     for refund in refunds.list_refunds(svc):
+         writer.writerow(
+-            [refund["id"], refund["order_id"], "${:.1f}".format(refund["amount_cents"] / 100), refund["reason"], refund["created_at"]]
++            [refund["id"], refund["order_id"], format_cents(refund["amount_cents"]), refund["reason"], refund["created_at"]]
+         )
+     return out.getvalue()
+ 
+diff --git a/ordersvc/invoices.py b/ordersvc/invoices.py
+index 1b2f18c..cbee911 100644
+--- a/ordersvc/invoices.py
++++ b/ordersvc/invoices.py
+@@ -2,15 +2,12 @@
+ 
+ from . import customers, orders
+ from .errors import StateError
++from .money import format_cents
+ from .pricing import line_total
+ 
+ WIDTH = 48
+ 
+ 
+-def _money(cents):
+-    return f"${cents / 100}"
+-
+-
+ def _row(left, right):
+     return left + right.rjust(WIDTH - len(left))
+ 
+@@ -27,14 +24,14 @@ def render_invoice(svc, order_id):
+     ]
+     for line in order["lines"]:
+         label = f"{line['quantity']} x {line['name']}"
+-        rows.append(_row(label, _money(line_total(line))))
++        rows.append(_row(label, format_cents(line_total(line))))
+     rows.append("-" * WIDTH)
+-    rows.append(_row("Subtotal", _money(order["subtotal_cents"])))
++    rows.append(_row("Subtotal", format_cents(order["subtotal_cents"])))
+     if order["discount_cents"]:
+-        rows.append(_row("Discount", "-" + _money(order["discount_cents"])))
+-    rows.append(_row("Tax", _money(order["tax_cents"])))
+-    rows.append(_row("Shipping", _money(order["shipping_cents"])))
+-    rows.append(_row("Total", _money(order["total_cents"])))
++        rows.append(_row("Discount", "-" + format_cents(order["discount_cents"])))
++    rows.append(_row("Tax", format_cents(order["tax_cents"])))
++    rows.append(_row("Shipping", format_cents(order["shipping_cents"])))
++    rows.append(_row("Total", format_cents(order["total_cents"])))
+     if order["refunded_cents"]:
+-        rows.append(_row("Refunded", "-" + _money(order["refunded_cents"])))
++        rows.append(_row("Refunded", "-" + format_cents(order["refunded_cents"])))
+     return "\n".join(rows) + "\n"
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index 9b1ac9c..f464f3a 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -8,6 +8,7 @@ import logging
+ 
+ from . import audit, customers
+ from .errors import NotFoundError, StateError
++from .money import format_cents
+ 
+ log = logging.getLogger("ordersvc.notifications")
+ 
+@@ -46,7 +47,7 @@ def order_event(svc, order, kind, **extra):
+ 
+     Extra fields (``amount`` for refunds) go to the template as given.
+     """
+-    fields = {"order_id": order["id"], "total": "$" + str(order["total_cents"] / 100)}
++    fields = {"order_id": order["id"], "total": format_cents(order["total_cents"])}
+     fields.update(extra)
+     return queue(svc, kind, order["customer_id"], **fields)
+ 
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 6b85594..c04bb18 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -4,6 +4,7 @@ import logging
+ 
+ from . import audit, notifications, orders, payments
+ from .errors import StateError
++from .money import format_cents
+ 
+ log = logging.getLogger("ordersvc.refunds")
+ 
+@@ -45,7 +46,7 @@ def refund_order(svc, order_id, reason=""):
+         orders.release_reservations(svc, order)
+     order["status"] = orders.REFUNDED
+     audit.record(svc, "order.refunded", "order", order["id"], amount_cents=remaining)
+-    notifications.order_event(svc, order, "order_refunded", amount="$" + str(round(remaining * 0.01, 2)))
++    notifications.order_event(svc, order, "order_refunded", amount=format_cents(remaining))
+     return refund
+ 
+ 

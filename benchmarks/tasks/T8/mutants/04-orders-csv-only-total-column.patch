@@ -1,0 +1,33 @@
+diff --git a/ordersvc/exports.py b/ordersvc/exports.py
+index 64f31bb..338241d 100644
+--- a/ordersvc/exports.py
++++ b/ordersvc/exports.py
+@@ -24,6 +24,10 @@ def _writer(out):
+     return csv.writer(out, lineterminator="\n")
+ 
+ 
++def _amount(cents):
++    return "$%g" % (cents / 100)
++
++
+ def orders_csv(svc, status=None):
+     out = io.StringIO()
+     writer = _writer(out)
+@@ -37,12 +41,12 @@ def orders_csv(svc, status=None):
+                 order["customer_id"],
+                 order["status"],
+                 order["placed_at"],
+-                format_cents(order["subtotal_cents"]),
+-                format_cents(order["discount_cents"]),
+-                format_cents(order["tax_cents"]),
+-                format_cents(order["shipping_cents"]),
++                _amount(order["subtotal_cents"]),
++                _amount(order["discount_cents"]),
++                _amount(order["tax_cents"]),
++                _amount(order["shipping_cents"]),
+                 format_cents(order["total_cents"]),
+-                format_cents(order["refunded_cents"]),
++                _amount(order["refunded_cents"]),
+             ]
+         )
+     return out.getvalue()

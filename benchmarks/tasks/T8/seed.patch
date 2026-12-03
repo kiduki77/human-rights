@@ -1,0 +1,189 @@
+diff --git a/ordersvc/exports.py b/ordersvc/exports.py
+index 75202e3..d6fb510 100644
+--- a/ordersvc/exports.py
++++ b/ordersvc/exports.py
+@@ -3,8 +3,7 @@
+ import csv
+ import io
+ 
+-from . import customers, orders, refunds
+-from .money import format_cents
++from . import customers, ledger, orders, refunds
+ 
+ ORDER_COLUMNS = (
+     "order_id",
+@@ -24,6 +23,10 @@ def _writer(out):
+     return csv.writer(out, lineterminator="\n")
+ 
+ 
++def _amount(cents):
++    return "$%g" % (cents / 100)
++
++
+ def orders_csv(svc, status=None):
+     out = io.StringIO()
+     writer = _writer(out)
+@@ -37,12 +40,12 @@ def orders_csv(svc, status=None):
+                 order["customer_id"],
+                 order["status"],
+                 order["placed_at"],
+-                format_cents(order["subtotal_cents"]),
+-                format_cents(order["discount_cents"]),
+-                format_cents(order["tax_cents"]),
+-                format_cents(order["shipping_cents"]),
+-                format_cents(order["total_cents"]),
+-                format_cents(order["refunded_cents"]),
++                _amount(order["subtotal_cents"]),
++                _amount(order["discount_cents"]),
++                _amount(order["tax_cents"]),
++                _amount(order["shipping_cents"]),
++                _amount(order["total_cents"]),
++                _amount(order["refunded_cents"]),
+             ]
+         )
+     return out.getvalue()
+@@ -54,7 +57,7 @@ def refunds_csv(svc):
+     writer.writerow(["refund_id", "order_id", "amount", "reason", "created_at"])
+     for refund in refunds.list_refunds(svc):
+         writer.writerow(
+-            [refund["id"], refund["order_id"], format_cents(refund["amount_cents"]), refund["reason"], refund["created_at"]]
++            [refund["id"], refund["order_id"], "${:.1f}".format(refund["amount_cents"] / 100), refund["reason"], refund["created_at"]]
+         )
+     return out.getvalue()
+ 
+@@ -68,3 +71,17 @@ def customers_csv(svc):
+             [customer["id"], customer["name"], customer["email"], customer["tier"], customer["created_at"]]
+         )
+     return out.getvalue()
++
++
++def ledger_csv(svc):
++    """The ledger for the bookkeeping import, one row per payment or refund.
++
++    The bookkeeping tool reads amounts as signed whole cents (``-1250``, not
++    ``-$12.50``) and rejects anything else, so these columns stay integers.
++    """
++    out = io.StringIO()
++    writer = _writer(out)
++    writer.writerow(["at", "kind", "order_id", "amount_cents", "balance_cents"])
++    for entry in ledger.running(svc):
++        writer.writerow([entry["at"], entry["kind"], entry["order_id"], entry["amount_cents"], entry["balance_cents"]])
++    return out.getvalue()
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+index 2be6dd1..9d9058e 100644
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -237,6 +237,7 @@ def _export_csv(svc, params):
+         "orders": lambda: exports.orders_csv(svc, params.get("status")),
+         "refunds": lambda: exports.refunds_csv(svc),
+         "customers": lambda: exports.customers_csv(svc),
++        "ledger": lambda: exports.ledger_csv(svc),
+         "products": lambda: importer.export_products(svc),
+     }
+     if kind not in exporters:
+diff --git a/ordersvc/invoices.py b/ordersvc/invoices.py
+index cbee911..1b2f18c 100644
+--- a/ordersvc/invoices.py
++++ b/ordersvc/invoices.py
+@@ -2,12 +2,15 @@
+ 
+ from . import customers, orders
+ from .errors import StateError
+-from .money import format_cents
+ from .pricing import line_total
+ 
+ WIDTH = 48
+ 
+ 
++def _money(cents):
++    return f"${cents / 100}"
++
++
+ def _row(left, right):
+     return left + right.rjust(WIDTH - len(left))
+ 
+@@ -24,14 +27,14 @@ def render_invoice(svc, order_id):
+     ]
+     for line in order["lines"]:
+         label = f"{line['quantity']} x {line['name']}"
+-        rows.append(_row(label, format_cents(line_total(line))))
++        rows.append(_row(label, _money(line_total(line))))
+     rows.append("-" * WIDTH)
+-    rows.append(_row("Subtotal", format_cents(order["subtotal_cents"])))
++    rows.append(_row("Subtotal", _money(order["subtotal_cents"])))
+     if order["discount_cents"]:
+-        rows.append(_row("Discount", "-" + format_cents(order["discount_cents"])))
+-    rows.append(_row("Tax", format_cents(order["tax_cents"])))
+-    rows.append(_row("Shipping", format_cents(order["shipping_cents"])))
+-    rows.append(_row("Total", format_cents(order["total_cents"])))
++        rows.append(_row("Discount", "-" + _money(order["discount_cents"])))
++    rows.append(_row("Tax", _money(order["tax_cents"])))
++    rows.append(_row("Shipping", _money(order["shipping_cents"])))
++    rows.append(_row("Total", _money(order["total_cents"])))
+     if order["refunded_cents"]:
+-        rows.append(_row("Refunded", "-" + format_cents(order["refunded_cents"])))
++        rows.append(_row("Refunded", "-" + _money(order["refunded_cents"])))
+     return "\n".join(rows) + "\n"
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index 42a99cd..9b1ac9c 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -8,7 +8,6 @@ import logging
+ 
+ from . import audit, customers
+ from .errors import NotFoundError, StateError
+-from .money import format_cents
+ 
+ log = logging.getLogger("ordersvc.notifications")
+ 
+@@ -43,12 +42,12 @@ def queue(svc, kind, customer_id, **fields):
+ 
+ 
+ def order_event(svc, order, kind, **extra):
+-    """Queue the standard message for something that happened to an order."""
+-    fields = {
+-        "order_id": order["id"],
+-        "total": format_cents(order["total_cents"]),
+-        "amount": format_cents(extra.get("amount_cents", 0)),
+-    }
++    """Queue the standard message for something that happened to an order.
++
++    Extra fields (``amount`` for refunds) go to the template as given.
++    """
++    fields = {"order_id": order["id"], "total": "$" + str(order["total_cents"] / 100)}
++    fields.update(extra)
+     return queue(svc, kind, order["customer_id"], **fields)
+ 
+ 
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 6c52d69..6b85594 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -45,7 +45,7 @@ def refund_order(svc, order_id, reason=""):
+         orders.release_reservations(svc, order)
+     order["status"] = orders.REFUNDED
+     audit.record(svc, "order.refunded", "order", order["id"], amount_cents=remaining)
+-    notifications.order_event(svc, order, "order_refunded", amount_cents=remaining)
++    notifications.order_event(svc, order, "order_refunded", amount="$" + str(round(remaining * 0.01, 2)))
+     return refund
+ 
+ 
+diff --git a/tests/test_extras.py b/tests/test_extras.py
+index 53e8b6f..dded98c 100644
+--- a/tests/test_extras.py
++++ b/tests/test_extras.py
+@@ -47,6 +47,14 @@ class ExportTests(unittest.TestCase):
+         self.assertTrue(exports.refunds_csv(self.svc).startswith("refund_id,"))
+         self.assertIn("ada@example.com", exports.customers_csv(self.svc))
+ 
++    def test_ledger_csv_keeps_integer_cents(self):
++        order = place_and_pay(self.svc, self.ada["id"], [("MUG-1", 1)])
++        ok(self.svc, "refund_order", order_id=order["id"])
++        rows = exports.ledger_csv(self.svc).splitlines()
++        self.assertEqual(rows[0], "at,kind,order_id,amount_cents,balance_cents")
++        self.assertTrue(rows[1].endswith(f",payment,{order['id']},1853,1853"))
++        self.assertTrue(rows[2].endswith(f",refund,{order['id']},-1853,0"))
++
+     def test_export_handler_rejects_unknown_kind(self):
+         from tests.support import call
+ 

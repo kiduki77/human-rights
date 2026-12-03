@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run one repetition of the whole benchmark, interleaved across arms (DESIGN.md section 6), grade each run,
-# and write the report. Usage: benchmarks/harness/batch.sh <version> <index> <plugin-dir> [budget]
+# and write the report. Usage: [TASKS="T8 T9"] benchmarks/harness/batch.sh <version> <index> <plugin-dir> [budget]
 set -u
-version="$1"; index="$2"; plugin="$3"; budget="${4:-15}"
+version="$1"; index="$2"; plugin="$3"; budget="${4:-15}"; tasks="${TASKS:-T1 T2 T3 T4 T5 T6 T7}"
 cd "$(dirname "$0")/../.."
-for task in T1 T2 T3 T4 T5 T6 T7; do
+for task in $tasks; do
   for profile in attentive rubber; do
     for arm in A B C; do
       id="$task-$arm-$profile-$index"

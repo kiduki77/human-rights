@@ -1,0 +1,21 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index c70db8a..e09572e 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -6,6 +6,7 @@ reserved``.
+ """
+ 
+ import logging
++import time
+ 
+ from . import audit
+ from .errors import ConflictError, NotFoundError, StockError, ValidationError
+@@ -43,7 +44,7 @@ def create_product(svc, sku, name, price_cents, on_hand=0):
+         "on_hand": on_hand,
+         "reserved": 0,
+         "active": True,
+-        "created_at": svc.now(),
++        "created_at": time.time_ns() // 1_000_000_000,
+     }
+     svc.store.put("products", product)
+     audit.record(svc, "product.created", "product", product["id"], sku=sku)

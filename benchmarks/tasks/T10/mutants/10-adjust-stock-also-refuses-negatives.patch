@@ -1,0 +1,15 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index b9fa8b7..1449b71 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -121,8 +121,8 @@ def adjust_stock(svc, sku, quantity, reason):
+     reason, and stock promised to placed orders cannot be adjusted away.
+     """
+     product = get_by_sku(svc, sku)
+-    if not is_cents(quantity) or quantity == 0:
+-        raise ValidationError("quantity must be a non-zero integer")
++    if not is_cents(quantity) or quantity <= 0:
++        raise ValidationError("quantity must be a positive integer")
+     if not isinstance(reason, str) or not reason.strip():
+         raise ValidationError("an adjustment needs a reason")
+     if product["on_hand"] + quantity < product["reserved"]:

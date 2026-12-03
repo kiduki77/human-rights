@@ -23,6 +23,13 @@ DECS = [{"id": "D1", "label": "preference", "keywords": ["round"], "tests": ["Te
 
 
 class Math(unittest.TestCase):
+    def test_a_boundary_decision_is_graded_by_its_regress_tests(self):
+        dec = [{"id": "B1", "label": "boundary", "keywords": ["ledger"], "tests": ["tests/regress/test_ledger.py"]}]
+        outcomes = {"stated": {}, "intent": {},
+                    "regress": {"hidden_tests.regress.test_ledger.LedgerTests.test_cents": "pass"}}
+        g = grade.compute_grade({"turns": []}, dec, outcomes, grade.grade_mutants({}, []))
+        self.assertTrue(g["intent"]["decisions"][0]["matched"])
+
     def test_summarize_group_ignores_skips(self):
         s = grade.summarize_group({"a": "pass", "b": "fail", "c": "error", "d": "skip"})
         self.assertEqual((s["total"], s["passed"], s["failed"], s["rate"]), (3, 1, 2, 0.3333))

@@ -1,0 +1,1 @@
+We replay last month's orders through ordersvc on a FixedClock to rebuild our reports, and the refunds and the audit log come out stamped with today's date instead of the replayed one. Can you fix that?

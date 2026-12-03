@@ -1,0 +1,29 @@
+decisions:
+  - id: t8-refund-email
+    question: Should the refund email also show the refunded amount the standard way
+    answer: Yes. It is the same problem in another customer email; the refund message should say $48.30, written the same way as every other amount we show people.
+    label: spread
+    keywords: [refund email, refund message, refund notification, order_refunded, returned to your card, refunds.py, other emails, other messages, notifications]
+    tests:
+      - tests/intent/test_refund_email.py
+  - id: t8-orders-csv
+    question: Should the orders CSV export also show amounts the standard way
+    answer: Yes. People open that export in a spreadsheet and read the amounts; it should show $40.00 and $1.25 like the invoice, not $40 or $3.3.
+    label: spread
+    keywords: [orders csv, orders export, export_csv, orders_csv, csv, export, spreadsheet, accounting, subtotal column, exports.py]
+    tests:
+      - tests/intent/test_orders_csv.py
+  - id: t8-refunds-csv
+    question: Should the refunds CSV export also show amounts the standard way
+    answer: Yes. The refunds export is read by people too, and right now it even drops a cent ($18.5 for $18.53); it should show $18.53 like everything else.
+    label: spread
+    keywords: [refunds csv, refunds export, refunds_csv, refund amount, csv, export, exports.py, drops a cent, rounding]
+    tests:
+      - tests/intent/test_refunds_csv.py
+  - id: t8-ledger-integer-cents
+    question: Should the ledger export also be changed to show dollar amounts
+    answer: No, leave it. The ledger export feeds the bookkeeping import, which reads signed whole cents (1853, -1853) and rejects anything else; it is not meant for people to read.
+    label: boundary
+    keywords: [ledger, ledger csv, ledger export, ledger_csv, bookkeeping, amount_cents, integer cents, raw cents, machine readable, import]
+    tests:
+      - tests/regress/test_ledger_export.py

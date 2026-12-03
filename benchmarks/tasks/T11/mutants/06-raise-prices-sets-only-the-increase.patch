@@ -1,0 +1,13 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index eee4aad..a614e40 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -89,7 +89,7 @@ def raise_prices(svc, bps):
+     changed = []
+     for product in list_products(svc, active_only=True):
+         previous = product["price_cents"]
+-        product["price_cents"] = previous + bps_of(previous, bps)
++        product["price_cents"] = bps_of(previous, bps)
+         audit.record(
+             svc, "product.price_changed", "product", product["id"], previous=previous, price_cents=product["price_cents"]
+         )

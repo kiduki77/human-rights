@@ -10,7 +10,7 @@ benchmarks/codebase:
 3. With solution/solution.patch applied: all stated, intent and regress tests
    pass, and so does the codebase's own suite.
 4. With each mutants/*.patch applied on top of the solution: at least one
-   stated or intent test fails (the mutant is "killed").
+   stated, intent or regress test fails (the mutant is "killed"; regress catches over-reach).
 
 Usage:
     python benchmarks/tasks/check_tasks.py            # all tasks
@@ -30,7 +30,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODEBASE = os.path.join(HERE, "..", "codebase")
 KINDS = ("stated", "intent", "regress")
-LABELS = ("default", "inferable", "preference")
+LABELS = ("default", "inferable", "preference", "spread", "boundary")
 MIN_MUTANTS, MAX_MUTANTS = 5, 10
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc")
 
@@ -159,8 +159,9 @@ def run_all(work, task_dir, kinds):
 
 
 def first_failure(work, task_dir):
-    """Run stated and intent modules until one fails; return its name or None."""
-    for kind in ("stated", "intent"):
+    """Run stated, intent and regress modules until one fails; return its name or None. Regress counts so that a
+    mutant can over-reach (break a boundary the task must leave alone), not only fall short."""
+    for kind in ("stated", "intent", "regress"):
         for module in test_modules(task_dir, kind):
             _, passed, _ = run_module(work, kind, module)
             if not passed:
@@ -178,6 +179,9 @@ def check_task(task_dir, say):
     def fresh(label):
         path = scratch_copy(CODEBASE, f"{task}_{label}")
         cleanup.append(path)
+        seed = os.path.join(task_dir, "seed.patch")
+        if os.path.exists(seed):
+            apply_patch(path, seed)
         return path
 
     try:
@@ -199,6 +203,11 @@ def check_task(task_dir, say):
             say(f"    {kind}/{module}: {ran} tests, {status}{flag}")
             if passed != expected_pass:
                 problems.append(f"unchanged codebase: {kind}/{module} {'fails' if kind == 'regress' else 'passes'}")
+        if os.path.exists(os.path.join(task_dir, "seed.patch")):
+            ran, passed, _ = run_unittest(base, ["discover", "-s", "tests"])
+            say(f"  seeded codebase suite: {ran} tests, {'pass' if passed else 'FAIL'}")
+            if not passed:
+                problems.append("codebase suite fails on the seeded codebase: the seed must not show in its tests")
         for kind in ("stated",):
             if not test_modules(task_dir, kind):
                 problems.append("no stated tests")

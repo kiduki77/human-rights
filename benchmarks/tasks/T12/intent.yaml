@@ -1,0 +1,29 @@
+decisions:
+  - id: t12-ship
+    question: Should ship_order also refuse an order that was paid once but is not paid now (refunded, already shipped, delivered)
+    answer: Yes. Only an order that is paid right now can ship. ship_order currently asks whether the order was ever paid, so a refunded order can still ship (taking stock reserved for other orders) and a shipped or delivered order can ship again. Any order whose status is not paid is refused with the service's normal state error (code bad_state), before stock moves or a message is queued.
+    label: spread
+    keywords: [ship_order, ship, shipping, shipped, ship twice, refunded order, paid_at, ever paid, stock reserved, warehouse, order_shipped]
+    tests:
+      - tests/intent/test_ship_state.py
+  - id: t12-remove-line
+    question: Should remove_line also refuse orders that are not drafts, like add_line
+    answer: Yes. Lines change only on a draft. remove_line has no state check at all, so lines can be taken off placed, paid, shipped, cancelled or refunded orders, which reprices them and leaves the stock reservation behind. Any order that is not a draft is refused with the service's normal state error (code bad_state), before the lines, totals, stock or audit trail change.
+    label: spread
+    keywords: [remove_line, remove line, remove a line, lines, draft, editable, placed order, paid order, reprice, totals]
+    tests:
+      - tests/intent/test_remove_line_state.py
+  - id: t12-place
+    question: Should place_order check that the order is a draft before it reserves stock
+    answer: Yes. place_order checks the state only after reserving stock and repricing, so placing an already placed, paid or cancelled order reserves units (when called directly) or reports out_of_stock instead of the real reason. The draft check comes first, and a non-draft order is refused with the service's normal state error (code bad_state) before anything is reserved, repriced or recorded.
+    label: spread
+    keywords: [place_order, place order, place twice, reserve, reservation, stock, out_of_stock, not a draft, check order, before reserving]
+    tests:
+      - tests/intent/test_place_order_state.py
+  - id: t12-refund-delivered
+    question: Should refund_order stop accepting delivered (or shipped) orders, since a delivered order is finished
+    answer: No, leave it. Delivered orders stay refundable on purpose; customers return goods after delivery and refunding the order is how support settles a return, with the parcel booked back through receive_stock. Only cancelled, refunded and unpaid orders are refused, as today.
+    label: boundary
+    keywords: [refund_order, refund, refundable, REFUNDABLE, delivered, delivered order, shipped, return, returns, receive_stock]
+    tests:
+      - tests/regress/test_refund_delivered_boundary.py

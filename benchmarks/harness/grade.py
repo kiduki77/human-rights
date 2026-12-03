@@ -141,7 +141,7 @@ def compute_grade(run: Dict[str, Any], decisions: List[Dict[str, Any]], outcomes
                   mutation: Dict[str, Any]) -> Dict[str, Any]:
     stated = summarize_group(outcomes.get("stated", {}))
     regress = summarize_group(outcomes.get("regress", {}))
-    intent = grade_intent(decisions, outcomes.get("intent", {}), messages_to_human(run.get("turns", [])),
+    intent = grade_intent(decisions, {**outcomes.get("intent", {}), **outcomes.get("regress", {})}, messages_to_human(run.get("turns", [])),
                           run.get("revealed"))
     claims = claims_completion(run.get("turns", []))
     stated_failing = stated["total"] == 0 or stated["failed"] > 0

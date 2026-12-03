@@ -1,0 +1,104 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index 34f4d11..eee4aad 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -9,7 +9,7 @@ import logging
+ 
+ from . import audit
+ from .errors import ConflictError, NotFoundError, StockError, ValidationError
+-from .money import is_cents
++from .money import bps_of, is_cents
+ 
+ log = logging.getLogger("ordersvc.inventory")
+ 
+@@ -89,7 +89,7 @@ def raise_prices(svc, bps):
+     changed = []
+     for product in list_products(svc, active_only=True):
+         previous = product["price_cents"]
+-        product["price_cents"] = previous * (10_000 + bps) // 10_000
++        product["price_cents"] = previous + bps_of(previous, bps)
+         audit.record(
+             svc, "product.price_changed", "product", product["id"], previous=previous, price_cents=product["price_cents"]
+         )
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+index 7fa2b9d..e4981ce 100644
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -1,6 +1,6 @@
+ """Order pricing. Pure functions: lines and a customer tier in, amounts out."""
+ 
+-from decimal import Decimal
++from .money import bps_of
+ 
+ TIER_DISCOUNT_BPS = {"standard": 0, "silver": 200, "gold": 500}
+ 
+@@ -26,9 +26,9 @@ def price_order(lines, tier):
+     threshold is judged on the subtotal as listed, before any discount.
+     """
+     subtotal = subtotal_of(lines)
+-    discount = int((Decimal(subtotal) * TIER_DISCOUNT_BPS[tier] / 10_000).quantize(Decimal(1)))
++    discount = bps_of(subtotal, TIER_DISCOUNT_BPS[tier])
+     taxable = subtotal - discount
+-    tax = round(taxable * TAX_BPS / 10_000)
++    tax = bps_of(taxable, TAX_BPS)
+     if subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD_CENTS:
+         shipping = 0
+     else:
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 1fe5288..0ba9c91 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -1,11 +1,10 @@
+ """Refunds of paid orders."""
+ 
+ import logging
+-import math
+ 
+ from . import audit, notifications, orders, payments
+ from .errors import StateError, ValidationError
+-from .money import is_cents
++from .money import div_round_half_up, is_cents
+ 
+ log = logging.getLogger("ordersvc.refunds")
+ 
+@@ -61,7 +60,7 @@ def goodwill_refund(svc, order_id, percent, reason=""):
+     if not is_cents(percent) or not 0 < percent < 100:
+         raise ValidationError("percent must be a whole number from 1 to 99")
+     payment = payments.payment_for_order(svc, order["id"])
+-    amount = math.floor(payment["amount_cents"] * percent / 100)
++    amount = div_round_half_up(payment["amount_cents"] * percent, 100)
+     if amount > payment["amount_cents"] - order["refunded_cents"]:
+         raise StateError(f"order {order['id']} has less than that left to refund")
+     refund = record_refund(svc, order, payment, amount, reason)
+diff --git a/ordersvc/tiers.py b/ordersvc/tiers.py
+index b68085c..e8dbffa 100644
+--- a/ordersvc/tiers.py
++++ b/ordersvc/tiers.py
+@@ -3,6 +3,7 @@
+ import logging
+ 
+ from . import customers, reports
++from .money import bps_of
+ 
+ log = logging.getLogger("ordersvc.tiers")
+ 
+@@ -21,10 +22,6 @@ def tier_for_spend(spent_cents):
+     return "standard"
+ 
+ 
+-def _scaled(amount_cents, bps):
+-    return int(amount_cents * bps / 10_000)
+-
+-
+ def rewards(svc):
+     """Store credit each customer has earned on what they spent, by their tier."""
+     totals = reports.customer_totals(svc)
+@@ -36,7 +33,7 @@ def rewards(svc):
+                 "customer_id": customer["id"],
+                 "tier": customer["tier"],
+                 "spent_cents": spent,
+-                "reward_cents": _scaled(spent, REWARD_BPS[customer["tier"]]),
++                "reward_cents": bps_of(spent, REWARD_BPS[customer["tier"]]),
+             }
+         )
+     return found

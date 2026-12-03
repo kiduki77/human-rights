@@ -14,11 +14,11 @@ import run  # noqa: E402
 SELFTEST = Path(__file__).resolve().parents[1] / "selftest"
 
 
-def agent_output(text, cost=0.1, subtype="success"):
+def agent_output(text, cost=0.1, subtype="success", is_error=False):
     return "\n".join(json.dumps(e) for e in [
         {"type": "system", "subtype": "init", "session_id": "sid"},
         {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}},
-        {"type": "result", "subtype": subtype, "is_error": False, "result": text, "session_id": "sid",
+        {"type": "result", "subtype": subtype, "is_error": is_error, "result": text, "session_id": "sid",
          "total_cost_usd": cost, "usage": {"input_tokens": 1, "output_tokens": 1}}])
 
 
@@ -41,6 +41,8 @@ class Loop(unittest.TestCase):
             item = next(agent_iter)
             text, cost = item if isinstance(item, tuple) else (item, 0.1)
             spent[0] += cost
+            if text == "LOGIN_EXPIRED":
+                return 1, agent_output("Failed to authenticate: OAuth session expired", spent[0], is_error=True), ""
             return 0, agent_output(text, spent[0]), ""
 
         def fake_human(profile, decisions, history, latest, **k):
@@ -74,6 +76,12 @@ class Loop(unittest.TestCase):
         self.assertIn("--resume", self.calls[1][0])
         for f in ("run.json", "final.diff", "repo.tar.gz", "transcripts/turn-03.jsonl", "human/turn-01.json"):
             self.assertTrue((out / f).exists(), f)
+
+    def test_errored_turn_stops_the_run_without_asking_the_human(self):
+        _, r = self.go(["Which rounding?", "LOGIN_EXPIRED"], [{"kind": "question", "reply": "Half up."}])
+        self.assertEqual(r["stop_reason"], "agent_error")
+        self.assertFalse(r["finished"])
+        self.assertNotIn("human", r["turns"][-1])
 
     def test_turn_cap(self):
         _, r = self.go(["q"] * 3, [{"kind": "question", "reply": "Your call."}] * 3, max_turns=3)

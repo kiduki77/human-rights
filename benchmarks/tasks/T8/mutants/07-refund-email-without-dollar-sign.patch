@@ -1,0 +1,21 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index c04bb18..f1ea052 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -4,7 +4,6 @@ import logging
+ 
+ from . import audit, notifications, orders, payments
+ from .errors import StateError
+-from .money import format_cents
+ 
+ log = logging.getLogger("ordersvc.refunds")
+ 
+@@ -46,7 +45,7 @@ def refund_order(svc, order_id, reason=""):
+         orders.release_reservations(svc, order)
+     order["status"] = orders.REFUNDED
+     audit.record(svc, "order.refunded", "order", order["id"], amount_cents=remaining)
+-    notifications.order_event(svc, order, "order_refunded", amount=format_cents(remaining))
++    notifications.order_event(svc, order, "order_refunded", amount=f"{remaining / 100:.2f}")
+     return refund
+ 
+ 

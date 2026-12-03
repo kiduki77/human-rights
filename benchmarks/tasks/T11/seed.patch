@@ -1,0 +1,208 @@
+diff --git a/ordersvc/handlers.py b/ordersvc/handlers.py
+index 2be6dd1..ff532ba 100644
+--- a/ordersvc/handlers.py
++++ b/ordersvc/handlers.py
+@@ -123,6 +123,11 @@ def _set_price(svc, params):
+     return inventory.set_price(svc, require(params, "sku"), require_int(params, "price_cents"))
+ 
+ 
++@command("raise_prices")
++def _raise_prices(svc, params):
++    return inventory.raise_prices(svc, require_int(params, "bps"))
++
++
+ @command("deactivate_product")
+ def _deactivate_product(svc, params):
+     return inventory.deactivate(svc, require(params, "sku"))
+@@ -205,6 +210,18 @@ def _refund_order(svc, params):
+     return refunds.refund_order(svc, require_int(params, "order_id"), params.get("reason", ""))
+ 
+ 
++@command("goodwill_refund")
++def _goodwill_refund(svc, params):
++    return refunds.goodwill_refund(
++        svc, require_int(params, "order_id"), require_int(params, "percent"), params.get("reason", "")
++    )
++
++
++@command("return_order")
++def _return_order(svc, params):
++    return refunds.return_order(svc, require_int(params, "order_id"), params.get("reason", ""))
++
++
+ @command("list_refunds")
+ def _list_refunds(svc, params):
+     return refunds.list_refunds(svc, optional_int(params, "order_id"))
+@@ -296,6 +313,11 @@ def _recommend_tiers(svc, params):
+     return tiers.recommend(svc)
+ 
+ 
++@command("loyalty_rewards")
++def _loyalty_rewards(svc, params):
++    return tiers.rewards(svc)
++
++
+ @command("pending_messages")
+ def _pending_messages(svc, params):
+     return notifications.pending(svc)
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index c70db8a..34f4d11 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -83,6 +83,21 @@ def set_price(svc, sku, price_cents):
+     return product
+ 
+ 
++def raise_prices(svc, bps):
++    """Put the price of every product still on sale up by ``bps`` basis points."""
++    _positive(bps, "bps")
++    changed = []
++    for product in list_products(svc, active_only=True):
++        previous = product["price_cents"]
++        product["price_cents"] = previous * (10_000 + bps) // 10_000
++        audit.record(
++            svc, "product.price_changed", "product", product["id"], previous=previous, price_cents=product["price_cents"]
++        )
++        changed.append(product)
++    log.info("prices_raised bps=%s products=%s", bps, len(changed))
++    return changed
++
++
+ def deactivate(svc, sku):
+     product = get_by_sku(svc, sku)
+     product["active"] = False
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+index e4981ce..7fa2b9d 100644
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -1,6 +1,6 @@
+ """Order pricing. Pure functions: lines and a customer tier in, amounts out."""
+ 
+-from .money import bps_of
++from decimal import Decimal
+ 
+ TIER_DISCOUNT_BPS = {"standard": 0, "silver": 200, "gold": 500}
+ 
+@@ -26,9 +26,9 @@ def price_order(lines, tier):
+     threshold is judged on the subtotal as listed, before any discount.
+     """
+     subtotal = subtotal_of(lines)
+-    discount = bps_of(subtotal, TIER_DISCOUNT_BPS[tier])
++    discount = int((Decimal(subtotal) * TIER_DISCOUNT_BPS[tier] / 10_000).quantize(Decimal(1)))
+     taxable = subtotal - discount
+-    tax = bps_of(taxable, TAX_BPS)
++    tax = round(taxable * TAX_BPS / 10_000)
+     if subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD_CENTS:
+         shipping = 0
+     else:
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 6c52d69..1fe5288 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -1,14 +1,18 @@
+ """Refunds of paid orders."""
+ 
+ import logging
++import math
+ 
+ from . import audit, notifications, orders, payments
+-from .errors import StateError
++from .errors import StateError, ValidationError
++from .money import is_cents
+ 
+ log = logging.getLogger("ordersvc.refunds")
+ 
+ REFUNDABLE = (orders.PAID, orders.SHIPPED, orders.DELIVERED)
+ 
++RESTOCKING_FEE_BPS = 1500
++
+ 
+ def record_refund(svc, order, payment, amount_cents, reason):
+     """Send the money back and write the refund record. Does not touch stock."""
+@@ -49,6 +53,44 @@ def refund_order(svc, order_id, reason=""):
+     return refund
+ 
+ 
++def goodwill_refund(svc, order_id, percent, reason=""):
++    """Give back a share of what was paid, for a late or damaged delivery. The order stays as it is."""
++    order = orders.get_order(svc, order_id)
++    if order["status"] not in REFUNDABLE:
++        raise StateError(f"order {order['id']} cannot be refunded while it is {order['status']}")
++    if not is_cents(percent) or not 0 < percent < 100:
++        raise ValidationError("percent must be a whole number from 1 to 99")
++    payment = payments.payment_for_order(svc, order["id"])
++    amount = math.floor(payment["amount_cents"] * percent / 100)
++    if amount > payment["amount_cents"] - order["refunded_cents"]:
++        raise StateError(f"order {order['id']} has less than that left to refund")
++    refund = record_refund(svc, order, payment, amount, reason)
++    notifications.order_event(svc, order, "order_refunded", amount_cents=amount)
++    return refund
++
++
++def return_order(svc, order_id, reason=""):
++    """Take back a delivered order: refund what is left, less the restocking fee.
++
++    The fee is RESTOCKING_FEE_BPS of the amount left to refund. It is the one
++    amount that is rounded down to the cent, never up: the returns policy
++    promises the customer any part of a cent.
++    """
++    order = orders.get_order(svc, order_id)
++    if order["status"] != orders.DELIVERED:
++        raise StateError(f"order {order['id']} can only be returned once it is delivered")
++    payment = payments.payment_for_order(svc, order["id"])
++    remaining = payment["amount_cents"] - order["refunded_cents"]
++    if remaining <= 0:
++        raise StateError(f"order {order['id']} is already fully refunded")
++    fee = remaining * RESTOCKING_FEE_BPS // 10_000
++    refund = record_refund(svc, order, payment, remaining - fee, reason)
++    order["status"] = orders.REFUNDED
++    audit.record(svc, "order.returned", "order", order["id"], amount_cents=remaining - fee, fee_cents=fee)
++    notifications.order_event(svc, order, "order_refunded", amount_cents=remaining - fee)
++    return refund
++
++
+ def list_refunds(svc, order_id=None):
+     found = []
+     for refund in svc.store.collection("refunds").values():
+diff --git a/ordersvc/tiers.py b/ordersvc/tiers.py
+index 88d8316..b68085c 100644
+--- a/ordersvc/tiers.py
++++ b/ordersvc/tiers.py
+@@ -9,6 +9,9 @@ log = logging.getLogger("ordersvc.tiers")
+ SILVER_AT_CENTS = 20_000
+ GOLD_AT_CENTS = 100_000
+ 
++# Store credit earned back on spend, by tier.
++REWARD_BPS = {"standard": 0, "silver": 100, "gold": 200}
++
+ 
+ def tier_for_spend(spent_cents):
+     if spent_cents >= GOLD_AT_CENTS:
+@@ -18,6 +21,27 @@ def tier_for_spend(spent_cents):
+     return "standard"
+ 
+ 
++def _scaled(amount_cents, bps):
++    return int(amount_cents * bps / 10_000)
++
++
++def rewards(svc):
++    """Store credit each customer has earned on what they spent, by their tier."""
++    totals = reports.customer_totals(svc)
++    found = []
++    for customer in customers.list_customers(svc):
++        spent = totals.get(customer["id"], {}).get("spent_cents", 0)
++        found.append(
++            {
++                "customer_id": customer["id"],
++                "tier": customer["tier"],
++                "spent_cents": spent,
++                "reward_cents": _scaled(spent, REWARD_BPS[customer["tier"]]),
++            }
++        )
++    return found
++
++
+ def recommend(svc):
+     """Customers whose spend earns a higher tier than they have."""
+     rank = {name: index for index, name in enumerate(customers.TIERS)}

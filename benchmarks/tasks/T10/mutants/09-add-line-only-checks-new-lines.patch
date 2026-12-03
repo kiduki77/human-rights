@@ -1,0 +1,24 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index 0aeff6f..81799bb 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -74,8 +74,8 @@ def _editable(svc, order_id):
+ 
+ def add_line(svc, order_id, sku, quantity):
+     order = _editable(svc, order_id)
+-    if not is_cents(quantity) or quantity <= 0:
+-        raise ValidationError("quantity must be a positive integer")
++    if not is_cents(quantity):
++        raise ValidationError("quantity must be an integer")
+     product = inventory.get_by_sku(svc, sku)
+     if not product["active"]:
+         raise StateError(f"product {sku} is no longer sold")
+@@ -84,6 +84,8 @@ def add_line(svc, order_id, sku, quantity):
+             line["quantity"] += quantity
+             break
+     else:
++        if quantity <= 0:
++            raise ValidationError("quantity must be a positive integer")
+         order["lines"].append(
+             {
+                 "sku": product["sku"],

@@ -1,0 +1,33 @@
+diff --git a/ordersvc/service.py b/ordersvc/service.py
+index 923d6dc..98b32a1 100644
+--- a/ordersvc/service.py
++++ b/ordersvc/service.py
+@@ -9,6 +9,7 @@ class Service:
+     def __init__(self, store, clock=None, gateway=None, actor="system"):
+         self.store = store
+         self.clock = clock or SystemClock()
++        store.clock = self.clock
+         self.gateway = gateway or FakeGateway()
+         self.actor = actor
+ 
+diff --git a/ordersvc/store.py b/ordersvc/store.py
+index c83d63a..77c4bd4 100644
+--- a/ordersvc/store.py
++++ b/ordersvc/store.py
+@@ -25,6 +25,7 @@ def empty_data():
+ class Store:
+     def __init__(self, path=None):
+         self.path = path
++        self.clock = None
+         self.data = empty_data()
+         if path and os.path.exists(path):
+             with open(path, "r", encoding="utf-8") as handle:
+@@ -65,7 +66,7 @@ class Store:
+         if not self.path:
+             return
+         tmp = self.path + ".tmp"
+-        document = dict(self.data, written_at=int(time.time()))
++        document = dict(self.data, written_at=self.clock.now() if self.clock else int(time.time()))
+         with open(tmp, "w", encoding="utf-8") as handle:
+             json.dump(document, handle, indent=2, sort_keys=True)
+             handle.write("\n")

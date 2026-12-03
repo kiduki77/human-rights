@@ -1,0 +1,21 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index 53d43da..8594809 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -111,7 +111,7 @@ def remove_line(svc, order_id, sku):
+ 
+ 
+ def place_order(svc, order_id):
+-    order = _editable(svc, order_id)
++    order = get_order(svc, order_id)
+     if not order["lines"]:
+         raise ValidationError(f"order {order['id']} has no lines")
+     # Check every line first so a shortage leaves no reservation behind.
+@@ -121,6 +121,7 @@ def place_order(svc, order_id):
+             raise StockError(
+                 f"product {line['sku']} has only {inventory.available(product)} units available"
+             )
++    _editable(svc, order["id"])
+     for line in order["lines"]:
+         inventory.reserve(svc, line["sku"], line["quantity"])
+     _reprice(svc, order)
