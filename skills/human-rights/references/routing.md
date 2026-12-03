@@ -203,9 +203,9 @@ the wrong source):
 
 1. **State the defect as the rule it breaks**: "dates shown to people are zero-padded ISO dates", "every
    event time comes from the service clock". A rule names what must be true everywhere, not where you saw it
-   fail. Take it at the width the person means, not the width of their example: "a cancelled order is done"
-   is said about the order they saw; the rule is that a finished order (cancelled, refunded) takes no more
-   changes, and that no command acts on an order in a state where it makes no sense.
+   fail. Take it at the width the person means, not the width of their example: "an archived project can still be
+   edited" is said about the project they saw; the rule is that a finished record (archived, closed, deleted)
+   takes no more changes, and that no command acts on a record in a state where it makes no sense.
 2. **Search for the rule, not the line.** Look for every place that produces, checks or shows the thing
    the rule is about, and read how each one does it: a different expression, a check on the wrong value, a
    check that tests `== 0` where it needs `<= 0`, a helper that copies the bug. Say which searches you ran.
