@@ -277,6 +277,10 @@ def guards(feature: Feature, st: Dict[str, Any], target: str) -> List[str]:
 
     if target == "executing":
         problems += [f"[unresolved requirement] {q}" for q in _open_blocking_questions(req)]
+        if mode == "L1" and st.get("plan_gate") and not (st.get("approvals") or {}).get("plan"):
+            problems.append("this L1 change is on a risky path: show the plan in chat and wait for the human's "
+                            "approval, then record it with `hr approve plan --quote \"<their words>\"`, which starts "
+                            "the work")
         if st["required_gates"].get("design") and not deferred and not design_status(feature, st)["valid"]:
             problems.append("no valid design approval (the human approves in chat; recorded with `hr approve design --quote`)")
 

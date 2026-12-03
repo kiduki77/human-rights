@@ -34,6 +34,7 @@ routing:
   design_gate_modes: [L2, L3]
   final_gate_modes: [L3]
   l2_design_gate_min_arch: 2
+  risk_only_l1: true
   intent_only_modes: []
 
 github:

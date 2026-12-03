@@ -132,6 +132,18 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
             gates.append({"gate": "design", "reason": APPROVAL_FLAGS[f], "sticky": True, "flag": f})
             gates.append({"gate": "final", "reason": APPROVAL_FLAGS[f], "sticky": True, "flag": f})
 
+    # A clear, contained change that reaches L2 only because it sits on a risky path (risk 2, every other axis
+    # at most 1, no flag, no raise from the module's history) stays at L1 with one human gate: the plan, approved
+    # in chat before any edit. The owner's floor and policy below still raise it; `routing.risk_only_l1: false`
+    # turns this off.
+    plan_gate = False
+    rc = config.get("routing", {})
+    if (mode == "L2" and not flags and eff["risk"] == 2 and rc.get("risk_only_l1", True)
+            and not (history or {}).get("bump") and all(v <= 1 for k, v in eff.items() if k != "risk")):
+        mode, plan_gate = "L1", True
+        reasons.append("only risk is 2 (a risky path, the change itself clear and contained): L1 with the plan "
+                       "approved by the human in chat before any edit (`hr approve plan --quote`)")
+
     raised_from = None
     top = floor_level(floor_hits)
     if top and MODES.index(top) > MODES.index(mode):
@@ -150,7 +162,8 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
                 for gate in ("design", "final"):
                     gates.append({"gate": gate, "reason": f"owner {label} `{hit['pattern']}`", "sticky": True})
 
-    rc = config.get("routing", {})
+    if MODES.index(mode) > MODES.index("L1"):
+        plan_gate = False  # the floor or the policy raised it: the design gate takes over
     if mode in (rc.get("design_gate_modes") or []):
         gates.append({"gate": "design", "reason": f"{mode} policy", "sticky": False})
     if mode in (rc.get("final_gate_modes") or []):
@@ -164,6 +177,7 @@ def route(axes: Dict[str, Any], flags: List[str], config: Dict[str, Any], floor_
         "effective_scores": eff,
         "flags": sorted(set(flags)),
         "gates": gates,
+        "plan_gate": plan_gate,
         "reasons": reasons,
         "floor": {"hits": list(floor_hits), "raised_from": raised_from},
         "history": history,
@@ -180,6 +194,7 @@ def apply_route(state: Dict[str, Any], result: Dict[str, Any], ts: str) -> List[
         "design": any(g["gate"] == "design" for g in merged),
         "final": any(g["gate"] == "final" for g in merged),
     }
+    state["plan_gate"] = bool(result.get("plan_gate")) and not kept_sticky
     mode = result["mode"]
     if kept_sticky and any(g.get("flag") in SAFETY_FLAGS for g in kept_sticky) and mode != "L3":
         notes.append("A safety flag was already triggered; staying at L3 (never auto-released).")
