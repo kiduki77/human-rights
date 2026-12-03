@@ -1510,3 +1510,21 @@ is still one record and one command.
   for it.
 - **Chosen conservatively.** Guidance only, no runtime check: the runtime cannot tell a defect report from a feature
   request or judge whether two places break the same rule.
+
+## A risk-only change stays L1, and L1 reads less
+
+- **Measured.** On a four-line fix that adds state checks before a card charge, the plugin went to L2 only
+  because `risk` was 2 (the payment path): design approval, an Opus plan review run twice, an Opus code review and
+  a final approval, $2.56 against $0.09 for plain Claude Code. The Opus reviewers were 42% of it. L1 runs cost 3 to 5
+  times plain Claude Code; each tool call re-reads the context, which held the 30 KB SKILL.md and, read to score the
+  axes, the 23 KB routing.md.
+- **What changed.** A change whose only axis at 2 is `risk`, with no flag and no history raise, stays L1 with one
+  gate: the human approves the plan in chat before any edit (`hr approve plan --quote`, accepted only for a message
+  after the classification; `hr transition executing` refuses until then). Flags, the floor and the policy still
+  route to L2 or L3, and `routing.risk_only_l1: false` restores the old rule. `irreversible_external` now names a
+  change that adds or alters an irreversible external action, not one that only refuses it in more cases.
+  SKILL.md moves the group and L2/L3 playbooks to `references/playbooks.md`, sub-agents to
+  `references/subagents.md` and the post-approval defect records to `documents.md`, and carries a short axis table
+  so L0 and L1 do not open routing.md. L0 and L1 chat reports are capped at 8 and 10 lines.
+- **Chosen by the owner.** The owner set the budget at three times plain Claude Code and chose this rule over a
+  leaner L2 for every feature: ambiguous features keep the full L2/L3 process.

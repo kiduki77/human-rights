@@ -20,6 +20,12 @@ makes a change look safer than it is. If you are sure, confirm it and send `conf
 
 - **L3**: `risk` >= 3, or `architecture` >= 3, or four or more axes >= 2, or any safety flag.
 - **L2**: any of `scope`, `architecture`, `risk`, `dependency`, `ambiguity` >= 2, or any approval flag.
+- **L1 with a plan approval**: `risk` = 2 and every other axis at most 1, with no flag and no raise from the
+  module's history. The change is clear and contained and only its path is risky (payments, stored data), so
+  it skips the documents, reviewers and final approval of L2, but the human approves the plan in chat before
+  any edit: `hr approve plan --quote "<their words>"` records it and starts the work, and `hr transition
+  executing` refuses until then. The owner's floor and policy still raise it to L2 or L3, and
+  `routing.risk_only_l1: false` in `config.yaml` turns this off.
 - **L1**: any axis at 1.
 - **L0**: every axis 0.
 
@@ -35,9 +41,10 @@ Gates: L2 and L3 require design approval, and L3 also final approval (`routing.d
 | `auth` | authentication / authorization logic | approval required, at least L2 (L3 if `risk` = 3) |
 | `secrets` | creating, storing or transmitting secrets | same |
 | `destructive_migration` | data deletion, irreversible schema change | same |
-| `irreversible_external` | payments, sending email, external deploys, other irreversible external actions | same |
+| `irreversible_external` | the change adds or alters an irreversible external action: what a payment charges, an email sends, a deploy pushes, and when | same |
 
-Add a flag when in doubt. Once a flag gate has triggered, the runtime keeps it across reclassification
+Add a flag when in doubt. A change that only makes the code refuse such an action in more cases (a new state
+check before a charge) adds or alters no external action: score its `risk` instead. Once a flag gate has triggered, the runtime keeps it across reclassification
 (sticky).
 
 ### Check packs: what to verify for a flag

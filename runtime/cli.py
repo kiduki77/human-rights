@@ -1254,6 +1254,8 @@ def cmd_approve(ws: Workspace, args) -> int:
 
     f = _feature(ws, args)
     _revalidate(f)
+    if args.gate == "plan":
+        return _approve_plan(ws, f, args)
     expected = GATE_STATES[args.gate]
     current = f.state()["state"]
     if current != expected:
@@ -1297,6 +1299,34 @@ def cmd_approve(ws: Workspace, args) -> int:
         print(f"final approval recorded: {by} via {who['via']} | commit {rec['commit_sha'][:10]}")
         machine.transition(f, "ready_to_merge", "final approval", actor=f"human:{by}")
         print("state -> ready_to_merge (merging follows repository rules and `hr merge-check`)")
+    return 0
+
+
+PLAN_GATE_STATES = ("triaging", "clarifying", "investigating", "planning")
+
+
+def _approve_plan(ws: Workspace, f: Feature, args) -> int:
+    """L1 with a plan gate: the human approved the plan shown in chat. Recorded, then the feature starts."""
+    from runtime import human
+    from runtime.state import machine
+
+    st = f.state()
+    if not st.get("plan_gate"):
+        raise GateError("no plan approval is required here: `hr classify` sets it only for an L1 change on a risky "
+                        "path. Use `hr approve design` or `hr approve final` at their states")
+    if st["state"] not in PLAN_GATE_STATES:
+        raise GateError(f"plan approval comes before any edit (current state: {st['state']})")
+    # The plan is shown after the classification, so only a message after it can approve it.
+    who = human.resolve(ws, args.by, args.quote, (st.get("routing") or {}).get("classified_at"))
+    proof = human.proof_fields(who)
+    rec = {"approver": who["by"], "approved_at": now(), "note": args.note or "", **proof}
+    ev = f.emit("approval_granted", gate="plan", approver=who["by"], actor=f"human:{who['by']}", **proof)
+    rec["event_hash"] = ev["hash"]
+    st["approvals"]["plan"] = rec
+    f.save_state(st)
+    print(f"plan approval recorded: {who['by']} via {who['via']}")
+    machine.transition(f, "executing", "plan approved", actor=f"human:{who['by']}")
+    print("state -> executing")
     return 0
 
 
@@ -2580,8 +2610,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--fix-task")
     sp.add_argument("--retest")
     sp.add_argument("--json", action="store_true")
-    sp = add("approve", cmd_approve, "[human decision: --by, or --quote from chat] design / final / split approval")
-    sp.add_argument("gate", choices=("design", "final", "split"))
+    sp = add("approve", cmd_approve, "[human decision: --by, or --quote from chat] plan / design / final / split approval")
+    sp.add_argument("gate", choices=("plan", "design", "final", "split"))
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
     sp.add_argument("--flag", nargs="+", metavar="ID", help="items the human pointed out in that message")

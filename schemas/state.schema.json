@@ -311,6 +311,12 @@
             "object",
             "null"
           ]
+        },
+        "plan": {
+          "type": [
+            "object",
+            "null"
+          ]
         }
       },
       "additionalProperties": true,
