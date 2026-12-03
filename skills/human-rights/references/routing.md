@@ -203,7 +203,9 @@ the wrong source):
 
 1. **State the defect as the rule it breaks**: "dates shown to people are zero-padded ISO dates", "every
    event time comes from the service clock". A rule names what must be true everywhere, not where you saw it
-   fail.
+   fail. Take it at the width the person means, not the width of their example: "a cancelled order is done"
+   is said about the order they saw; the rule is that a finished order (cancelled, refunded) takes no more
+   changes, and that no command acts on an order in a state where it makes no sense.
 2. **Search for the rule, not the line.** Look for every place that produces, checks or shows the thing
    the rule is about, and read how each one does it: a different expression, a check on the wrong value, a
    check that tests `== 0` where it needs `<= 0`, a helper that copies the bug. Say which searches you ran.
@@ -212,7 +214,9 @@ the wrong source):
    - **Looks alike, meant to differ**: its docstring, a test, the domain or a caller needs it as it is (a
      machine-readable export that must keep raw numbers, a signed adjustment that must accept negatives, a
      timestamp that must be real time). It stays out, and you cite that evidence.
-   - **Not sure**: ask, with what you would do by default.
+   - **Not sure**: fix it by default and say so, as for a same-defect place. Ask first only when fixing it
+     could break something a person or a caller relies on. "You only asked about X" is never a reason to
+     default to leaving it.
 4. **Say both lists before you change code**, at every level: in the L0 note or the L1 plan ("You named A
    and B. The same defect is in C, D and E, and I will fix them too. F looks the same but keeps raw cents
    because the accounting import reads it"), or in the first clarifying round at L2 and L3. Then go on: a
