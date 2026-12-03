@@ -141,6 +141,16 @@ Each row also has its own slash command: `/hrs:init`, `/hrs:new`, `:status`, `:l
    by. A place that shows, computes, stores or sends the same thing is affected even when it never calls the
    code you will edit, so a reference search does not find it. What you find is part of the `scope` and
    `dependency` evidence. See [routing](references/routing.md#other-places-that-use-the-same-thing).
+   **When the request reports something broken, look for the same defect where the person did not look.**
+   People name the places they saw; the same mistake usually sits in places they never opened, and they mean
+   all of it. State the defect as the rule that is broken ("a quantity must be positive", not "the check in
+   `add_line`"), and search for every place that breaks that rule in any form: a different check, a check on
+   the wrong value, a helper, an inline expression. Sort what you find: a place that breaks the same rule is
+   **in scope by default**; a place that only looks alike but is meant to differ (its docstring, a test or the
+   domain says so) stays out, with that evidence. Say both lists before you change code, at every level, L0
+   included: in the L1 plan, the L0 note, or the first clarifying round. Never leave a place with the same
+   defect for the completion summary as "not asked for". If the person narrows the scope, record that. See
+   [routing](references/routing.md#the-same-defect-elsewhere).
    **Let the runtime look first.** `hr classify --probe --paths <the files you expect to touch>` lists, with
    no model, the files that usually change together with them, the floor and policy rules they hit, the
    surfaces an invariant links to and any sensitive paths. At L2 and L3 each co-changed file and each linked
@@ -214,7 +224,8 @@ Full rules: [splitting](references/splitting.md).
 `triaging → executing → verifying_tasks → completed`. No approvals, no questions, no Issues.
 
 1. `hr transition executing`
-2. Make the minimal change. If it turns out to affect shared code, stop and reclassify.
+2. Make the minimal change that fixes every place with the same defect (§3 step 2). If it turns out to
+   affect shared code, stop and reclassify.
 3. Run the cheapest real check through the runtime:
    `hr verify --adhoc "<build / lint / related test command>" --title "<what>"`. For UI, check in a
    browser when you can and note the screenshot path.
@@ -226,7 +237,8 @@ Full rules: [splitting](references/splitting.md).
 ### L1 Focused: short plan, targeted verification
 
 Same as L0, except: before implementing, show a 3-6 line plan in chat (what, where, how it will be
-verified) and pick the targeted test up front. If `hr` requires no gate, proceed without approval. If the
+verified, and for a reported defect the other places with it that you will fix and the look-alikes you will
+leave) and pick the targeted test up front. If `hr` requires no gate, proceed without approval. If the
 behaviour had no test, prefer adding a regression test. The completion report in `overview.md` is 15-40
 lines, and its size line comes from `hr render`, as at L0.
 
@@ -249,6 +261,8 @@ lines, and its size line comes from `hr render`, as at L0.
   the conventions.
 - For L2 without a design gate, go straight from `planning` to `executing`. `plan-check` must still pass.
 - L3 runs every step. Design and final approvals are both mandatory.
+- Each other place with a reported defect (§3 step 2) is a requirement with its own acceptance, so the
+  plan, its tests and the code review all see why that place changes.
 - Stop asking questions when the
   [requirements readiness gate](references/elicitation.md#requirements-readiness-gate) passes. A question
   count or your own confidence doesn't count.

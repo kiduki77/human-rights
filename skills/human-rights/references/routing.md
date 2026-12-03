@@ -189,6 +189,42 @@ This costs a few searches, so do it for L0 too. At L0 and L1 the result goes int
 ("Other places that use it"). At L2 and L3 it becomes the impact table: see
 [investigation](investigation.md#impact-other-places-that-use-it).
 
+## The same defect elsewhere
+
+The search above follows what a change touches. A bug report needs a second search, which follows the
+mistake. "The report header and the CSV export show dates as 2024-1-5" names two places. The person saw those
+two because they opened them. The audit log, the reminder e-mail and the invoice footer each format a date by
+hand too, one with `str(d.month)`, one with a `%-m` format, one through a local helper. None of them calls the
+code you were pointed at, and a search for the text of the bad line finds one of the three. What the person
+means is "dates come out wrong", and they mean all of them.
+
+When the request reports something broken (wrong output, accepted bad input, a missing check, a value from
+the wrong source):
+
+1. **State the defect as the rule it breaks**: "dates shown to people are zero-padded ISO dates", "every
+   event time comes from the service clock". A rule names what must be true everywhere, not where you saw it
+   fail.
+2. **Search for the rule, not the line.** Look for every place that produces, checks or shows the thing
+   the rule is about, and read how each one does it: a different expression, a check on the wrong value, a
+   check that tests `== 0` where it needs `<= 0`, a helper that copies the bug. Say which searches you ran.
+3. **Sort each place.**
+   - **Same defect**: it breaks the same rule for the same reason. It is in scope by default.
+   - **Looks alike, meant to differ**: its docstring, a test, the domain or a caller needs it as it is (a
+     machine-readable export that must keep raw numbers, a signed adjustment that must accept negatives, a
+     timestamp that must be real time). It stays out, and you cite that evidence.
+   - **Not sure**: ask, with what you would do by default.
+4. **Say both lists before you change code**, at every level: in the L0 note or the L1 plan ("You named A
+   and B. The same defect is in C, D and E, and I will fix them too. F looks the same but keeps raw cents
+   because the accounting import reads it"), or in the first clarifying round at L2 and L3. Then go on: a
+   person who did not know about C, D and E still wants them fixed, and can narrow the scope in reply.
+5. **Record it.** The places you fix count toward `scope` when you classify. At L2 and L3 each one is a
+   requirement with its own acceptance and test. If the person narrows the scope, the places they drop go
+   into `scope.out` with their words, not into the completion summary as "not asked for".
+
+A same-defect place that you found and left alone without the person's say is the failure this section
+exists to prevent. Fixing a look-alike that was meant to differ is the opposite failure, and the evidence
+in step 3 is what keeps you out of it.
+
 ## The pre-probe: what the runtime finds without a model
 
 Before you score, run `hr classify --probe --paths <the files you expect to touch>`. It costs no tokens and
