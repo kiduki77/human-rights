@@ -1,0 +1,1 @@
+Prices look broken on the invoice and in the order confirmation email. For an order of two T-shirts the invoice line says $40.0 and the email says "Your order total is $48.3", it should be $40.00 and $48.30. Please fix.

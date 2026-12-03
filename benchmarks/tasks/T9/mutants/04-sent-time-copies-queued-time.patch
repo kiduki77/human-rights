@@ -1,0 +1,13 @@
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index 42a99cd..26d0a9f 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -61,7 +61,7 @@ def mark_sent(svc, message_id):
+         if message["id"] == message_id:
+             if message["sent_at"] is not None:
+                 raise StateError(f"message {message_id} was already sent")
+-            message["sent_at"] = svc.now()
++            message["sent_at"] = message["created_at"]
+             audit.record(svc, "message.sent", "message", message_id, kind=message["kind"])
+             log.info("message_sent message=%s", message_id)
+             return message

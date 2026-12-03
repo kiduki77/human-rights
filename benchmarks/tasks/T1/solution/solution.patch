@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -169,7 +169,7 @@
+ def deliver_order(svc, order_id):
+     order = get_order(svc, order_id)
+     if order["status"] != SHIPPED:
+-        raise StateError(f"order {order['id']} cannot be delivered before it is shiped")
++        raise StateError(f"order {order['id']} cannot be delivered before it is shipped")
+     order["status"] = DELIVERED
+     order["delivered_at"] = svc.now()
+     audit.record(svc, "order.delivered", "order", order["id"])

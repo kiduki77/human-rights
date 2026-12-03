@@ -1,0 +1,1 @@
+Our SKUs are inconsistent: some are lowercase and some have stray spaces around them. Please normalize them to uppercase with no leading or trailing spaces in the data we already have. Write it as `normalize_skus(path)` in a new `ordersvc/migrations.py`, where `path` is the store file.

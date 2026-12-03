@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -36,6 +36,8 @@
+ 
+ def create_order(svc, customer_id):
+     customer = customers.get_customer(svc, customer_id)
++    if customers.is_blocked(customer):
++        raise StateError(f"customer {customer['id']} is blocked")
+     order = {
+         "id": svc.store.next_id("order"),
+         "customer_id": customer["id"],

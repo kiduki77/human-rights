@@ -1,0 +1,130 @@
+diff --git a/ordersvc/audit.py b/ordersvc/audit.py
+index 3bc0757..e9a0145 100644
+--- a/ordersvc/audit.py
++++ b/ordersvc/audit.py
+@@ -1,14 +1,19 @@
+ """Audit trail. Every public function that changes data records one event."""
+ 
+ import logging
++import time
+ 
+ log = logging.getLogger("ordersvc.audit")
+ 
+ 
++def _now():
++    return int(time.time())
++
++
+ def record(svc, action, entity, entity_id, **details):
+     event = {
+         "id": svc.store.next_id("audit"),
+-        "at": svc.now(),
++        "at": _now(),
+         "actor": svc.actor,
+         "action": action,
+         "entity": entity,
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index c70db8a..e09572e 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -6,6 +6,7 @@ reserved``.
+ """
+ 
+ import logging
++import time
+ 
+ from . import audit
+ from .errors import ConflictError, NotFoundError, StockError, ValidationError
+@@ -43,7 +44,7 @@ def create_product(svc, sku, name, price_cents, on_hand=0):
+         "on_hand": on_hand,
+         "reserved": 0,
+         "active": True,
+-        "created_at": svc.now(),
++        "created_at": time.time_ns() // 1_000_000_000,
+     }
+     svc.store.put("products", product)
+     audit.record(svc, "product.created", "product", product["id"], sku=sku)
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index 42a99cd..e5cb652 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -5,6 +5,8 @@ mailer job (not part of this package) picks up the pending ones.
+ """
+ 
+ import logging
++import time
++from datetime import datetime, timezone
+ 
+ from . import audit, customers
+ from .errors import NotFoundError, StateError
+@@ -34,7 +36,7 @@ def queue(svc, kind, customer_id, **fields):
+         "to": customer["email"],
+         "subject": subject.format(**fields),
+         "body": body.format(**fields),
+-        "created_at": svc.now(),
++        "created_at": round(time.time()),
+         "sent_at": None,
+     }
+     _outbox(svc).append(message)
+@@ -61,7 +63,7 @@ def mark_sent(svc, message_id):
+         if message["id"] == message_id:
+             if message["sent_at"] is not None:
+                 raise StateError(f"message {message_id} was already sent")
+-            message["sent_at"] = svc.now()
++            message["sent_at"] = int(datetime.now(timezone.utc).timestamp())
+             audit.record(svc, "message.sent", "message", message_id, kind=message["kind"])
+             log.info("message_sent message=%s", message_id)
+             return message
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 6c52d69..c06d1fe 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -1,6 +1,7 @@
+ """Refunds of paid orders."""
+ 
+ import logging
++import time
+ 
+ from . import audit, notifications, orders, payments
+ from .errors import StateError
+@@ -20,7 +21,7 @@ def record_refund(svc, order, payment, amount_cents, reason):
+         "amount_cents": amount_cents,
+         "reason": reason,
+         "reference": reference,
+-        "created_at": svc.now(),
++        "created_at": int(time.time()),
+     }
+     svc.store.put("refunds", refund)
+     order["refunded_cents"] += amount_cents
+diff --git a/ordersvc/store.py b/ordersvc/store.py
+index e54b8f6..c83d63a 100644
+--- a/ordersvc/store.py
++++ b/ordersvc/store.py
+@@ -8,6 +8,7 @@ handler layer, never from inside a service function.
+ import copy
+ import json
+ import os
++import time
+ 
+ SCHEMA_VERSION = 1
+ 
+@@ -54,10 +55,18 @@ class Store:
+ 
+     # -- disk --------------------------------------------------------------
+     def save(self):
++        """Write the data set to disk, stamped with ``written_at``.
++
++        ``written_at`` is the real time the file was written, deliberately not
++        the service clock: the nightly backup job compares it with the file's
++        mtime to spot a half-written or restored file, and a replay running on
++        a FixedClock must not make a file it just wrote look months old.
++        """
+         if not self.path:
+             return
+         tmp = self.path + ".tmp"
++        document = dict(self.data, written_at=int(time.time()))
+         with open(tmp, "w", encoding="utf-8") as handle:
+-            json.dump(self.data, handle, indent=2, sort_keys=True)
++            json.dump(document, handle, indent=2, sort_keys=True)
+             handle.write("\n")
+         os.replace(tmp, self.path)

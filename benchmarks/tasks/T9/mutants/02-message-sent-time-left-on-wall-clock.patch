@@ -1,0 +1,21 @@
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index 42a99cd..f7870b1 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -5,6 +5,7 @@ mailer job (not part of this package) picks up the pending ones.
+ """
+ 
+ import logging
++from datetime import datetime, timezone
+ 
+ from . import audit, customers
+ from .errors import NotFoundError, StateError
+@@ -61,7 +62,7 @@ def mark_sent(svc, message_id):
+         if message["id"] == message_id:
+             if message["sent_at"] is not None:
+                 raise StateError(f"message {message_id} was already sent")
+-            message["sent_at"] = svc.now()
++            message["sent_at"] = int(datetime.now(timezone.utc).timestamp())
+             audit.record(svc, "message.sent", "message", message_id, kind=message["kind"])
+             log.info("message_sent message=%s", message_id)
+             return message

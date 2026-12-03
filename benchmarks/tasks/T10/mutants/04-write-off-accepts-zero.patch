@@ -1,0 +1,14 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index b9fa8b7..70d2b97 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -104,7 +104,8 @@ def receive_stock(svc, sku, quantity, note=""):
+ def write_off(svc, sku, quantity, reason):
+     """Remove units that were lost or damaged. Reserved units cannot be written off."""
+     product = get_by_sku(svc, sku)
+-    _positive(quantity)
++    if not is_cents(quantity) or quantity < 0:
++        raise ValidationError("quantity must not be negative")
+     if quantity > available(product):
+         raise StockError(f"product {sku} has only {available(product)} units free to write off")
+     product["on_hand"] -= quantity

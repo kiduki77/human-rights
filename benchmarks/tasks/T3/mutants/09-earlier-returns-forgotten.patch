@@ -1,0 +1,12 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -87,7 +87,7 @@
+         line = by_sku.get(sku)
+         if line is None:
+             raise NotFoundError(f"order {order['id']} has no line for {sku}")
+-        left = line["quantity"] - returned.get(sku, 0)
++        left = line["quantity"]
+         if quantity > left:
+             raise ValidationError(f"order {order['id']} has only {left} units of {sku} left to refund")
+         value += quantity * line["unit_price_cents"]

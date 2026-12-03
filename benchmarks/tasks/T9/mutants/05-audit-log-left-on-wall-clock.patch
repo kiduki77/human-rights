@@ -1,0 +1,21 @@
+diff --git a/ordersvc/audit.py b/ordersvc/audit.py
+index 3bc0757..352edfd 100644
+--- a/ordersvc/audit.py
++++ b/ordersvc/audit.py
+@@ -1,6 +1,7 @@
+ """Audit trail. Every public function that changes data records one event."""
+ 
+ import logging
++import time
+ 
+ log = logging.getLogger("ordersvc.audit")
+ 
+@@ -8,7 +9,7 @@ log = logging.getLogger("ordersvc.audit")
+ def record(svc, action, entity, entity_id, **details):
+     event = {
+         "id": svc.store.next_id("audit"),
+-        "at": svc.now(),
++        "at": int(time.time()),
+         "actor": svc.actor,
+         "action": action,
+         "entity": entity,

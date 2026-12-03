@@ -1,0 +1,98 @@
+diff --git a/ordersvc/audit.py b/ordersvc/audit.py
+index e9a0145..3bc0757 100644
+--- a/ordersvc/audit.py
++++ b/ordersvc/audit.py
+@@ -1,19 +1,14 @@
+ """Audit trail. Every public function that changes data records one event."""
+ 
+ import logging
+-import time
+ 
+ log = logging.getLogger("ordersvc.audit")
+ 
+ 
+-def _now():
+-    return int(time.time())
+-
+-
+ def record(svc, action, entity, entity_id, **details):
+     event = {
+         "id": svc.store.next_id("audit"),
+-        "at": _now(),
++        "at": svc.now(),
+         "actor": svc.actor,
+         "action": action,
+         "entity": entity,
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index e09572e..c70db8a 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -6,7 +6,6 @@ reserved``.
+ """
+ 
+ import logging
+-import time
+ 
+ from . import audit
+ from .errors import ConflictError, NotFoundError, StockError, ValidationError
+@@ -44,7 +43,7 @@ def create_product(svc, sku, name, price_cents, on_hand=0):
+         "on_hand": on_hand,
+         "reserved": 0,
+         "active": True,
+-        "created_at": time.time_ns() // 1_000_000_000,
++        "created_at": svc.now(),
+     }
+     svc.store.put("products", product)
+     audit.record(svc, "product.created", "product", product["id"], sku=sku)
+diff --git a/ordersvc/notifications.py b/ordersvc/notifications.py
+index e5cb652..42a99cd 100644
+--- a/ordersvc/notifications.py
++++ b/ordersvc/notifications.py
+@@ -5,8 +5,6 @@ mailer job (not part of this package) picks up the pending ones.
+ """
+ 
+ import logging
+-import time
+-from datetime import datetime, timezone
+ 
+ from . import audit, customers
+ from .errors import NotFoundError, StateError
+@@ -36,7 +34,7 @@ def queue(svc, kind, customer_id, **fields):
+         "to": customer["email"],
+         "subject": subject.format(**fields),
+         "body": body.format(**fields),
+-        "created_at": round(time.time()),
++        "created_at": svc.now(),
+         "sent_at": None,
+     }
+     _outbox(svc).append(message)
+@@ -63,7 +61,7 @@ def mark_sent(svc, message_id):
+         if message["id"] == message_id:
+             if message["sent_at"] is not None:
+                 raise StateError(f"message {message_id} was already sent")
+-            message["sent_at"] = int(datetime.now(timezone.utc).timestamp())
++            message["sent_at"] = svc.now()
+             audit.record(svc, "message.sent", "message", message_id, kind=message["kind"])
+             log.info("message_sent message=%s", message_id)
+             return message
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index c06d1fe..6c52d69 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -1,7 +1,6 @@
+ """Refunds of paid orders."""
+ 
+ import logging
+-import time
+ 
+ from . import audit, notifications, orders, payments
+ from .errors import StateError
+@@ -21,7 +20,7 @@ def record_refund(svc, order, payment, amount_cents, reason):
+         "amount_cents": amount_cents,
+         "reason": reason,
+         "reference": reference,
+-        "created_at": int(time.time()),
++        "created_at": svc.now(),
+     }
+     svc.store.put("refunds", refund)
+     order["refunded_cents"] += amount_cents

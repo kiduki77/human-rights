@@ -1,0 +1,22 @@
+diff --git a/ordersvc/payments.py b/ordersvc/payments.py
+index 2b298cd..9b1b508 100644
+--- a/ordersvc/payments.py
++++ b/ordersvc/payments.py
+@@ -3,7 +3,7 @@
+ import logging
+ 
+ from . import audit, orders
+-from .errors import NotFoundError, PaymentError, StateError
++from .errors import NotFoundError, PaymentError, StateError, ValidationError
+ 
+ log = logging.getLogger("ordersvc.payments")
+ 
+@@ -34,6 +34,8 @@ def pay_order(svc, order_id, token="tok_visa", method="card"):
+     order = orders.get_order(svc, order_id)
+     if order["status"] == orders.DRAFT:
+         raise StateError(f"order {order['id']} must be placed before it is paid")
++    if order["status"] == orders.CANCELLED:
++        raise ValidationError(f"order {order['id']} was cancelled")
+     if order["status"] != orders.PLACED:
+         raise StateError(f"order {order['id']} cannot be paid while it is {order['status']}")
+     reference = svc.gateway.charge(order["total_cents"], token)

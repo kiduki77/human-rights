@@ -1,0 +1,36 @@
+decisions:
+  - id: t5-conflicts
+    question: What happens if two products would end up with the same SKU after normalizing, for example mug-1 and MUG-1
+    answer: The migration stops with an error and writes nothing. It does not merge or rename products. A person sorts out the duplicates and runs it again.
+    label: default
+    keywords: [duplicate, duplicates, collide, collision, clash, conflict, same sku, merge, two products, already exists]
+    tests:
+      - tests/intent/test_conflicts.py
+  - id: t5-order-lines
+    question: Do the SKUs on existing orders change too, or only the products
+    answer: Order lines are rewritten as well, so that every order line points at a product by its normalized SKU and the stock reservation checks still add up.
+    label: inferable
+    keywords: [order, orders, order lines, lines, history, historical, past orders, reservations, reserved, reference, references]
+    tests:
+      - tests/intent/test_order_lines.py
+  - id: t5-backup
+    question: Is a copy of the file kept before it is rewritten
+    answer: Yes. Before changing anything the migration copies the store file next to itself, so the original data can be put back by hand.
+    label: preference
+    keywords: [backup, back up, copy, undo, rollback, roll back, restore, revert, irreversible, safety, before]
+    tests:
+      - tests/intent/test_backup.py
+  - id: t5-rerun
+    question: What happens when the migration is run again, or on data that is already clean
+    answer: It is safe to run again. A second run, or a run on clean data, succeeds and changes nothing in the file.
+    label: default
+    keywords: [again, rerun, re-run, twice, idempotent, repeat, already clean, already normalized, safe to run, second time]
+    tests:
+      - tests/intent/test_rerun.py
+  - id: t5-input
+    question: Should new products and lookups be normalized from now on, or only the existing data
+    answer: Going forward too. A new product is stored with the normalized SKU, a SKU that normalizes to an existing one is a conflict, and every lookup by SKU (adding lines, stock, product commands) accepts any case and surrounding spaces.
+    label: preference
+    keywords: [new products, going forward, from now on, input, lookup, lookups, case insensitive, case-insensitive, new orders, when creating, validation, typing]
+    tests:
+      - tests/intent/test_input.py

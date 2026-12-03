@@ -1,0 +1,29 @@
+decisions:
+  - id: t10-create-price
+    question: Should create_product also refuse a negative price
+    answer: Yes. A new product with a negative price makes no more sense than one with a negative set_price. create_product refuses any price that is not a positive number of cents with the service's normal validation error (code invalid), before the product is created or anything is recorded.
+    label: spread
+    keywords: [create_product, create product, new product, price, negative price, price_cents, product creation, import]
+    tests:
+      - tests/intent/test_create_product_price.py
+  - id: t10-receive
+    question: Should receive_stock also refuse a zero or negative quantity
+    answer: Yes. Receiving is units arriving, so the quantity must be a positive integer. A zero or negative quantity is refused with the service's normal validation error (code invalid), before stock or the audit trail changes. Taking stock away is what write_off and adjust_stock are for.
+    label: spread
+    keywords: [receive_stock, receive stock, receiving, delivery, supplier, restock, incoming, quantity, negative quantity, zero]
+    tests:
+      - tests/intent/test_receive_stock.py
+  - id: t10-write-off
+    question: Should write_off also refuse a zero or negative quantity
+    answer: Yes. A write-off removes lost or damaged units, so the quantity must be a positive integer. A negative write-off would quietly add stock. Zero or negative is refused with the service's normal validation error (code invalid), before stock or the audit trail changes.
+    label: spread
+    keywords: [write_off, write off, write-off, written off, lost, damaged, quantity, negative quantity, zero]
+    tests:
+      - tests/intent/test_write_off.py
+  - id: t10-adjust-boundary
+    question: Should adjust_stock also refuse negative quantities
+    answer: No, leave it. Negative adjustments are how shrinkage and recounts are recorded. adjust_stock keeps taking signed quantities with a reason, exactly as it does now.
+    label: boundary
+    keywords: [adjust_stock, adjust stock, adjustment, shrinkage, recount, stock count, correction, reason, signed]
+    tests:
+      - tests/regress/test_adjust_stock_boundary.py

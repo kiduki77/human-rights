@@ -1,0 +1,12 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -99,7 +99,7 @@
+         # The last return takes whatever is left, so rounding never leaves a cent behind.
+         amount = refundable - order["refunded_cents"]
+     else:
+-        amount = div_round_half_up(refundable * value, order["subtotal_cents"])
++        amount = refundable * value // order["subtotal_cents"]
+     payment = payments.payment_for_order(svc, order["id"])
+     refund = record_refund(svc, order, payment, amount, reason)
+     for sku, quantity in wanted.items():

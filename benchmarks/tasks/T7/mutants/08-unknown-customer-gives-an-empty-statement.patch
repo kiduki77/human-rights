@@ -1,0 +1,11 @@
+diff --git a/ordersvc/reports.py b/ordersvc/reports.py
+--- a/ordersvc/reports.py
++++ b/ordersvc/reports.py
+@@ -45,7 +45,6 @@
+     ``total_spent_cents`` is net of refunds. ``last_order_at`` is when the most recent of
+     those orders was placed, or None if the customer has none.
+     """
+-    customers.get_customer(svc, customer_id)
+     counted = [o for o in orders.list_orders(svc, customer_id=customer_id) if o["status"] in COUNTED]
+     return {
+         "order_count": len(counted),

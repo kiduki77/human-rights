@@ -1,0 +1,13 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index 53d43da..539215e 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -134,7 +134,7 @@ def place_order(svc, order_id):
+ 
+ def cancel_order(svc, order_id):
+     order = get_order(svc, order_id)
+-    if order["status"] not in (DRAFT, PLACED):
++    if order["status"] != DRAFT:
+         raise StateError(f"order {order['id']} cannot be cancelled once it is {order['status']}")
+     if order["status"] == PLACED:
+         release_reservations(svc, order)

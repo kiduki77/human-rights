@@ -1,0 +1,13 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index b9fa8b7..103fcd4 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -29,7 +29,7 @@ def create_product(svc, sku, name, price_cents, on_hand=0):
+         raise ValidationError("sku must not be empty")
+     if not isinstance(name, str) or not name.strip():
+         raise ValidationError("name must not be empty")
+-    if not is_cents(price_cents) or price_cents <= 0:
++    if not is_cents(price_cents) or not price_cents:
+         raise ValidationError("price must be a positive number of cents")
+     if not is_cents(on_hand) or on_hand < 0:
+         raise ValidationError("on_hand must not be negative")

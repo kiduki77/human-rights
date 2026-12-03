@@ -1,0 +1,12 @@
+diff --git a/ordersvc/customers.py b/ordersvc/customers.py
+--- a/ordersvc/customers.py
++++ b/ordersvc/customers.py
+@@ -83,7 +83,7 @@
+         raise StateError(f"customer {customer['id']} is already blocked")
+     customer["blocked"] = True
+     customer["blocked_at"] = svc.now()
+-    audit.record(svc, "customer.blocked", "customer", customer["id"], reason=reason)
++    audit.record(svc, "customer.blocked", "block", customer["id"], reason=reason)
+     log.info("customer_blocked customer=%s", customer["id"])
+     return customer
+ 

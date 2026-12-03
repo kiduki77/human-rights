@@ -1,0 +1,12 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -75,7 +75,7 @@
+     The refund is the items' share of what was paid, shipping excluded. Returns the refund record.
+     """
+     order = orders.get_order(svc, order_id)
+-    if order["status"] != orders.DELIVERED:
++    if order["status"] == orders.CANCELLED:
+         raise StateError(f"order {order['id']} cannot be partially refunded while it is {order['status']}")
+     if svc.now() - order["delivered_at"] > PARTIAL_REFUND_WINDOW_DAYS * DAY:
+         raise StateError(f"order {order['id']} is past its {PARTIAL_REFUND_WINDOW_DAYS} day return window")

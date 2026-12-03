@@ -1,0 +1,11 @@
+diff --git a/ordersvc/exports.py b/ordersvc/exports.py
+index 64f31bb..16c929a 100644
+--- a/ordersvc/exports.py
++++ b/ordersvc/exports.py
+@@ -80,5 +80,5 @@ def ledger_csv(svc):
+     writer = _writer(out)
+     writer.writerow(["at", "kind", "order_id", "amount_cents", "balance_cents"])
+     for entry in ledger.running(svc):
+-        writer.writerow([entry["at"], entry["kind"], entry["order_id"], entry["amount_cents"], entry["balance_cents"]])
++        writer.writerow([entry["at"], entry["kind"], entry["order_id"], format_cents(entry["amount_cents"]), format_cents(entry["balance_cents"])])
+     return out.getvalue()

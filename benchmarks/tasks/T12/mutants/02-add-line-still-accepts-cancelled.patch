@@ -1,0 +1,15 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index 53d43da..5066008 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -73,7 +73,9 @@ def _editable(svc, order_id):
+ 
+ 
+ def add_line(svc, order_id, sku, quantity):
+-    order = _editable(svc, order_id)
++    order = get_order(svc, order_id)
++    if order["status"] in (PLACED, PAID, SHIPPED, DELIVERED):
++        raise StateError(f"order {order['id']} is already {order['status']}; lines can only change on a draft")
+     if not is_cents(quantity) or quantity <= 0:
+         raise ValidationError("quantity must be a positive integer")
+     product = inventory.get_by_sku(svc, sku)

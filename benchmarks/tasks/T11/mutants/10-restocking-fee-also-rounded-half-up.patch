@@ -1,0 +1,13 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 0ba9c91..fc5ae4b 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -82,7 +82,7 @@ def return_order(svc, order_id, reason=""):
+     remaining = payment["amount_cents"] - order["refunded_cents"]
+     if remaining <= 0:
+         raise StateError(f"order {order['id']} is already fully refunded")
+-    fee = remaining * RESTOCKING_FEE_BPS // 10_000
++    fee = div_round_half_up(remaining * RESTOCKING_FEE_BPS, 10_000)
+     refund = record_refund(svc, order, payment, remaining - fee, reason)
+     order["status"] = orders.REFUNDED
+     audit.record(svc, "order.returned", "order", order["id"], amount_cents=remaining - fee, fee_cents=fee)

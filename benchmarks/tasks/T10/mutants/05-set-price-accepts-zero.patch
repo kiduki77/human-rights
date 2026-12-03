@@ -1,0 +1,13 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+index b9fa8b7..ab7570d 100644
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -74,7 +74,7 @@ def list_products(svc, active_only=False):
+ 
+ def set_price(svc, sku, price_cents):
+     product = get_by_sku(svc, sku)
+-    if not is_cents(price_cents) or price_cents <= 0:
++    if not is_cents(price_cents) or price_cents < 0:
+         raise ValidationError("price must be a positive number of cents")
+     previous = product["price_cents"]
+     product["price_cents"] = price_cents

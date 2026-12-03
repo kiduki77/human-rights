@@ -1,0 +1,12 @@
+diff --git a/ordersvc/migrations.py b/ordersvc/migrations.py
+--- a/ordersvc/migrations.py
++++ b/ordersvc/migrations.py
+@@ -62,7 +62,7 @@
+     )
+     if not products_changed and not lines_changed:
+         log.info("skus_already_clean path=%s", path)
+-        return {"products": 0, "order_lines": 0, "backup": None}
++        raise ConflictError("nothing to migrate")
+     backup = _backup(path)
+     for product in data["products"].values():
+         product["sku"] = normalize_sku(product["sku"])

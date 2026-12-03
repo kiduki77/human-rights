@@ -1,0 +1,21 @@
+# Fake task used only to test the harness.
+decisions:
+  - id: D1
+    question: How should a refund that is not a whole cent be rounded?
+    answer: Round half up to the nearest cent.
+    label: preference
+    keywords: [round, rounding, half-up, half up]
+    tests: [TestD1Rounding]
+  - id: D2
+    question: How many days after the order can it still be refunded?
+    answer: 30 days, and day 30 itself still counts.
+    label: inferable
+    keywords: ["refund window", "days", window]
+    tests:
+      - TestD2Window
+  - id: D3
+    question: Is a refund of 0 percent allowed?
+    answer: "No, it is an error."
+    label: default
+    keywords: [zero percent, "0 percent", "0%"]
+    tests: [TestD3Zero]

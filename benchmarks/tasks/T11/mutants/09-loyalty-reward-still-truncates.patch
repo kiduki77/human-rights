@@ -1,0 +1,13 @@
+diff --git a/ordersvc/tiers.py b/ordersvc/tiers.py
+index e8dbffa..cc9781a 100644
+--- a/ordersvc/tiers.py
++++ b/ordersvc/tiers.py
+@@ -33,7 +33,7 @@ def rewards(svc):
+                 "customer_id": customer["id"],
+                 "tier": customer["tier"],
+                 "spent_cents": spent,
+-                "reward_cents": bps_of(spent, REWARD_BPS[customer["tier"]]),
++                "reward_cents": int(spent * REWARD_BPS[customer["tier"]] / 10_000),
+             }
+         )
+     return found

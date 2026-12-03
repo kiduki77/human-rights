@@ -1,0 +1,13 @@
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+index e4981ce..c9e3aa3 100644
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -28,7 +28,7 @@ def price_order(lines, tier):
+     subtotal = subtotal_of(lines)
+     discount = bps_of(subtotal, TIER_DISCOUNT_BPS[tier])
+     taxable = subtotal - discount
+-    tax = bps_of(taxable, TAX_BPS)
++    tax = bps_of(subtotal, TAX_BPS)
+     if subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD_CENTS:
+         shipping = 0
+     else:

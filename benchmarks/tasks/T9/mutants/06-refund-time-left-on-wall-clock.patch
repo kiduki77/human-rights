@@ -1,0 +1,21 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 6c52d69..c06d1fe 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -1,6 +1,7 @@
+ """Refunds of paid orders."""
+ 
+ import logging
++import time
+ 
+ from . import audit, notifications, orders, payments
+ from .errors import StateError
+@@ -20,7 +21,7 @@ def record_refund(svc, order, payment, amount_cents, reason):
+         "amount_cents": amount_cents,
+         "reason": reason,
+         "reference": reference,
+-        "created_at": svc.now(),
++        "created_at": int(time.time()),
+     }
+     svc.store.put("refunds", refund)
+     order["refunded_cents"] += amount_cents

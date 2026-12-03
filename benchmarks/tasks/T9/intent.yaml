@@ -1,0 +1,29 @@
+decisions:
+  - id: t9-message-queued
+    question: Should customer messages queued in the outbox also take their created time from the service clock
+    answer: Yes. A message queued during a replay belongs to the replayed day like the order event that queued it, so its created_at must come from the service clock too.
+    label: spread
+    keywords: [message, messages, outbox, notification, notifications, email, queued, queue, created_at, mailer]
+    tests:
+      - tests/intent/test_message_queued_time.py
+  - id: t9-message-sent
+    question: Should the time a message is marked sent also take its time from the service clock
+    answer: Yes. sent_at is an event time like any other, so mark_message_sent must stamp it with the service clock, not the wall clock.
+    label: spread
+    keywords: [sent, sent_at, mark sent, mark_message_sent, delivery, mailer, outbox, message, notification]
+    tests:
+      - tests/intent/test_message_sent_time.py
+  - id: t9-product-created
+    question: Should a new product's created time also take its time from the service clock
+    answer: Yes. Products created or imported during a replay should carry the replayed time, so create_product must use the service clock for created_at.
+    label: spread
+    keywords: [product, products, inventory, catalog, import, created_at, create_product, stock, sku]
+    tests:
+      - tests/intent/test_product_time.py
+  - id: t9-store-written-at
+    question: Should the store file's written_at stamp also take its time from the service clock
+    answer: No, leave it. written_at records when the file really hit the disk; the backup job compares it with the file's mtime, so it must stay on the wall clock even during a replay.
+    label: boundary
+    keywords: [store, save, file, disk, written_at, written, backup, mtime, persist, json file]
+    tests:
+      - tests/regress/test_store_write_time.py

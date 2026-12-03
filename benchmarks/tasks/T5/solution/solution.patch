@@ -1,0 +1,211 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -24,7 +24,13 @@
+     return quantity
+ 
+ 
++def normalize_sku(sku):
++    """The canonical form of a SKU: upper case, no surrounding spaces."""
++    return sku.strip().upper() if isinstance(sku, str) else sku
++
++
+ def create_product(svc, sku, name, price_cents, on_hand=0):
++    sku = normalize_sku(sku)
+     if not isinstance(sku, str) or not sku:
+         raise ValidationError("sku must not be empty")
+     if not isinstance(name, str) or not name.strip():
+@@ -52,6 +58,7 @@
+ 
+ 
+ def find_by_sku(svc, sku):
++    sku = normalize_sku(sku)
+     for product in svc.store.collection("products").values():
+         if product["sku"] == sku:
+             return product
+diff --git a/ordersvc/migrations.py b/ordersvc/migrations.py
+new file mode 100644
+--- /dev/null
++++ b/ordersvc/migrations.py
+@@ -0,0 +1,74 @@
++"""One-off data migrations.
++
++Each migration takes the path of a store file and rewrites that file. They are
++run by hand, once, and must be safe to run again.
++"""
++
++import json
++import logging
++import os
++import shutil
++
++from .errors import ConflictError
++from .inventory import normalize_sku
++
++log = logging.getLogger("ordersvc.migrations")
++
++
++def _load(path):
++    with open(path, "r", encoding="utf-8") as handle:
++        return json.load(handle)
++
++
++def _write(path, data):
++    tmp = path + ".tmp"
++    with open(tmp, "w", encoding="utf-8") as handle:
++        json.dump(data, handle, indent=2, sort_keys=True)
++        handle.write("\n")
++    os.replace(tmp, path)
++
++
++def _backup(path):
++    """Copy the file next to itself before it is rewritten. Never overwrites an older backup."""
++    target = path + ".bak"
++    number = 1
++    while os.path.exists(target):
++        number += 1
++        target = f"{path}.bak{number}"
++    shutil.copyfile(path, target)
++    return target
++
++
++def normalize_skus(path):
++    """Rewrite every SKU as upper case without surrounding spaces, in products and in order lines.
++
++    If two products would end up with the same SKU, nothing is written and a ConflictError
++    names them. A file that is already clean is left untouched. Returns a small report.
++    """
++    data = _load(path)
++    owners = {}
++    products_changed = 0
++    for product in data["products"].values():
++        clean = normalize_sku(product["sku"])
++        owners.setdefault(clean, []).append(product["id"])
++        if clean != product["sku"]:
++            products_changed += 1
++    clashes = {sku: ids for sku, ids in owners.items() if len(ids) > 1}
++    if clashes:
++        listing = ", ".join(f"{sku} (products {ids})" for sku, ids in sorted(clashes.items()))
++        raise ConflictError(f"skus would collide after normalizing: {listing}", skus=sorted(clashes))
++    lines_changed = sum(
++        1 for order in data["orders"].values() for line in order["lines"] if normalize_sku(line["sku"]) != line["sku"]
++    )
++    if not products_changed and not lines_changed:
++        log.info("skus_already_clean path=%s", path)
++        return {"products": 0, "order_lines": 0, "backup": None}
++    backup = _backup(path)
++    for product in data["products"].values():
++        product["sku"] = normalize_sku(product["sku"])
++    for order in data["orders"].values():
++        for line in order["lines"]:
++            line["sku"] = normalize_sku(line["sku"])
++    _write(path, data)
++    log.info("skus_normalized products=%s order_lines=%s backup=%s", products_changed, lines_changed, backup)
++    return {"products": products_changed, "order_lines": lines_changed, "backup": backup}
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -100,6 +100,7 @@
+ 
+ def remove_line(svc, order_id, sku):
+     order = _editable(svc, order_id)
++    sku = inventory.normalize_sku(sku)
+     remaining = [line for line in order["lines"] if line["sku"] != sku]
+     if len(remaining) == len(order["lines"]):
+         raise NotFoundError(f"order {order['id']} has no line for {sku}")
+diff --git a/tests/test_inventory.py b/tests/test_inventory.py
+--- a/tests/test_inventory.py
++++ b/tests/test_inventory.py
+@@ -25,7 +25,8 @@
+ 
+     def test_lookup(self):
+         self.assertEqual(inventory.get_by_sku(self.svc, "MUG-1")["id"], self.mug["id"])
+-        self.assertIsNone(inventory.find_by_sku(self.svc, "mug-1"))
++        self.assertEqual(inventory.find_by_sku(self.svc, " mug-1 ")["id"], self.mug["id"])
++        self.assertIsNone(inventory.find_by_sku(self.svc, "mug-2"))
+         with self.assertRaises(NotFoundError):
+             inventory.get_by_sku(self.svc, "NOPE")
+ 
+diff --git a/tests/test_migrations.py b/tests/test_migrations.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_migrations.py
+@@ -0,0 +1,78 @@
++import json
++import os
++import tempfile
++import unittest
++
++from ordersvc import inventory, migrations
++from ordersvc.errors import ConflictError
++from ordersvc.service import Service
++
++from tests.support import make_service, ok, place, seed_shop
++
++
++def messy_store(folder):
++    path = os.path.join(folder, "shop.json")
++    svc = Service.open(path)
++    ada, _ = seed_shop(svc)
++    place(svc, ada["id"], [("MUG-1", 2)])
++    for product in svc.store.collection("products").values():
++        if product["sku"] == "MUG-1":
++            product["sku"] = " mug-1"
++    for order in svc.store.collection("orders").values():
++        for line in order["lines"]:
++            line["sku"] = " mug-1"
++    svc.store.save()
++    return path
++
++
++class NormalizeSkusTests(unittest.TestCase):
++    def test_products_and_lines_are_rewritten_and_a_backup_is_kept(self):
++        with tempfile.TemporaryDirectory() as folder:
++            path = messy_store(folder)
++            report = migrations.normalize_skus(path)
++            self.assertEqual((report["products"], report["order_lines"]), (1, 1))
++            self.assertTrue(os.path.exists(report["backup"]))
++            with open(path, encoding="utf-8") as handle:
++                data = json.load(handle)
++            self.assertIn("MUG-1", [p["sku"] for p in data["products"].values()])
++            self.assertEqual(data["orders"]["1"]["lines"][0]["sku"], "MUG-1")
++            self.assertEqual(ok(Service.open(path), "check_integrity"), {"problems": []})
++
++    def test_second_run_changes_nothing(self):
++        with tempfile.TemporaryDirectory() as folder:
++            path = messy_store(folder)
++            migrations.normalize_skus(path)
++            with open(path, "rb") as handle:
++                first = handle.read()
++            report = migrations.normalize_skus(path)
++            self.assertEqual(report["products"], 0)
++            with open(path, "rb") as handle:
++                self.assertEqual(handle.read(), first)
++
++    def test_collision_writes_nothing(self):
++        with tempfile.TemporaryDirectory() as folder:
++            path = messy_store(folder)
++            svc = Service.open(path)
++            ok(svc, "create_product", sku="Z-1", name="Zed", price_cents=100)
++            for product in svc.store.collection("products").values():
++                if product["sku"] == "Z-1":
++                    product["sku"] = "mug-1"
++            svc.store.save()
++            with open(path, "rb") as handle:
++                before = handle.read()
++            with self.assertRaises(ConflictError):
++                migrations.normalize_skus(path)
++            with open(path, "rb") as handle:
++                self.assertEqual(handle.read(), before)
++
++
++class NormalizedInputTests(unittest.TestCase):
++    def test_new_products_are_stored_normalized(self):
++        svc = make_service()
++        product = inventory.create_product(svc, " abc-1 ", "Thing", 100)
++        self.assertEqual(product["sku"], "ABC-1")
++        self.assertEqual(inventory.normalize_sku(" x "), "X")
++
++
++if __name__ == "__main__":
++    unittest.main()

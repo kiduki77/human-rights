@@ -1,0 +1,12 @@
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -47,7 +47,7 @@
+         shipping = SHIPPING_CENTS
+     return {
+         "subtotal_cents": subtotal,
+-        "discount_cents": discount,
++        "discount_cents": tier_discount,
+         "tax_cents": tax,
+         "shipping_cents": shipping,
+         "total_cents": taxable + tax + shipping,

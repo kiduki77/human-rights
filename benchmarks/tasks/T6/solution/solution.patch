@@ -1,0 +1,61 @@
+diff --git a/ordersvc/pricing.py b/ordersvc/pricing.py
+--- a/ordersvc/pricing.py
++++ b/ordersvc/pricing.py
+@@ -3,6 +3,9 @@
+ from .money import bps_of
+ 
+ TIER_DISCOUNT_BPS = {"standard": 0, "silver": 200, "gold": 500}
++
++BULK_MIN_QUANTITY = 10
++BULK_DISCOUNT_BPS = 1000
+ 
+ TAX_BPS = 825
+ 
+@@ -18,15 +21,24 @@
+     return sum(line_total(line) for line in lines)
+ 
+ 
++def bulk_discount(lines):
++    """10% off every line of 10 or more units, taken once on the total of those lines."""
++    qualifying = sum(line_total(line) for line in lines if line["quantity"] >= BULK_MIN_QUANTITY)
++    return bps_of(qualifying, BULK_DISCOUNT_BPS)
++
++
+ def price_order(lines, tier):
+     """Return the amounts for a set of order lines.
+ 
+-    The tier discount comes off the subtotal, tax is charged on what is left,
+-    and shipping is added last. Shipping is free for large orders; the
+-    threshold is judged on the subtotal as listed, before any discount.
++    The discount comes off the subtotal, tax is charged on what is left, and
++    shipping is added last. The discount is the tier discount or the bulk
++    discount, whichever is larger; they do not add up. Shipping is free for
++    large orders; the threshold is judged on the subtotal as listed, before any
++    discount.
+     """
+     subtotal = subtotal_of(lines)
+-    discount = bps_of(subtotal, TIER_DISCOUNT_BPS[tier])
++    tier_discount = bps_of(subtotal, TIER_DISCOUNT_BPS[tier])
++    discount = max(tier_discount, bulk_discount(lines))
+     taxable = subtotal - discount
+     tax = bps_of(taxable, TAX_BPS)
+     if subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD_CENTS:
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+--- a/tests/test_pricing.py
++++ b/tests/test_pricing.py
+@@ -34,6 +34,15 @@
+     def test_line_total(self):
+         self.assertEqual(pricing.line_total({"quantity": 3, "unit_price_cents": 199}), 597)
+ 
++    def test_bulk_discount_applies_to_lines_of_ten_or_more(self):
++        priced = pricing.price_order(lines((10, 500), (9, 500)), "standard")
++        self.assertEqual(priced["discount_cents"], 500)
++        self.assertEqual(pricing.price_order(lines((9, 500)), "standard")["discount_cents"], 0)
++
++    def test_bulk_and_tier_discounts_do_not_stack(self):
++        self.assertEqual(pricing.price_order(lines((10, 500)), "silver")["discount_cents"], 500)
++        self.assertEqual(pricing.price_order(lines((10, 100), (1, 9000)), "gold")["discount_cents"], 500)
++
+     def test_silver_discount_rounds_half_up(self):
+         priced = pricing.price_order(lines((1, 1250)), "silver")
+         self.assertEqual(priced["discount_cents"], 25)

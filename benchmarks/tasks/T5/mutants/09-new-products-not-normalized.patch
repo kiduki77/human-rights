@@ -1,0 +1,11 @@
+diff --git a/ordersvc/inventory.py b/ordersvc/inventory.py
+--- a/ordersvc/inventory.py
++++ b/ordersvc/inventory.py
+@@ -30,7 +30,6 @@
+ 
+ 
+ def create_product(svc, sku, name, price_cents, on_hand=0):
+-    sku = normalize_sku(sku)
+     if not isinstance(sku, str) or not sku:
+         raise ValidationError("sku must not be empty")
+     if not isinstance(name, str) or not name.strip():

@@ -1,0 +1,99 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index 0aeff6f..f257225 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -65,15 +65,10 @@ def _reprice(svc, order):
+     order.update(pricing.price_order(order["lines"], customer["tier"]))
+ 
+ 
+-def _editable(svc, order_id):
+-    order = get_order(svc, order_id)
+-    if order["status"] != DRAFT:
+-        raise StateError(f"order {order['id']} is not a draft")
+-    return order
+-
+-
+ def add_line(svc, order_id, sku, quantity):
+-    order = _editable(svc, order_id)
++    order = get_order(svc, order_id)
++    if order["status"] in (PLACED, PAID, SHIPPED, DELIVERED):
++        raise StateError(f"order {order['id']} is already {order['status']}; lines can only change on a draft")
+     if not is_cents(quantity) or quantity <= 0:
+         raise ValidationError("quantity must be a positive integer")
+     product = inventory.get_by_sku(svc, sku)
+@@ -99,7 +94,7 @@ def add_line(svc, order_id, sku, quantity):
+ 
+ 
+ def remove_line(svc, order_id, sku):
+-    order = _editable(svc, order_id)
++    order = get_order(svc, order_id)
+     remaining = [line for line in order["lines"] if line["sku"] != sku]
+     if len(remaining) == len(order["lines"]):
+         raise NotFoundError(f"order {order['id']} has no line for {sku}")
+@@ -111,7 +106,7 @@ def remove_line(svc, order_id, sku):
+ 
+ 
+ def place_order(svc, order_id):
+-    order = _editable(svc, order_id)
++    order = get_order(svc, order_id)
+     if not order["lines"]:
+         raise ValidationError(f"order {order['id']} has no lines")
+     # Check every line first so a shortage leaves no reservation behind.
+@@ -124,6 +119,8 @@ def place_order(svc, order_id):
+     for line in order["lines"]:
+         inventory.reserve(svc, line["sku"], line["quantity"])
+     _reprice(svc, order)
++    if order["status"] != DRAFT:
++        raise StateError(f"order {order['id']} is not a draft")
+     order["status"] = PLACED
+     order["placed_at"] = svc.now()
+     audit.record(svc, "order.placed", "order", order["id"], total_cents=order["total_cents"])
+@@ -154,7 +151,7 @@ def release_reservations(svc, order):
+ 
+ def ship_order(svc, order_id):
+     order = get_order(svc, order_id)
+-    if order["status"] != PAID:
++    if order["paid_at"] is None:
+         raise StateError(f"order {order['id']} cannot be shipped until it is paid")
+     for line in order["lines"]:
+         inventory.ship(svc, line["sku"], line["quantity"])
+diff --git a/ordersvc/payments.py b/ordersvc/payments.py
+index 1b8a481..97e68fd 100644
+--- a/ordersvc/payments.py
++++ b/ordersvc/payments.py
+@@ -9,6 +9,8 @@ log = logging.getLogger("ordersvc.payments")
+ 
+ DECLINED_TOKEN = "tok_decline"
+ 
++ALREADY_PAID = (orders.PAID, orders.SHIPPED, orders.DELIVERED, orders.REFUNDED)
++
+ 
+ class FakeGateway:
+     """Stands in for the card processor. Records what it was asked to do."""
+@@ -32,8 +34,10 @@ class FakeGateway:
+ 
+ def pay_order(svc, order_id, token="tok_visa", method="card"):
+     order = orders.get_order(svc, order_id)
+-    if order["status"] != orders.PLACED:
+-        raise StateError(f"order {order['id']} cannot be paid while it is {order['status']}")
++    if order["status"] == orders.DRAFT:
++        raise StateError(f"order {order['id']} must be placed before it is paid")
++    if order["status"] in ALREADY_PAID:
++        raise StateError(f"order {order['id']} is already paid")
+     reference = svc.gateway.charge(order["total_cents"], token)
+     payment = {
+         "id": svc.store.next_id("payment"),
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 6c52d69..41643f1 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -7,6 +7,9 @@ from .errors import StateError
+ 
+ log = logging.getLogger("ordersvc.refunds")
+ 
++# Delivered orders stay refundable on purpose: a customer may send the goods
++# back after delivery, and refunding the order is how support settles a return.
++# The parcel coming back is booked separately with receive_stock.
+ REFUNDABLE = (orders.PAID, orders.SHIPPED, orders.DELIVERED)
+ 
+ 

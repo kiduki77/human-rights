@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -168,7 +168,7 @@
+ 
+ def deliver_order(svc, order_id):
+     order = get_order(svc, order_id)
+-    if order["status"] != SHIPPED:
++    if order["status"] != PAID:
+         raise StateError(f"order {order['id']} cannot be delivered before it is shipped")
+     order["status"] = DELIVERED
+     order["delivered_at"] = svc.now()

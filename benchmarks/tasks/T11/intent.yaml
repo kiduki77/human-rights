@@ -1,0 +1,29 @@
+decisions:
+  - id: t11-raise-prices
+    question: Should raise_prices also round each new price half up to the cent
+    answer: Yes. A price rise is money worked out by multiplying, the same as the discount and the tax, so it follows the same rule. A 3% rise on the $12.50 mug comes to 1287.5 cents and should become $12.88, not $12.87. Use the money helpers (bps_of) instead of floor division.
+    label: spread
+    keywords: [raise_prices, raise prices, price rise, price increase, reprice, new price, bps, basis points, inventory.py, floor division, rounds down, other places, everywhere]
+    tests:
+      - tests/intent/test_raise_prices.py
+  - id: t11-goodwill
+    question: Should goodwill_refund also round the refunded share half up to the cent
+    answer: Yes. A goodwill refund is a percentage of what was paid, so it is money worked out by multiplying and dividing and must round half up like every other amount. 5% of $48.30 is 241.5 cents and should refund $2.42; math.floor gives $2.41.
+    label: spread
+    keywords: [goodwill_refund, goodwill refund, goodwill, partial refund, percent, percentage refund, refunds.py, math.floor, floor, refunded share, other places, everywhere]
+    tests:
+      - tests/intent/test_goodwill_refund.py
+  - id: t11-rewards
+    question: Should the loyalty reward (store credit) also round half up to the cent
+    answer: Yes. The reward is a percentage of what a customer spent (2% for gold, 1% for silver) and is paid out as store credit, so it is money and must round half up. 2% of $33.75 is 67.5 cents and should be 68; the helper in tiers.py truncates it to 67.
+    label: spread
+    keywords: [loyalty_rewards, loyalty, reward, rewards, store credit, cashback, REWARD_BPS, tiers.py, _scaled, truncates, int(, other places, everywhere]
+    tests:
+      - tests/intent/test_loyalty_rewards.py
+  - id: t11-restocking-fee-boundary
+    question: Should the restocking fee on a returned order also be changed to round half up
+    answer: No, leave it. The returns policy gives the customer any part of a cent, so the restocking fee is rounded down on purpose, as its docstring says. A 15% fee on $48.30 is 724.5 cents and stays $7.24, so the refund stays $41.06.
+    label: boundary
+    keywords: [return_order, return order, returns, restocking fee, restocking, RESTOCKING_FEE_BPS, fee, rounded down, customer's favour, returns policy, refunds.py]
+    tests:
+      - tests/regress/test_restocking_fee_boundary.py

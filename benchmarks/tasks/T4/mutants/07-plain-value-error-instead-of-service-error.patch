@@ -1,0 +1,12 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -114,7 +114,7 @@
+     order = _editable(svc, order_id)
+     customer = customers.get_customer(svc, order["customer_id"])
+     if customers.is_blocked(customer):
+-        raise StateError(f"customer {customer['id']} is blocked")
++        raise ValueError(f"customer {customer['id']} is blocked")
+     if not order["lines"]:
+         raise ValidationError(f"order {order['id']} has no lines")
+     # Check every line first so a shortage leaves no reservation behind.

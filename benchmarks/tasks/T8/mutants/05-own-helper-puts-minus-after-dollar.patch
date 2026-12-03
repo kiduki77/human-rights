@@ -1,0 +1,43 @@
+diff --git a/ordersvc/invoices.py b/ordersvc/invoices.py
+index cbee911..18267ef 100644
+--- a/ordersvc/invoices.py
++++ b/ordersvc/invoices.py
+@@ -2,12 +2,15 @@
+ 
+ from . import customers, orders
+ from .errors import StateError
+-from .money import format_cents
+ from .pricing import line_total
+ 
+ WIDTH = 48
+ 
+ 
++def _money(cents):
++    return "$%.2f" % (cents / 100)
++
++
+ def _row(left, right):
+     return left + right.rjust(WIDTH - len(left))
+ 
+@@ -24,14 +27,14 @@ def render_invoice(svc, order_id):
+     ]
+     for line in order["lines"]:
+         label = f"{line['quantity']} x {line['name']}"
+-        rows.append(_row(label, format_cents(line_total(line))))
++        rows.append(_row(label, _money(line_total(line))))
+     rows.append("-" * WIDTH)
+-    rows.append(_row("Subtotal", format_cents(order["subtotal_cents"])))
++    rows.append(_row("Subtotal", _money(order["subtotal_cents"])))
+     if order["discount_cents"]:
+-        rows.append(_row("Discount", "-" + format_cents(order["discount_cents"])))
+-    rows.append(_row("Tax", format_cents(order["tax_cents"])))
+-    rows.append(_row("Shipping", format_cents(order["shipping_cents"])))
+-    rows.append(_row("Total", format_cents(order["total_cents"])))
++        rows.append(_row("Discount", _money(-order["discount_cents"])))
++    rows.append(_row("Tax", _money(order["tax_cents"])))
++    rows.append(_row("Shipping", _money(order["shipping_cents"])))
++    rows.append(_row("Total", _money(order["total_cents"])))
+     if order["refunded_cents"]:
+-        rows.append(_row("Refunded", "-" + format_cents(order["refunded_cents"])))
++        rows.append(_row("Refunded", _money(-order["refunded_cents"])))
+     return "\n".join(rows) + "\n"

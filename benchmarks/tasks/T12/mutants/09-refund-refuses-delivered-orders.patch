@@ -1,0 +1,13 @@
+diff --git a/ordersvc/refunds.py b/ordersvc/refunds.py
+index 41643f1..3397110 100644
+--- a/ordersvc/refunds.py
++++ b/ordersvc/refunds.py
+@@ -10,7 +10,7 @@ log = logging.getLogger("ordersvc.refunds")
+ # Delivered orders stay refundable on purpose: a customer may send the goods
+ # back after delivery, and refunding the order is how support settles a return.
+ # The parcel coming back is booked separately with receive_stock.
+-REFUNDABLE = (orders.PAID, orders.SHIPPED, orders.DELIVERED)
++REFUNDABLE = (orders.PAID, orders.SHIPPED)
+ 
+ 
+ def record_refund(svc, order, payment, amount_cents, reason):

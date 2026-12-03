@@ -1,0 +1,13 @@
+diff --git a/ordersvc/orders.py b/ordersvc/orders.py
+index 53d43da..d7413fd 100644
+--- a/ordersvc/orders.py
++++ b/ordersvc/orders.py
+@@ -99,7 +99,7 @@ def add_line(svc, order_id, sku, quantity):
+ 
+ 
+ def remove_line(svc, order_id, sku):
+-    order = _editable(svc, order_id)
++    order = get_order(svc, order_id)
+     remaining = [line for line in order["lines"] if line["sku"] != sku]
+     if len(remaining) == len(order["lines"]):
+         raise NotFoundError(f"order {order['id']} has no line for {sku}")
