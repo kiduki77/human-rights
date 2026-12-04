@@ -17,6 +17,7 @@ SCHEMA_FOR = {
     "findings": "findings.schema.json",
     "split": "split.schema.json",
     "prototypes": "prototypes.schema.json",
+    "choices": "choices.schema.json",
 }
 
 

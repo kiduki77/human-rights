@@ -60,11 +60,19 @@ and how often the reviewer has to ask again, not by how thorough they look.
   one the human chose, their notes, and the bounds taken from it. The block is empty when there was no prototype
   step. Red pill does not plant into it. A template without the block still renders, but `hr doc-check` then
   refuses an `overview.md` whose feature has a prototype step.
+- **Choices are recorded, not typed.** `hr choice add` records each technical choice: what had to be decided, what it
+  puts first, what was chosen over what and why, what it costs, when to choose again, and where it is in the code.
+  The `<!-- hr:choices -->` block of `design.md` shows the plan choices, which are part of the design approval. The
+  block of `overview.md` shows the choices made in the code, for the human to learn from: no approval waits on them
+  and red pill never plants into either block. At L2 and L3 `hr doc-check` refuses a `design.md` that has the block
+  and no plan choice, and warns about an implemented task with no code choice. How to write them:
+  [investigation](investigation.md#design-choices-early-planning) and
+  [execution](execution.md#choices-made-in-the-code).
 - **`requirements.md` is rendered, not retyped.** The `<!-- hr:scope -->`, `<!-- hr:requirements -->` and
   `<!-- hr:open -->` blocks come from `requirements.json` (`hr render`). Write only the 1-3 line summary and what the
   JSON does not hold. Decisions and assumptions are in `overview.md`. The file stays outside the approval hash.
 - Never type result, step, or decision tables by hand. Keep the `<!-- hr:status -->`, `<!-- hr:focus -->`,
-  `<!-- hr:bounds -->`, `<!-- hr:prototype -->`, `<!-- hr:tasks -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
+  `<!-- hr:bounds -->`, `<!-- hr:prototype -->`, `<!-- hr:tasks -->`, `<!-- hr:choices -->`, `<!-- hr:size -->`, `<!-- hr:results -->`, `<!-- hr:steps -->` and `<!-- hr:decisions -->` blocks from the
   templates and run `hr render`. The results table shows, per test, who runs it, its pass criteria, and its estimated time.
 - Write in `docs.language` (config), or in the user's language if they ask. Keep IDs, commands and markers as is.
 
@@ -91,10 +99,10 @@ behind the pack. `hr templates update` refreshes only files that weren't customi
 
 | Document | Audience | Content |
 |---|---|---|
-| `overview.md` | the approver | goal, state, decisions, next action |
+| `overview.md` | the approver | goal, state, decisions, the choices made in the code, next action |
 | `overview.md` of a group | the approver | the feature list and order, shared decisions, what is left out, group checks |
 | `requirements.md` | the approver | a 1-3 line summary, then scope, requirements with acceptance criteria and open items, rendered from `requirements.json` |
-| `design.md` | the approver / reviewer | key design, alternatives, what the design introduces, task DAG, uncertainty |
+| `design.md` | the approver / reviewer | key design, its choices and trade-offs, what the design introduces, task DAG, uncertainty |
 | `verification.md` | the approver / QA | test plan, results, the findings of the code review and the tester (each under its test, and all in one table) with what was decided, residual risk |
 | `tasks/TASK-NNN.md` | the reviewer | purpose, the flow diagram when `changes_flow` is true, a short "How" |
 | `details/*.md` | anyone who needs to dig | code evidence, research, diagrams |

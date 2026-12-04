@@ -16,13 +16,9 @@ sequenceDiagram
   A->>B: [FILL: what is sent]
 ```
 
-## Alternatives
-| Option | Change scope | Risk | Maintainability | Verifiability | New dependencies |
-|---|---|---|---|---|---|
-| **A (recommended)** [FILL] | | | | | |
-| B [FILL] | | | | | |
-
-If there is only one real option, replace the table with one line: "No alternative: [reason]".
+## Choices and trade-offs
+<!-- hr:choices:start -->
+<!-- hr:choices:end -->
 
 ## What this design introduces
 <!-- hr:introduces -->

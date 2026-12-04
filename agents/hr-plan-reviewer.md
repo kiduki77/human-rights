@@ -19,7 +19,7 @@ and what they touch.
 In the feature directory: `.internal/requirements.json`, `.internal/task-graph.json`,
 `.internal/test-plan.json`, `overview.md`, `requirements.md`, `design.md`, `verification.md`, `tasks/`,
 `details/`. You may run `.human-rights/hr plan-check -f <id>`, `.human-rights/hr doc-check -f <id>` and
-`.human-rights/hr check-packs -f <id>`. All three are read-only in effect. Run nothing else from `hr`.
+`.human-rights/hr check-packs -f <id>`, and `.human-rights/hr choice --stage plan -f <id>`. All four are read-only in effect. Run nothing else from `hr`.
 
 `hr check-packs` prints the domain check packs that apply to this feature (by its routing flags, and by the
 paths it touches) and how `test-plan.json` answers each item: a test (`check_items`), an N/A reason
@@ -51,6 +51,7 @@ several features left for each one to make separately?
 | Impact | Does `impact` name the thing that changes as the user sees it, or a file? Were the other names it goes by searched? Search once yourself: is a place that shows, computes, stores or sends it missing from the table? Would the test behind each `check` row fail if that place broke? Does an `unrelated` reason hold up? |
 | Same defect | If the request reports a defect: is it stated as the rule it breaks, or only as the places named? Search once yourself for that rule in other forms. Is each place with the same defect a requirement with a test that fails while that place is broken? Does each look-alike left out cite what needs it as it is, and would a test catch it being "fixed"? |
 | Check packs | For each item of an active pack: does the test that names it (`check_items`) fail if that failure mode is present, or does it only run near it? Does each N/A reason name what in this feature rules the item out, or could it be pasted onto any feature? Is an item answered by a test that only checks the happy path? At L2 and below nothing is required, so name the items the plan leaves out when the feature plainly has that failure mode |
+| Choices | Run `.human-rights/hr choice --stage plan -f <id>` (read-only) or read `.internal/choices.json`. Is each `priority` a property someone could check, with the reason it comes first here, or a word like "performance"? Is each alternative one a competent engineer would weigh, or a straw man? Does each `why_not` name the mechanism and its effect, with numbers where they are known? Is `gives_up` a real cost the design accepts, or empty praise? Does `basis` match what is behind it (`measured` only with a measurement)? Is a choice the structure section makes missing from the list? |
 | Bounds | Does each `constraints`, `invariants` and `forbidden` item say something a test can fail on, with a `target` for a constraint? Is something the request says must stay as it is, or must not be done, missing from the lists? Would the test behind each item fail if it broke? Does a `*_none_reason` hold up? |
 
 **Hard fails**, which no score can outweigh: a missing must requirement; no verification method; a

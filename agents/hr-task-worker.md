@@ -42,3 +42,9 @@ spawned you) owns the plan, the state, and the verification evidence. You own on
 - `checks`: each check you ran and what you saw (say "not run" if you didn't run it)
 - `scope`: "within boundary", or the scope change you need, with the reason
 - `open`: anything unresolved or risky, or "none"
+- `choices`: each choice the plan did not settle that you made while writing the code, as a JSON list the
+  coordinator records with `hr choice add --task <TASK-ID> --from -`. Each entry: `topic` (what had to be
+  decided), `chose`, `over` (a list of `{"option", "why_not"}`), `why`, `basis` (`requirement`,
+  `existing_pattern`, `measured`, `reasoned`, or `default` when you took the usual way without weighing it),
+  `gives_up` (what it costs), optional `revisit_if`, and `where` (a list of `path:lines` in your commit). Say it as
+  it is: `default` is a fine answer when it is true. With nothing to choose: `[{"none": "<what you followed>"}]`

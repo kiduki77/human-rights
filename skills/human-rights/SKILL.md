@@ -249,6 +249,10 @@ approval, merge.
 - Never type result tables yourself. `hr render` fills the `<!-- hr:results -->` blocks from evidence.
 - Never type the size of the change. `hr render` fills the `<!-- hr:size -->` block from `git diff`, and
   `hr change-size` prints the same text for chat.
+- Record the technical choices with `hr choice add`, as you make them: in the plan, what each design choice
+  puts first, the options weighed and the cost accepted ([investigation](references/investigation.md#design-choices-early-planning));
+  in the code, each choice the plan did not settle ([execution](references/execution.md#choices-made-in-the-code)).
+  Say how firm each reason is, `default` included. Show a task's choices in chat when it is implemented.
 - When you ask for approval, show only what the decision needs and say how to answer in chat. See
   [approvals](references/approvals.md).
 - Start documents with `hr scaffold` (it uses the repo's `.human-rights/templates/` first, then the plugin's,

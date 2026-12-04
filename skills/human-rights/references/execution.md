@@ -22,6 +22,8 @@ dependencies are `verified`.
    reclassify or re-plan. The same rule applies to small mechanical fixes in another task's scope.
    The runtime checks it: step 6 compares the task's changed files with `scope.paths` (see
    [the boundary check](#the-boundary-check)).
+   While you write it, record each choice the plan did not settle (see
+   [choices made in the code](#choices-made-in-the-code)).
 4. Leave each task as one verifiable commit, with `FEAT-id TASK-id` in the message. `.human-rights/` document
    changes can go in the same commit or a separate one; the runtime looks only at the code tree.
 5. `hr task TASK-001 implemented`, then `hr verify --task TASK-001`.
@@ -56,6 +58,35 @@ To go on, revert those edits, or record the boundary change with `hr scope-chang
   declare the paths in `task-graph.json` (a plan change).
 - **No git, or no base commit:** the files cannot be told and the check is skipped. L2 and L3 already need git
   for `verified`.
+
+### Choices made in the code
+
+The plan settles the large choices. Writing the code makes many more: a data structure, where a check lives, how
+an error reaches the caller, which existing helper to follow, what to do with input the requirements did not
+mention. The human wants to know why each one went the way it did, the way an interviewer asks "why this and not
+that". Record each with `hr choice add` as you make it, not afterwards from memory:
+
+```text
+hr choice add --task TASK-002 --topic "Where a vehicle that stops sending is dropped"   --chose "A timestamp per vehicle, checked when the 1 Hz status tick runs"   --over "A timer per vehicle :: one timer per connection to create, reset on every message and cancel on close"   --over "Check on every incoming message :: a silent vehicle sends nothing, so it would never be checked"   --why "The status tick already runs at 1 Hz and owns the vehicle list" --basis existing_pattern   --gives-up "A vehicle is marked lost up to 1 s late"   --where src/link/registry.py:88-104
+```
+
+- **Say it as it is.** `--basis` tells how firm the reason is: the requirement fixes it, it follows existing code,
+  you measured it, you reasoned it without measuring, or `default`: you took the usual way without weighing it. A
+  `default` is a fine answer when it is true. Don't dress it up as reasoning.
+- **Technical, and short.** Name the mechanism and its cost: work per call, copies, locks, what happens on error,
+  what a caller now has to know. One sentence a field.
+- **Every entry points at the code** (`--where path:lines`). The runtime refuses a file or a line that is not there.
+- A task with nothing to choose (it follows an existing function line for line) gets one line:
+  `hr choice add --task TASK-003 --none "<what it follows>"`.
+- A choice that changes what the user would notice, or that a requirement leaves open as policy, is not yours to
+  make here: stop and ask, as for any decision ([elicitation](elicitation.md)).
+- A choice that departs from a plan choice is a plan change, not a code choice: re-plan.
+- `hr choice drop CH-004` removes an entry you recorded by mistake.
+
+When a task reaches `implemented`, show its choices in chat, a few lines each: what had to be decided, what you
+took over what, and the cost. Nothing waits on them; the human may ask about any of them. They appear again,
+rendered, in the "Choices made in the code" block of `overview.md` at final approval. At L2 and L3 `hr doc-check`
+warns about an implemented task with no entry.
 
 When a `human_review: required` task finishes, show the human a short summary: what changed and why, the
 risk, and evidence links. Don't make them read all the code. If they find a problem, move the task to

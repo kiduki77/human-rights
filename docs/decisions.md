@@ -1528,3 +1528,11 @@ is still one record and one command.
   so L0 and L1 do not open routing.md. L0 and L1 chat reports are capped at 8 and 10 lines.
 - **Chosen by the owner.** The owner set the budget at three times plain Claude Code and chose this rule over a
   leaner L2 for every feature: ambiguous features keep the full L2/L3 process.
+- **Technical choices are recorded with their trade-offs (v0.5).** A plan used to compare alternatives in one
+  table, and the choices made while writing the code were never written down, so the human approved a design
+  and a diff without knowing why either went the way it did. Now `hr choice add` records each choice: what had
+  to be decided, what it puts first, the options and why each lost, the cost accepted, and where it is in the
+  code. The plan's choices are bound by the design approval, so changing one after approval needs approval
+  again. The code's choices are a record to learn from, not a gate: no approval waits on them and red pill does
+  not plant into them, because a drill there would teach the reader to distrust an honest account. Each entry
+  says how firm its reason is, and `default` (the usual way, not weighed) is an accepted answer.

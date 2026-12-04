@@ -102,7 +102,9 @@ doing it: the decisions that shape the design are asked of you, the evidence is 
 [red pill mode](#red-pill-mode) checks whether you read it.
 
 It does not yet measure whether you understand the code itself. The drills test whether you read what
-you approve, which is a start.
+you approve, which is a start. And every technical choice comes with its reasons: what the design puts first,
+the options it weighed, the cost it accepts, and the same for each choice made while writing the code. You see
+why it was built that way, the way an interviewer asks "why this and not that".
 
 ## Why
 
@@ -118,6 +120,7 @@ requirements, the acceptance criteria, the risks, the reason for each change, an
 <tr><td>"Tests pass" because the agent said so</td><td>A pass is a recorded run on the commit you approve</td></tr>
 <tr><td>An approval survives plan changes</td><td>Approvals are bound to plan hashes and code fingerprints, so any change invalidates them</td></tr>
 <tr><td>On a long plan every row gets the same attention, so the ones that matter get skimmed</td><td>The overview opens with a short list of rows to read closely and why: decisions you did not make, assumptions at medium or high risk, high-risk tasks, and what each routing flag lets happen. It is a pointer, never a verdict</td></tr>
+<tr><td>The agent made dozens of technical choices and you saw none of them</td><td>Each choice is recorded as it is made: what it puts first, what it took over what and why, what it costs, and where it is in the code. The design's choices are part of what you approve; the ones made in the code are there to read and learn from, with a plain "no strong reason" when that is the truth</td></tr>
 <tr><td>You approve a wall of text you didn't read</td><td>Reports lead with the conclusion and your decision, filler wording is rejected, and <a href="#red-pill-mode">red pill mode</a> checks that you read them</td></tr>
 </table>
 
