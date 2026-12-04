@@ -28,6 +28,10 @@
 <!-- hr:impact:start -->
 <!-- hr:impact:end -->
 
+## Choices made in the code
+<!-- hr:choices:start -->
+<!-- hr:choices:end -->
+
 ## Size of the change
 <!-- hr:size:start -->
 <!-- hr:size:end -->

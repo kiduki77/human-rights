@@ -222,6 +222,10 @@ def brief(feature: Feature, st: Dict[str, Any], task_id: str) -> Dict[str, Any]:
         "refuses to verify or merge the task if any file is outside them (a lockfile too).",
         f"  - Commit your work on the branch with a message starting with '{feature.id} {task_id}'. Leave no uncommitted changes.",
         "  - Report back: commit SHA, what changed (2-3 lines), check results you saw, and anything unresolved.",
+        "  - Also report the choices you made that the plan did not settle, as JSON entries for `hr choice add "
+        "--from -`: topic, chose, over [{option, why_not}], why, basis (requirement|existing_pattern|measured|"
+        "reasoned|default), gives_up, optional revisit_if, where [path:lines]. Say it as it is: `default` means "
+        "you took the usual way without weighing it. With nothing to choose: [{\"none\": \"<what you followed>\"}].",
         "    Your own test output is a hint only; the coordinator re-runs the checks and records the evidence.",
     ]
     setup = (rec.get("env") or {}).get("setup") or {}

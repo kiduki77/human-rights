@@ -51,6 +51,7 @@ INTERNAL_FILES = {
     "findings": "findings.json",
     "split": "split.json",
     "prototypes": "prototypes.json",
+    "choices": "choices.json",
 }
 
 LOCK_STALE_AFTER = 30

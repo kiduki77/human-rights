@@ -27,6 +27,9 @@ FOCUS_MAX = 7
 FOCUS_RANK = {"flag": 0, "changed": 1, "task": 2, "assumed_high": 3, "not_user": 4, "assumed_medium": 5}
 MERMAID_RE = re.compile(r"```mermaid\s*\n(.*?)```", re.S)
 INTRODUCES_RE = re.compile(r"<!-- hr:introduces -->(.*?)(?=^## |\Z)", re.S | re.M)
+# Blocks red pill never plants into: the choices block is what the agent says about its own work, for the human to
+# learn from, and a drill row in it would teach the reader to distrust an honest account rather than to review.
+UNPLANTED = ("choices",)
 MERMAID_KINDS = ("flowchart", "graph", "sequenceDiagram", "stateDiagram", "stateDiagram-v2", "classDiagram",
                  "erDiagram", "gantt", "journey", "timeline", "mindmap")
 
@@ -526,6 +529,70 @@ def behaviour_block(feature: Feature) -> str:
     return behaviour.block(feature)
 
 
+def _choice_lines(feature: Feature, lang: str, x: Dict[str, Any]) -> List[str]:
+    from runtime import choices
+
+    task = x.get("task")
+    head = f"**{x['id']}" + (f" · {task}" if task else "")
+    if "none" in x:
+        return [f"{head}**: {t(lang, 'choice_nothing', why=_cell(x['none']))}", ""]
+    over = "; ".join(f"{_cell(a['option'])}: {_cell(a['why_not'])}" for a in x.get("over") or [])
+    out = [f"{head} · {_cell(x['topic'])}** ({value(lang, 'choice_basis', x['basis'])})"]
+    if x.get("priority"):
+        out.append(f"- {t(lang, 'choice_priority')}: {_cell(x['priority'])}")
+    out += [f"- {t(lang, 'choice_chose')}: {_cell(x['chose'])}",
+            f"- {t(lang, 'choice_over')}: {over}",
+            f"- {t(lang, 'choice_why')}: {_cell(x['why'])}",
+            f"- {t(lang, 'choice_gives_up')}: {_cell(x['gives_up'])}"]
+    if x.get("revisit_if"):
+        out.append(f"- {t(lang, 'choice_revisit')}: {_cell(x['revisit_if'])}")
+    if x.get("where"):
+        gone = set(choices.stale_refs(feature, x))
+        out.append(f"- {t(lang, 'choice_where')}: " + ", ".join(
+            f"`{_cell(r)}`" + (f" ({t(lang, 'choice_ref_gone')})" if r in gone else "") for r in x["where"]))
+    return out + [""]
+
+
+def plan_choices_block(feature: Feature) -> str:
+    """The choices the design makes, for design.md. Nothing here may depend on the code: the block is shown at the
+    design approval, and what is approved is the entries, bound by their hash."""
+    from runtime import choices
+
+    lang = lang_of(feature.ws)
+    items = choices.of_stage(feature, "plan")
+    out = [t(lang, "plan_choices_intro"), ""]
+    if not items:
+        out.append(t(lang, "choices_empty"))
+    for x in items:
+        lines = _choice_lines(feature, lang, dict(x, where=[]) if "none" not in x else x)
+        if x.get("where"):
+            lines.insert(-1, f"- {t(lang, 'choice_builds_on')}: " + ", ".join(f"`{_cell(r)}`" for r in x["where"]))
+        out += lines
+    return "\n".join(out).rstrip()
+
+
+def choices_block(feature: Feature) -> str:
+    """The choices made while writing the code, for overview.md, grouped in task order."""
+    from runtime import choices
+
+    lang = lang_of(feature.ws)
+    items = choices.of_stage(feature, "code")
+    order = {tid: i for i, tid in enumerate(choices._tasks(feature))}
+    items = sorted(items, key=lambda x: (order.get(x.get("task"), len(order)), x["id"]))
+    out = [t(lang, "choices_intro"), ""]
+    if not items:
+        out.append(t(lang, "choices_empty"))
+    for x in items:
+        out += _choice_lines(feature, lang, x)
+    missing = choices.missing_tasks(feature)
+    if missing:
+        out.append(t(lang, "choices_missing", tasks=", ".join(missing)))
+    planned = len(choices.of_stage(feature, "plan"))
+    if planned:
+        out += ["", t(lang, "choices_in_design", n=planned)]
+    return "\n".join(out).rstrip()
+
+
 def steps_block(feature: Feature) -> str:
     from runtime import review
     from runtime.verification import evidence
@@ -649,11 +716,12 @@ def render(feature: Feature) -> List[str]:
                         "features": features_block, "shared": shared_block,
                         "excluded": excluded_block, "steps": steps_block, "review": review_block,
                         "size": size_block, "test-changes": test_changes_block,
-                        "substitutes": substitutes_block, "behaviour": behaviour_block},
+                        "substitutes": substitutes_block, "behaviour": behaviour_block,
+                        "choices": choices_block},
         "verification.md": {"results": results_block, "status": status_block, "steps": steps_block,
                             "review": review_block, "size": size_block, "test-changes": test_changes_block,
                             "substitutes": substitutes_block, "behaviour": behaviour_block},
-        "design.md": {"tasks": tasks_block, "impact": impact_block},
+        "design.md": {"tasks": tasks_block, "impact": impact_block, "choices": plan_choices_block},
         "requirements.md": {"scope": scope_block, "requirements": requirements_block, "open": open_items_block},
     }
     for fname, mapping in blocks.items():
@@ -664,7 +732,8 @@ def render(feature: Feature) -> List[str]:
         new = text
         for name, fn in mapping.items():
             if f"<!-- hr:{name}:start -->" in new:
-                new = _replace_block(new, name, redpill.inject(feature, fname, name, fn(feature)))
+                body = fn(feature)
+                new = _replace_block(new, name, body if name in UNPLANTED else redpill.inject(feature, fname, name, body))
         if fname == "overview.md" and "<!-- hr:focus:start -->" in new:
             new = _replace_block(new, "focus", focus_block(feature, new))
         if new != text:
@@ -732,6 +801,14 @@ def check_docs(feature: Feature) -> Dict[str, List[str]]:
                           "there is no Mermaid diagram - add a sequence, state, or component diagram of what changes")
         if fname == "design.md" and not lenient and not group:
             errors += _introduces_problems(text)
+            if "<!-- hr:choices:start -->" in text:
+                from runtime import choices
+
+                if not choices.of_stage(feature, "plan"):
+                    errors.append("design.md: no design choice is recorded. Record each choice the design makes with "
+                                  "`hr choice add --stage plan`: what it puts first, the options weighed, what it "
+                                  "takes and what that costs. With one real option, `hr choice add --stage plan "
+                                  "--none \"<why no other fits>\"`")
         raw_log_lines = sum(1 for l in lines if re.match(r"^\s*(\[?\d{4}-\d{2}-\d{2}[T ][\d:]+|Traceback|\s+at .+\(.+:\d+\))", l))
         if raw_log_lines > 10:
             warnings.append(f"{fname}: {raw_log_lines} lines look like raw logs - move them to details/ and link")
@@ -746,6 +823,14 @@ def check_docs(feature: Feature) -> Dict[str, List[str]]:
             elif not MERMAID_RE.search(path.read_text(encoding="utf-8")):
                 errors.append(f"{rel}: {task['id']} is marked changes_flow but its document has no Mermaid diagram "
                               "of the interaction it changes")
+    if mode in ("L2", "L3") and not group:
+        from runtime import choices
+
+        missing = choices.missing_tasks(feature)
+        if missing:
+            warnings.append("no choice recorded for " + ", ".join(missing) + ": record the choices made while writing "
+                            "the code with `hr choice add`, or `hr choice add --task <id> --none \"<why>\"` when there was "
+                            "nothing to choose")
     from runtime import prose
 
     hits = prose.check(feature, prose.doc_names(feature))

@@ -1586,6 +1586,58 @@ def cmd_finding(ws: Workspace, args) -> int:
     return 0
 
 
+def cmd_choice(ws: Workspace, args) -> int:
+    from runtime import choices
+
+    f = _feature(ws, args)
+    if args.action == "add":
+        if args.source:
+            entries = choices.read_entries(args.source)
+            for e in entries:
+                if isinstance(e, dict):
+                    e.setdefault("task", args.task)
+                    if args.stage:
+                        e.setdefault("stage", args.stage)
+        else:
+            entry = {"task": args.task, "stage": args.stage}
+            if args.none is not None:
+                entry["none"] = args.none
+            else:
+                entry.update(topic=args.topic, priority=args.priority, chose=args.chose, over=args.over or [],
+                             why=args.why, basis=args.basis, gives_up=args.gives_up, revisit_if=args.revisit_if,
+                             where=args.where or [])
+            entries = [entry]
+        for x in choices.add(f, entries):
+            what = f"nothing to choose: {x['none']}" if "none" in x else f"{x['topic']} -> {x['chose']}"
+            print(f"{x['id']} [{x['stage']}{' ' + x['task'] if x.get('task') else ''}] {what}")
+        for note in _revalidate(f):
+            print(note)
+        return 0
+    if args.action == "drop":
+        if not args.ids:
+            raise HRError("name the choices: `hr choice drop CH-002`")
+        for cid in choices.drop(f, args.ids):
+            print(f"{cid} dropped")
+        for note in _revalidate(f):
+            print(note)
+        return 0
+    items = choices.load(f)["choices"]
+    if args.stage:
+        items = [x for x in items if x.get("stage") == args.stage]
+    if args.task:
+        items = [x for x in items if x.get("task") == args.task]
+    if args.json:
+        _print_json({"choices": items})
+        return 0
+    if not items:
+        print("no choice recorded")
+    for x in items:
+        where = f" @ {', '.join(x['where'])}" if x.get("where") else ""
+        what = f"nothing to choose: {x['none']}" if "none" in x else f"{x['topic']} -> {x['chose']} ({x['basis']}){where}"
+        print(f"{x['id']} [{x['stage']}{' ' + x['task'] if x.get('task') else ''}] {what}")
+    return 0
+
+
 def cmd_scope_change(ws: Workspace, args) -> int:
     from runtime.state import machine
 
@@ -2679,6 +2731,24 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--commit", help="fix: the commit that fixed it (default: HEAD)")
     sp.add_argument("--by")
     sp.add_argument("--quote", help="the human's exact words from their latest chat message")
+    sp.add_argument("--json", action="store_true")
+    sp = add("choice", cmd_choice, "the technical choices behind the feature: in the plan (bound by design approval) and in the code (a record to learn from)")
+    sp.add_argument("action", nargs="?", choices=("list", "add", "drop"), default="list")
+    sp.add_argument("ids", nargs="*", metavar="CH-ID")
+    sp.add_argument("--stage", choices=("plan", "code"), help="default: plan before the work starts, code after")
+    sp.add_argument("--task", help="the task the choice belongs to (required for a code choice when the plan has tasks)")
+    sp.add_argument("--topic", help="what had to be decided")
+    sp.add_argument("--priority", help="what the choice puts first and why (required at the plan stage)")
+    sp.add_argument("--chose", help="what was chosen")
+    sp.add_argument("--over", action="append", metavar="OPTION :: WHY NOT", help="an alternative weighed and why it lost (repeat)")
+    sp.add_argument("--why", help="why the chosen option wins")
+    sp.add_argument("--basis", choices=("requirement", "existing_pattern", "measured", "reasoned", "default"),
+                    help="how firm the reason is; `default` = the usual way, not weighed")
+    sp.add_argument("--gives-up", dest="gives_up", help="what the choice costs or rules out")
+    sp.add_argument("--revisit-if", dest="revisit_if", help="when it should be chosen again")
+    sp.add_argument("--where", action="append", metavar="PATH[:LINES]", help="code that carries the choice (repeat; required for a code choice)")
+    sp.add_argument("--none", metavar="WHY", help="record that there was nothing to choose, and why")
+    sp.add_argument("--from", dest="source", metavar="FILE|-", help="read one entry or a list of entries as JSON")
     sp.add_argument("--json", action="store_true")
     sp = add("scope-change", cmd_scope_change, "change outside the task boundary found -> scope change request")
     sp.add_argument("--task")

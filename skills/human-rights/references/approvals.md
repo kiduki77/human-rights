@@ -111,8 +111,10 @@ Red pill drills do not run on this gate. Rules for the split itself: [splitting]
      answer" table from the decisions block. Never fold it into a sentence
    - the remaining decisions and the assumptions made for them, pasted from the decisions block. Say each
      thing in words; a bare ID sends the reader to another file
-   - the recommended design, with its diagram (or a link to it in `design.md`) and a one-line comparison
-     to the alternatives
+   - the recommended design, with its diagram (or a link to it in `design.md`)
+   - the design's choices, pasted from the `<!-- hr:choices -->` block of `design.md`: for each, what it puts
+     first, what it takes over what, and the cost it accepts. Say the cost plainly; it is what the human is asked
+     to accept
    - the task table, and the verification table with **who runs each test, its pass criteria, the
      regression scope, and the estimated run time**, pasted verbatim from the rendered tables in
      `overview.md` (never rebuilt from the JSON). Point out which tests a human is asked to run and why
@@ -136,7 +138,8 @@ Design approval needed. Review: .human-rights/features/FEAT-001-multi-drone/over
 ### Design approval: intent and plan
 
 Design approval is bound to the hashes of the plan files: `requirements.json`, the plan fields of
-`task-graph.json`, `test-plan.json`, and `design.md`. Changing any of them after approval invalidates the
+`task-graph.json`, `test-plan.json`, `design.md`, and the plan choices of `choices.json` (`hr choice add --stage
+plan`). Changing any of them after approval invalidates the
 approval and moves the state back to `planning`. If a change is needed, make it, show what changed, and
 get re-approval. Never hide decisions outside the plan files to avoid invalidation.
 
@@ -147,7 +150,7 @@ The files fall into two parts, each with its own hash in the approval record:
   When the human chose a UI prototype, `prototype_ref` (its hash) and the bounds taken from it are in
   `requirements.json`, so the choice is part of what they approve. The overview block and the review page show it
   ([elicitation](elicitation.md#ui-changes-show-options-first)).
-- **plan**: `design.md` and the plan fields of `task-graph.json`.
+- **plan**: `design.md`, the plan fields of `task-graph.json`, and the plan choices.
 
 `hr approve design` approves both. By default L2 and L3 require both parts, as before. The owner can list modes
 in `routing.intent_only_modes` ([config](config.md)). For those modes only the intent part is required: the
@@ -169,7 +172,8 @@ are unresolved, and at L2 and L3 the written code was reviewed on that commit (s
 3. Show: the one-line conclusion; the "read closely" list from the focus block, as rendered; the size of
    the change from the size block, as rendered (files added, changed and deleted; lines in code and in tests;
    new dependencies; at L2 and L3 a row per task next to its purpose); what actually
-   changed; the requirement → test → result → evidence table
+   changed; the choices made in the code, from the `hr:choices` block of `overview.md` (a record to read, with no
+   decision asked); the requirement → test → result → evidence table
    (the rendered block, with its fail-first and test-files column at L2 and L3); the tests changed after
    they were locked, with their diffs, from the `hr:test-changes` block; the tests that passed in another
    environment than the plan names, from the `hr:substitutes` block, apart from the passes; what changed in behaviour and

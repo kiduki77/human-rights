@@ -63,18 +63,38 @@ it with the design.
   waypoint"), write that rule as a requirement with acceptance criteria, and give it a test that looks at
   both places at once.
 
-## Implementation alternatives (early `planning`)
+## Design choices (early `planning`)
+
+A design is a set of choices, and each one trades something for something else. Record each with
+`hr choice add --stage plan`. `design.md` shows them in its `<!-- hr:choices -->` block, and they are part of what
+the human approves: the plan part of the design approval holds their hash, so changing one after approval sends
+the feature back to `planning` like any other plan edit.
 
 - The default choice is **the smallest safe change to the existing structure**. Don't favour introducing
   new technology.
-- Compare two or more alternatives only when real design alternatives exist. Don't invent straw men. If
-  there is only one, write "no alternative: <reason>".
-- For each alternative: change scope, risk, maintainability, verifiability, new dependencies.
+- Record a choice only where real alternatives exist. Don't invent straw men. If the design has only one
+  real option, record `hr choice add --stage plan --none "<why no other fits>"`.
+- **Say what the choice puts first** (`--priority`), as a property someone could check, and why it comes first
+  here: the latency of a command, the frame rate of a view, memory on the device, consistency after a crash, the
+  number of modules a change touches. "Performance" or "simplicity" alone is not a priority.
+- **Weigh each option in technical terms** (`--over "<option> :: <why it lost>"`): the mechanism and what it does
+  to the priority and to the rest, such as work per message, round trips, copies, locks held, what happens on
+  failure, how many places change, what a test needs. Give numbers you know, and say "not measured" when you
+  don't. Use `--basis measured` only for numbers you measured.
+- **Say the cost you accept** (`--gives-up`): the complexity, the delay, the memory, the dependency, the case the
+  choice handles worse. Every real choice gives something up; a choice that costs nothing was not a choice.
+- **Say when to choose again** (`--revisit-if`): the load, size or requirement at which another option wins.
+- `--where` can name the existing code the choice builds on. It is optional at the plan stage.
 - For external libraries and standards, check the **version actually in use** and its compatibility (lock
   files, official docs). If you can't check, mark it Unknown.
-- State the recommendation together with its rationale and the remaining uncertainty.
 
-Output: the "Alternatives" table in `design.md`; details in `details/research.md`.
+An example of the level of detail:
+
+```text
+hr choice add --stage plan --topic "How the map takes position updates from several vehicles"   --priority "The map stays at 60 fps with 4 vehicles at 50 Hz each (200 messages/s): the operator steers by it"   --chose "Keep the latest position per vehicle in a map and draw once per animation frame"   --over "Update the view on every message :: 200 redraws/s; each one lays out the whole marker layer"   --over "Parse in a Web Worker :: frees the main thread, but adds a copy per message and a second build target"   --why "Drawing work stops depending on the message rate; parsing is not the cost (not measured)"   --basis reasoned   --gives-up "Up to one frame (16 ms) of display delay, and positions between frames are never drawn"   --revisit-if "The map has to draw the full track, not only the latest position"
+```
+
+Output: the choices in `design.md` (rendered by `hr render`); details in `details/research.md`.
 
 Then list what the design introduces: each new module, layer or dependency, with the requirement behind it,
 the existing thing found in the investigation, and why it was not used. If the design adds nothing,

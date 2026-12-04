@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://human-rights.local/schemas/choices.schema.json",
+  "title": "choices",
+  "description": "The technical choices behind a feature, written by `hr choice add`. Plan choices are bound by the plan part of the design approval; code choices are a record for the human to learn from, not evidence",
+  "type": "object",
+  "properties": {
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^CH-\\d+$"},
+          "stage": {"enum": ["plan", "code"]},
+          "task": {"type": ["string", "null"]},
+          "none": {"type": "string", "minLength": 1, "description": "why there was nothing to choose; the other fields are absent"},
+          "topic": {"type": "string", "minLength": 1, "description": "what had to be decided"},
+          "priority": {"type": "string", "minLength": 1, "description": "what the choice puts first and why; required at the plan stage"},
+          "chose": {"type": "string", "minLength": 1},
+          "over": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "option": {"type": "string", "minLength": 1},
+                "why_not": {"type": "string", "minLength": 1}
+              },
+              "required": ["option", "why_not"],
+              "additionalProperties": false
+            }
+          },
+          "why": {"type": "string", "minLength": 1},
+          "basis": {"enum": ["requirement", "existing_pattern", "measured", "reasoned", "default"]},
+          "gives_up": {"type": "string", "minLength": 1},
+          "revisit_if": {"type": "string", "minLength": 1},
+          "where": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "commit_sha": {"type": "string"},
+          "at": {"type": "string"}
+        },
+        "required": ["id", "stage", "task", "at"],
+        "oneOf": [
+          {"required": ["none"]},
+          {"required": ["topic", "chose", "over", "why", "basis", "gives_up", "where"]}
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["choices"],
+  "additionalProperties": false
+}

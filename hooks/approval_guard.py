@@ -29,6 +29,7 @@ INTERNAL_FILES = [
     r"failures\.json",
     r"findings\.json",
     r"prototypes\.json",
+    r"choices\.json",
     r"events\.jsonl",
     r"review-rounds\.json",
     r"redpill(?:-pool)?\.json",

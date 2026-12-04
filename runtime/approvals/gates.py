@@ -27,12 +27,20 @@ def _authored_text_hash(path) -> Optional[str]:
 
 
 def design_artifacts(feature: Feature) -> Dict[str, Optional[str]]:
-    return {
+    from runtime import choices
+
+    arts = {
         "requirements.json": sha256_bytes(canonical(feature.requirements())),
         "task-graph.json(plan)": sha256_bytes(canonical(_plan_view(feature.task_graph()))),
         "test-plan.json": sha256_bytes(canonical(feature.test_plan())),
         "design.md": _authored_text_hash(feature.dir / "design.md"),
     }
+    # The plan choices are shown in a generated block of design.md, which the text hash leaves out, so they are
+    # bound here. The key is there only when a plan choice is, so older approvals keep matching.
+    plan_choices = choices.plan_hash(feature)
+    if plan_choices:
+        arts[CHOICES_ARTIFACT] = plan_choices
+    return arts
 
 
 def bundle_hash(artifacts: Dict[str, Optional[str]]) -> str:
@@ -40,7 +48,8 @@ def bundle_hash(artifacts: Dict[str, Optional[str]]) -> str:
 
 
 INTENT_ARTIFACTS = ("requirements.json", "test-plan.json")
-PLAN_ARTIFACTS = ("task-graph.json(plan)", "design.md")
+CHOICES_ARTIFACT = "choices.json(plan)"
+PLAN_ARTIFACTS = ("task-graph.json(plan)", "design.md", CHOICES_ARTIFACT)
 
 
 def intent_hash(artifacts: Dict[str, Optional[str]]) -> str:
@@ -48,7 +57,7 @@ def intent_hash(artifacts: Dict[str, Optional[str]]) -> str:
 
 
 def plan_hash(artifacts: Dict[str, Optional[str]]) -> str:
-    return bundle_hash({k: artifacts.get(k) for k in PLAN_ARTIFACTS})
+    return bundle_hash({k: artifacts.get(k) for k in PLAN_ARTIFACTS if k != CHOICES_ARTIFACT or k in artifacts})
 
 
 def plan_required(feature: Feature, st: Dict[str, Any]) -> bool:
@@ -69,8 +78,8 @@ def design_status(feature: Feature, st: Dict[str, Any]) -> Dict[str, Any]:
                 "plan_required": plan_required(feature, st)}
     cur = design_artifacts(feature)
     needed = plan_required(feature, st)
-    changed_intent = [k for k in INTENT_ARTIFACTS if ap["artifacts"].get(k) != cur[k]]
-    changed_plan = [k for k in PLAN_ARTIFACTS if ap["artifacts"].get(k) != cur[k]]
+    changed_intent = [k for k in INTENT_ARTIFACTS if ap["artifacts"].get(k) != cur.get(k)]
+    changed_plan = [k for k in PLAN_ARTIFACTS if ap["artifacts"].get(k) != cur.get(k)]
     changed = changed_intent + (changed_plan if needed else [])
     return {"valid": not changed, "changed": changed, "approval": ap, "plan_required": needed,
             "intent": not changed_intent, "plan": not changed_plan}

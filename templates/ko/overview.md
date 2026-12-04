@@ -28,6 +28,10 @@
 <!-- hr:impact:start -->
 <!-- hr:impact:end -->
 
+## 코드에서 내린 선택
+<!-- hr:choices:start -->
+<!-- hr:choices:end -->
+
 ## 변경 규모
 <!-- hr:size:start -->
 <!-- hr:size:end -->

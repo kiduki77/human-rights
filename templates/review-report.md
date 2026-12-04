@@ -8,6 +8,10 @@
 ## Why this design
 [FILL: the chosen approach and its key rationale, with a one-line comparison to the alternative]
 
+## Choices made in the code
+<!-- hr:choices:start -->
+<!-- hr:choices:end -->
+
 ## Size of the change
 <!-- hr:size:start -->
 <!-- hr:size:end -->
